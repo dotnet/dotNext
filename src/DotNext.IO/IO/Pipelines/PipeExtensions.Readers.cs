@@ -19,16 +19,17 @@ partial class PipeExtensions
         where TParser : struct, IBufferReader, ISupplier<TResult>
     {
         // parse synchronously as many as possible
-        if (TryRead(reader, ref parser, out var canceled) is false || parser.RemainingBytes > 0)
-            return ReadSlowAsync(reader, parser, token);
-
-        if (canceled)
+        if (TryReadBuffered(reader, ref parser))
         {
-            parser.Release();
-            return ValueTask.FromCanceled<TResult>(token.IsCancellationRequested ? token : new(true));
+            return parser.RemainingBytes > 0
+                ? ReadSlowAsync(reader, parser, token)
+                : ValueTask.FromResult(parser.Invoke());
         }
 
-        return ValueTask.FromResult(parser.Invoke());
+        parser.Release();
+        return ValueTask.FromCanceled<TResult>(token.IsCancellationRequested
+            ? token
+            : new(true));
 
         [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
         static async ValueTask<TResult> ReadSlowAsync(PipeReader reader, TParser parser, CancellationToken token)
@@ -63,11 +64,11 @@ partial class PipeExtensions
         where TParser : struct, IBufferReader
     {
         // parse synchronously as many as possible
-        if (TryRead(reader, ref parser, out var canceled) is false || parser.RemainingBytes > 0)
-            return ReadSlowAsync(reader, parser, token);
+        if (!TryReadBuffered(reader, ref parser))
+            return ValueTask.FromCanceled(token.IsCancellationRequested ? token : new(true));
 
-        return canceled
-            ? ValueTask.FromCanceled(token.IsCancellationRequested ? token : new(true))
+        return parser.RemainingBytes > 0
+            ? ReadSlowAsync(reader, parser, token)
             : ValueTask.CompletedTask;
 
         [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder))]
@@ -88,26 +89,28 @@ partial class PipeExtensions
         }
     }
 
-    private static bool TryRead<TParser>(PipeReader reader, ref TParser parser, out bool canceled)
+    // returns false if the pending read is canceled, the buffered data remains unconsumed in that case
+    private static bool TryReadBuffered<TParser>(PipeReader reader, ref TParser parser)
         where TParser : struct, IBufferReader
     {
-        bool result;
-        if (result = reader.TryRead(out var readResult))
+        if (!reader.TryRead(out var readResult))
+            return true;
+
+        var buffer = readResult.Buffer;
+        var position = buffer.Start;
+        try
         {
-            var buffer = readResult.Buffer;
-            var position = buffer.Start;
-            try
-            {
-                position = parser.Append(buffer);
-            }
-            finally
-            {
-                reader.AdvanceTo(position);
-            }
+            if (readResult.IsCanceled)
+                return false;
+
+            position = parser.Append(buffer);
+        }
+        finally
+        {
+            reader.AdvanceTo(position);
         }
 
-        canceled = readResult.IsCanceled;
-        return result;
+        return true;
     }
 
     /// <summary>

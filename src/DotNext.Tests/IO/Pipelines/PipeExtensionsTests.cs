@@ -686,4 +686,39 @@ public sealed class PipeExtensionsTests : Test
 
         await ThrowsAnyAsync<OperationCanceledException>(pipe.Writer.WriteAsync(sequence, TestToken).AsTask);
     }
+
+    [Theory]
+    [InlineData(4)]
+    [InlineData(8)]
+    public static async Task CancelPendingReadKeepsBufferedData(int bufferedBytes)
+    {
+        var bytes = new byte[sizeof(long)];
+        BinaryPrimitives.WriteInt64LittleEndian(bytes, 42L);
+        var pipe = new Pipe();
+        await pipe.Writer.WriteAsync(bytes.AsMemory(0, bufferedBytes), TestToken);
+        pipe.Reader.CancelPendingRead();
+
+        await ThrowsAnyAsync<OperationCanceledException>(() => pipe.Reader.ReadLittleEndianAsync<long>(TestToken).AsTask().WaitAsync(DefaultTimeout, TestToken));
+
+        await pipe.Writer.WriteAsync(bytes.AsMemory(bufferedBytes), TestToken);
+        Equal(42L, await pipe.Reader.ReadLittleEndianAsync<long>(TestToken).AsTask().WaitAsync(DefaultTimeout, TestToken));
+    }
+
+    [Theory]
+    [InlineData(4)]
+    [InlineData(8)]
+    public static async Task CancelPendingReadExactlyKeepsBufferedData(int bufferedBytes)
+    {
+        var bytes = RandomBytes(8);
+        var pipe = new Pipe();
+        await pipe.Writer.WriteAsync(bytes.AsMemory(0, bufferedBytes), TestToken);
+        pipe.Reader.CancelPendingRead();
+
+        var actual = new byte[bytes.Length];
+        await ThrowsAnyAsync<OperationCanceledException>(() => pipe.Reader.ReadExactlyAsync(actual, TestToken).AsTask().WaitAsync(DefaultTimeout, TestToken));
+
+        await pipe.Writer.WriteAsync(bytes.AsMemory(bufferedBytes), TestToken);
+        await pipe.Reader.ReadExactlyAsync(actual, TestToken).AsTask().WaitAsync(DefaultTimeout, TestToken);
+        Equal(bytes, actual);
+    }
 }
