@@ -1,5 +1,7 @@
 using System.Buffers;
 using System.Globalization;
+using System.Numerics;
+using System.Runtime.CompilerServices;
 using System.Text;
 using static System.Globalization.CultureInfo;
 using DateTimeStyles = System.Globalization.DateTimeStyles;
@@ -8,6 +10,7 @@ namespace DotNext.IO;
 
 using Buffers;
 using Buffers.Binary;
+using Numerics;
 using Text;
 
 public sealed partial class AsyncBinaryReaderWriterTests : Test
@@ -269,6 +272,77 @@ public sealed partial class AsyncBinaryReaderWriterTests : Test
 
             Equal(allocator.Rented, allocator.Returned);
         }
+    }
+
+    [Theory]
+    [MemberData(nameof(GetAllSources))]
+    public static async Task ReadLargeValues(IAsyncBinaryReaderWriterSource source)
+    {
+        var expected = LargeFormattable.Create(RandomBytes(LargeFormattable.Size));
+
+        await using (source)
+        {
+            var writer = source.CreateWriter();
+            await writer.WriteAsync(expected, TestToken);
+
+            // BigInteger is not well-known integer type
+            await writer.WriteLittleEndianAsync(new BigInteger(42), TestToken);
+            await writer.WriteBigEndianAsync(new BigInteger(-123), TestToken);
+            await writer.WriteAsync(expected, TestToken);
+            await CompleteWritingAsync(source);
+
+            var reader = source.CreateReader();
+            Equal(expected.ToArray(), (await reader.ReadAsync<LargeFormattable>(TestToken)).ToArray());
+            Equal(new BigInteger(42), await reader.ReadLittleEndianAsync<BigInteger>(TestToken));
+            Equal(new BigInteger(-123), await reader.ReadBigEndianAsync<BigInteger>(TestToken));
+            Equal(expected.ToArray(), (await reader.ReadAsync<LargeFormattable>(TestToken)).ToArray());
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(GetAllSources))]
+    public static async Task ReadTruncatedLargeValue(IAsyncBinaryReaderWriterSource source)
+    {
+        await using (source)
+        {
+            await source.CreateWriter().WriteAsync(new byte[10], lengthFormat: null, TestToken);
+            await CompleteWritingAsync(source);
+
+            await ThrowsAsync<EndOfStreamException>(source.CreateReader().ReadAsync<LargeFormattable>(TestToken).AsTask);
+        }
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(3)]
+    [InlineData(400)]
+    public static void SequenceReaderReadsLargeValues(int chunkSize)
+    {
+        var expected = LargeFormattable.Create(RandomBytes(LargeFormattable.Size));
+        var number = Encoding.UTF8.GetBytes(new string('0', 297) + "042");
+
+        var integerSize = BigInteger.MaxByteCount;
+        var bytes = new List<byte>(expected.ToArray()) { 42 };
+        bytes.AddRange(Enumerable.Repeat<byte>(0, integerSize - 1)); // 42 in little-endian
+        bytes.AddRange(Enumerable.Repeat<byte>(0xFF, integerSize - 1));
+        bytes.Add(0x85); // -123 in big-endian
+        bytes.AddRange(BitConverter.GetBytes(number.Length)); // little-endian on test platforms
+        bytes.AddRange(number);
+        bytes.Add(0xFF);
+
+        var memory = bytes.ToArray().AsMemory();
+        var reader = new SequenceReader(chunkSize > 0 ? ToReadOnlySequence<byte>(memory, chunkSize) : new(memory));
+
+        Equal(expected.ToArray(), reader.Read<LargeFormattable>().ToArray());
+        Equal(new BigInteger(42), reader.ReadLittleEndian<BigInteger>());
+        Equal(new BigInteger(-123), reader.ReadBigEndian<BigInteger>());
+        Equal(42, reader.Parse<int>(LengthFormat.LittleEndian, InvariantCulture));
+        Equal(1L, reader.RemainingSequence.Length);
+
+        // not enough data, the position must not be changed
+        var position = reader.Position;
+        Throws<EndOfStreamException>(() => reader.Read<LargeFormattable>());
+        Equal(position, reader.Position);
     }
 
     public static TheoryData<IAsyncBinaryReaderWriterSource> GetSources() =>
@@ -550,4 +624,28 @@ file readonly struct DummyReader(bool hasLength) : IBufferReader
     int IBufferReader.RemainingBytes => hasLength ? 1 : 0;
 
     void IBufferReader.Apply(ReadOnlySpan<byte> span) => Assert.Fail("Should never be called");
+}
+
+[InlineArray(LargeSize)]
+file struct LargeFormattable : IBinaryFormattable<LargeFormattable>
+{
+    // larger than the inline buffer used for small values
+    private const int LargeSize = 300;
+
+    private byte element;
+
+    public static int Size => LargeSize;
+
+    public void Format(Span<byte> destination) => ((ReadOnlySpan<byte>)this).CopyTo(destination);
+
+    public static LargeFormattable Parse(ReadOnlySpan<byte> source)
+    {
+        var result = new LargeFormattable();
+        source.CopyTo(result);
+        return result;
+    }
+
+    public static LargeFormattable Create(ReadOnlySpan<byte> source) => Parse(source);
+
+    public readonly byte[] ToArray() => ((ReadOnlySpan<byte>)this).ToArray();
 }

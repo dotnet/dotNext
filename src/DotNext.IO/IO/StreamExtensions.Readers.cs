@@ -20,25 +20,15 @@ public static partial class StreamExtensions
     internal static async ValueTask<TResult> ReadAsync<TResult, TParser>(Stream stream, TParser parser, Memory<byte> buffer, CancellationToken token)
         where TParser : struct, IBufferReader, ISupplier<TResult>
     {
-        try
+        for (int count; (count = parser.RemainingBytes) > 0; parser.Apply(buffer.Span.Slice(0, count)))
         {
-            for (int count; (count = parser.RemainingBytes) > 0; parser.Apply(buffer.Span.Slice(0, count)))
-            {
-                count = await stream.ReadAsync(buffer % count, token).ConfigureAwait(false);
+            count = await stream.ReadAsync(buffer % count, token).ConfigureAwait(false);
 
-                if (count is 0)
-                    break;
-            }
-
-            parser.EndOfStream();
-        }
-        catch
-        {
-            // avoid memory leak in case of exception
-            parser.Release();
-            throw;
+            if (count is 0)
+                break;
         }
 
+        parser.EndOfStream();
         return parser.Invoke();
     }
 

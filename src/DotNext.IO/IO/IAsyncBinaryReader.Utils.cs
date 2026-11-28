@@ -1,8 +1,12 @@
+using System.Numerics;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
 namespace DotNext.IO;
 
 using Buffers;
+using Buffers.Binary;
+using Numerics;
 
 partial interface IAsyncBinaryReader
 {
@@ -38,13 +42,39 @@ partial interface IAsyncBinaryReader
         return result;
     }
 
+    // decodes the value that doesn't fit into the inline buffer
+    [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+    internal static async ValueTask<T> ReadFormattableAsync<T, TReader>(TReader reader, CancellationToken token)
+        where T : IBinaryFormattable<T>
+        where TReader : struct, IMemoryBlockReader
+    {
+        using var buffer = MemoryAllocator<byte>.Default.AllocateExactly(T.Size);
+        await reader.ReadExactlyAsync(buffer.Memory, token).ConfigureAwait(false);
+        return T.Parse(buffer.Span);
+    }
+
+    // decodes the integer of the type that is not well-known
+    [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+    internal static async ValueTask<T> ReadIntegerAsync<T, TReader>(TReader reader, bool littleEndian, CancellationToken token)
+        where T : IBinaryInteger<T>
+        where TReader : struct, IMemoryBlockReader
+    {
+        using var buffer = MemoryAllocator<byte>.Default.AllocateExactly(Number.get_MaxByteCount<T>());
+        await reader.ReadExactlyAsync(buffer.Memory, token).ConfigureAwait(false);
+
+        var isUnsigned = Number.get_IsSigned<T>() is false;
+        return littleEndian
+            ? T.ReadLittleEndian(buffer.Span, isUnsigned)
+            : T.ReadBigEndian(buffer.Span, isUnsigned);
+    }
+
     internal interface IMemoryBlockReader
     {
         ValueTask ReadExactlyAsync(Memory<byte> buffer, CancellationToken token);
     }
 
     [StructLayout(LayoutKind.Auto)]
-    private readonly struct BinaryBlockReader(IAsyncBinaryReader reader) : IMemoryBlockReader
+    internal readonly struct BinaryBlockReader(IAsyncBinaryReader reader) : IMemoryBlockReader
     {
         ValueTask IMemoryBlockReader.ReadExactlyAsync(Memory<byte> buffer, CancellationToken token)
             => reader.ReadAsync(buffer, token);

@@ -14,6 +14,7 @@ namespace DotNext.Buffers;
 using Binary;
 using Collections.Generic;
 using IO;
+using Numerics;
 using Runtime;
 using Runtime.CompilerServices;
 using static IO.Pipelines.PipeExtensions;
@@ -78,17 +79,7 @@ public struct SequenceReader(ReadOnlySequence<byte> sequence) : IAsyncBinaryRead
     private TResult Read<TResult, TParser>(ref TParser parser)
         where TParser : struct, IBufferReader, ISupplier<TResult>, allows ref struct
     {
-        try
-        {
-            Read(ref parser);
-        }
-        catch
-        {
-            // avoid memory leak in case of exception
-            parser.Release();
-            throw;
-        }
-
+        Read(ref parser);
         return parser.Invoke();
     }
 
@@ -99,10 +90,41 @@ public struct SequenceReader(ReadOnlySequence<byte> sequence) : IAsyncBinaryRead
     /// <returns>The parsed value.</returns>
     public T Read<T>()
         where T : IBinaryFormattable<T>
-        => BinaryFormattable256Reader<T>.IsApplicable
-            ? Read<T, BinaryFormattable256Reader<T>>()
-            : Read<T, BinaryFormattableReader<T>>();
-    
+    {
+        if (BinaryFormattable256Reader<T>.IsApplicable)
+            return Read<T, BinaryFormattable256Reader<T>>();
+
+        using var buffer = Read(T.Size, out var block);
+        return T.Parse(block);
+    }
+
+    // returns the block without copying if the remaining data is contiguous; otherwise, copies the block to the rented buffer
+    private SpanOwner<byte> Read(int length, out ReadOnlySpan<byte> block)
+    {
+        var remaining = RemainingSequence;
+        var firstSpan = remaining.FirstSpan;
+        SpanOwner<byte> buffer;
+        if (firstSpan.Length >= length)
+        {
+            buffer = default;
+            block = firstSpan.Slice(0, length);
+        }
+        else if (remaining.Length < length)
+        {
+            // the length is untrusted, the buffer must not be allocated if the sequence doesn't contain the data
+            throw new EndOfStreamException();
+        }
+        else
+        {
+            buffer = new(length);
+            remaining.Slice(0, length).CopyTo(buffer.Span);
+            block = buffer.Span;
+        }
+
+        position = remaining.GetPosition(length);
+        return buffer;
+    }
+
     private TResult Read<TResult, TParser>()
         where TParser : struct, IBufferReader, ISupplier<TResult>, allows ref struct
     {
@@ -126,8 +148,8 @@ public struct SequenceReader(ReadOnlySequence<byte> sequence) : IAsyncBinaryRead
         }
         else
         {
-            var parser = IntegerReader<T>.LittleEndian;
-            return Read<T, IntegerReader<T>>(ref parser);
+            using var buffer = Read(Number.get_MaxByteCount<T>(), out var block);
+            return T.ReadLittleEndian(block, Number.get_IsSigned<T>() is false);
         }
     }
 
@@ -147,8 +169,8 @@ public struct SequenceReader(ReadOnlySequence<byte> sequence) : IAsyncBinaryRead
         }
         else
         {
-            var parser = IntegerReader<T>.BigEndian;
-            return Read<T, IntegerReader<T>>(ref parser);
+            using var buffer = Read(Number.get_MaxByteCount<T>(), out var block);
+            return T.ReadBigEndian(block, Number.get_IsSigned<T>() is false);
         }
     }
 
@@ -436,19 +458,18 @@ public struct SequenceReader(ReadOnlySequence<byte> sequence) : IAsyncBinaryRead
     {
         var length = ReadLength(lengthFormat);
         if (length is 0)
+        {
             return parser([], arg);
+        }
 
         if (Parsing256Reader<IFormatProvider?, TResult>.IsApplicable(length))
         {
             var reader = new Parsing256Reader<TArg, TResult>(arg, parser, length);
             return Read<TResult, Parsing256Reader<TArg, TResult>>(ref reader);
         }
-        else
-        {
-            EnsureAvailable(length);
-            var reader = new ParsingReader<TArg, TResult>(arg, parser, length);
-            return Read<TResult, ParsingReader<TArg, TResult>>(ref reader);
-        }
+
+        using var buffer = Read(length, out var block);
+        return parser(block, arg);
     }
 
     /// <summary>

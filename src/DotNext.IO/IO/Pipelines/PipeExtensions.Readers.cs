@@ -3,6 +3,7 @@ using System.Globalization;
 using System.IO.Pipelines;
 using System.Numerics;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using System.Text;
 using static System.Linq.AsyncEnumerable;
 
@@ -26,7 +27,6 @@ partial class PipeExtensions
                 : ValueTask.FromResult(parser.Invoke());
         }
 
-        parser.Release();
         return ValueTask.FromCanceled<TResult>(token.IsCancellationRequested
             ? token
             : new(true));
@@ -34,28 +34,18 @@ partial class PipeExtensions
         [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
         static async ValueTask<TResult> ReadSlowAsync(PipeReader reader, TParser parser, CancellationToken token)
         {
-            try
+            for (SequencePosition consumed; parser.RemainingBytes > 0; reader.AdvanceTo(consumed))
             {
-                for (SequencePosition consumed; parser.RemainingBytes > 0; reader.AdvanceTo(consumed))
-                {
-                    var readResult = await reader.ReadAsync(token).ConfigureAwait(false);
-                    readResult.ThrowIfCancellationRequested(reader, token);
-                    var buffer = readResult.Buffer;
-                    if (buffer.IsEmpty)
-                        break;
+                var readResult = await reader.ReadAsync(token).ConfigureAwait(false);
+                readResult.ThrowIfCancellationRequested(reader, token);
+                var buffer = readResult.Buffer;
+                if (buffer.IsEmpty)
+                    break;
 
-                    consumed = parser.Append(buffer);
-                }
-
-                parser.EndOfStream();
-            }
-            catch
-            {
-                // avoid memory leak in case of exception
-                parser.Release();
-                throw;
+                consumed = parser.Append(buffer);
             }
 
+            parser.EndOfStream();
             return parser.Invoke();
         }
     }
@@ -127,7 +117,7 @@ partial class PipeExtensions
     {
         return BinaryFormattable256Reader<T>.IsApplicable
             ? ReadAsync<T, BinaryFormattable256Reader<T>>(reader, new(), token)
-            : ReadAsync<T, BinaryFormattableReader<T>>(reader, new(), token);
+            : IAsyncBinaryReader.ReadFormattableAsync<T, PipeBlockReader>(new(reader), token);
     }
 
     /// <summary>
@@ -144,7 +134,7 @@ partial class PipeExtensions
     {
         return WellKnownIntegerReader<T>.IsApplicable
             ? ReadAsync<T, WellKnownIntegerReader<T>>(reader, WellKnownIntegerReader<T>.LittleEndian, token)
-            : ReadAsync<T, IntegerReader<T>>(reader, IntegerReader<T>.LittleEndian, token);
+            : IAsyncBinaryReader.ReadIntegerAsync<T, PipeBlockReader>(new(reader), littleEndian: true, token);
     }
 
     /// <summary>
@@ -161,7 +151,7 @@ partial class PipeExtensions
     {
         return WellKnownIntegerReader<T>.IsApplicable
             ? ReadAsync<T, WellKnownIntegerReader<T>>(reader, WellKnownIntegerReader<T>.BigEndian, token)
-            : ReadAsync<T, IntegerReader<T>>(reader, IntegerReader<T>.BigEndian, token);
+            : IAsyncBinaryReader.ReadIntegerAsync<T, PipeBlockReader>(new(reader), littleEndian: false, token);
     }
 
     private static ValueTask<int> ReadLengthAsync(this PipeReader reader, LengthFormat lengthFormat, CancellationToken token)
@@ -864,4 +854,11 @@ partial class PipeExtensions
             return completed;
         }
     }
+}
+
+[StructLayout(LayoutKind.Auto)]
+file readonly struct PipeBlockReader(PipeReader reader) : IAsyncBinaryReader.IMemoryBlockReader
+{
+    ValueTask IAsyncBinaryReader.IMemoryBlockReader.ReadExactlyAsync(Memory<byte> buffer, CancellationToken token)
+        => reader.ReadExactlyAsync(buffer, token);
 }

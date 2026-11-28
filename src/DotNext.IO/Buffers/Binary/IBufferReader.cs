@@ -28,12 +28,6 @@ public interface IBufferReader
     /// Gets a value indicating that reader doesn't support decoding of partial data.
     /// </summary>
     static virtual bool ThrowOnPartialData => true;
-
-    // releases the resources if the reader is not completed, TReader is always the implementing type
-    internal static virtual void Release<TReader>(ref TReader reader)
-        where TReader : struct, IBufferReader, allows ref struct
-    {
-    }
 }
 
 [StructLayout(LayoutKind.Auto)]
@@ -103,38 +97,6 @@ internal unsafe struct WellKnownIntegerReader<T>(delegate*<ReadOnlySpan<byte>, b
 }
 
 [StructLayout(LayoutKind.Auto)]
-internal unsafe struct IntegerReader<T>(delegate*<ReadOnlySpan<byte>, bool, T> parser) : IBufferReader, ISupplier<T>
-    where T : IBinaryInteger<T>
-{
-    private MemoryOwner<byte> buffer = MemoryAllocator<byte>.Default.AllocateExactly(Number.get_MaxByteCount<T>());
-    private int writtenBytes;
-
-    readonly int IBufferReader.RemainingBytes => buffer.Length - writtenBytes;
-
-    void IBufferReader.Apply(ReadOnlySpan<byte> source)
-        => writtenBytes += source >>> buffer.Span.Slice(writtenBytes);
-
-    T ISupplier<T>.Invoke()
-    {
-        try
-        {
-            return parser(buffer.Span.Slice(0, writtenBytes), Number.get_IsSigned<T>() is false);
-        }
-        finally
-        {
-            buffer.Dispose();
-        }
-    }
-
-    static void IBufferReader.Release<TReader>(ref TReader reader)
-        => Unsafe.As<TReader, IntegerReader<T>>(ref reader).buffer.Dispose();
-
-    public static IntegerReader<T> LittleEndian => new(&T.ReadLittleEndian);
-
-    public static IntegerReader<T> BigEndian => new(&T.ReadBigEndian);
-}
-
-[StructLayout(LayoutKind.Auto)]
 internal struct BinaryFormattable256Reader<T> : IBufferReader, ISupplier<T>
     where T : IBinaryFormattable<T>
 {
@@ -156,34 +118,6 @@ internal struct BinaryFormattable256Reader<T> : IBufferReader, ISupplier<T>
     }
     
     public static unsafe bool IsApplicable => T.Size <= sizeof(Buffer256);
-}
-
-[StructLayout(LayoutKind.Auto)]
-internal struct BinaryFormattableReader<T>() : IBufferReader, ISupplier<T>
-    where T : IBinaryFormattable<T>
-{
-    private MemoryOwner<byte> buffer = MemoryAllocator<byte>.Default.AllocateExactly(T.Size);
-    private int writtenBytes;
-
-    readonly int IBufferReader.RemainingBytes => T.Size - writtenBytes;
-
-    void IBufferReader.Apply(ReadOnlySpan<byte> source)
-        => writtenBytes += source >>> buffer.Span.Slice(writtenBytes);
-
-    T ISupplier<T>.Invoke()
-    {
-        try
-        {
-            return T.Parse(buffer.Span.Slice(0, writtenBytes));
-        }
-        finally
-        {
-            buffer.Dispose();
-        }
-    }
-
-    static void IBufferReader.Release<TReader>(ref TReader reader)
-        => Unsafe.As<TReader, BinaryFormattableReader<T>>(ref reader).buffer.Dispose();
 }
 
 [StructLayout(LayoutKind.Auto)]
@@ -243,33 +177,6 @@ internal unsafe struct Parsing256Reader<TArg, TResult>(TArg arg, delegate*<ReadO
     }
 
     public static bool IsApplicable(int length) => length <= sizeof(Buffer256);
-}
-
-[StructLayout(LayoutKind.Auto)]
-internal unsafe struct ParsingReader<TArg, TResult>(TArg arg, delegate*<ReadOnlySpan<byte>, TArg, TResult> parser, int length) : IBufferReader, ISupplier<TResult>
-{
-    private MemoryOwner<byte> buffer = MemoryAllocator<byte>.Default.AllocateExactly(length);
-    private int consumedBytes;
-
-    readonly int IBufferReader.RemainingBytes => buffer.Length - consumedBytes;
-
-    void IBufferReader.Apply(ReadOnlySpan<byte> source)
-        => consumedBytes += source >>> buffer.Span.Slice(consumedBytes);
-
-    TResult ISupplier<TResult>.Invoke()
-    {
-        try
-        {
-            return parser(buffer.Span.Slice(0, consumedBytes), arg);
-        }
-        finally
-        {
-            buffer.Dispose();
-        }
-    }
-
-    static void IBufferReader.Release<TReader>(ref TReader reader)
-        => Unsafe.As<TReader, ParsingReader<TArg, TResult>>(ref reader).buffer.Dispose();
 }
 
 [StructLayout(LayoutKind.Auto)]

@@ -39,7 +39,7 @@ public partial interface IAsyncBinaryReader
     {
         return BinaryFormattable256Reader<T>.IsApplicable
             ? ReadAsync<T, BinaryFormattable256Reader<T>>(new(), token)
-            : ReadAsync<T, BinaryFormattableReader<T>>(new(), token);
+            : ReadFormattableAsync<T, BinaryBlockReader>(new(this), token);
     }
 
     /// <summary>
@@ -55,7 +55,7 @@ public partial interface IAsyncBinaryReader
     {
         return WellKnownIntegerReader<T>.IsApplicable
             ? ReadAsync<T, WellKnownIntegerReader<T>>(WellKnownIntegerReader<T>.LittleEndian, token)
-            : ReadAsync<T, IntegerReader<T>>(IntegerReader<T>.LittleEndian, token);
+            : ReadIntegerAsync<T, BinaryBlockReader>(new(this), littleEndian: true, token);
     }
 
     /// <summary>
@@ -71,7 +71,7 @@ public partial interface IAsyncBinaryReader
     {
         return WellKnownIntegerReader<T>.IsApplicable
             ? ReadAsync<T, WellKnownIntegerReader<T>>(WellKnownIntegerReader<T>.BigEndian, token)
-            : ReadAsync<T, IntegerReader<T>>(IntegerReader<T>.BigEndian, token);
+            : ReadIntegerAsync<T, BinaryBlockReader>(new(this), littleEndian: false, token);
     }
 
     /// <summary>
@@ -90,17 +90,7 @@ public partial interface IAsyncBinaryReader
     private async ValueTask<TResult> ReadAsync<TResult, TReader>(TReader reader, CancellationToken token)
         where TReader : struct, IBufferReader, ISupplier<TResult>
     {
-        try
-        {
-            reader = await ReadAsync(reader, token).ConfigureAwait(false);
-        }
-        catch
-        {
-            // avoid memory leak in case of exception
-            reader.Release();
-            throw;
-        }
-
+        reader = await ReadAsync(reader, token).ConfigureAwait(false);
         return reader.Invoke();
     }
 

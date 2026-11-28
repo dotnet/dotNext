@@ -26,19 +26,9 @@ public partial class FileReader : IAsyncBinaryReader
     private async ValueTask<TResult> ReadSlowAsync<TResult, TParser>(TParser parser, CancellationToken token)
         where TParser : struct, IBufferReader, ISupplier<TResult>
     {
-        try
-        {
-            while (await ReadAsync(token).ConfigureAwait(false) && !Read(ref parser)) ;
+        while (await ReadAsync(token).ConfigureAwait(false) && !Read(ref parser)) ;
 
-            parser.EndOfStream();
-        }
-        catch
-        {
-            // avoid memory leak in case of exception
-            parser.Release();
-            throw;
-        }
-
+        parser.EndOfStream();
         return parser.Invoke();
     }
 
@@ -93,7 +83,7 @@ public partial class FileReader : IAsyncBinaryReader
     {
         return BinaryFormattable256Reader<T>.IsApplicable
             ? ReadAsync<T, BinaryFormattable256Reader<T>>(new(), token)
-            : ReadAsync<T, BinaryFormattableReader<T>>(new(), token);
+            : IAsyncBinaryReader.ReadFormattableAsync<T, IAsyncBinaryReader.BinaryBlockReader>(new(this), token);
     }
 
     /// <summary>
@@ -109,7 +99,7 @@ public partial class FileReader : IAsyncBinaryReader
     {
         return WellKnownIntegerReader<T>.IsApplicable
             ? ReadAsync<T, WellKnownIntegerReader<T>>(WellKnownIntegerReader<T>.LittleEndian, token)
-            : ReadAsync<T, IntegerReader<T>>(IntegerReader<T>.LittleEndian, token);
+            : IAsyncBinaryReader.ReadIntegerAsync<T, IAsyncBinaryReader.BinaryBlockReader>(new(this), littleEndian: true, token);
     }
 
     /// <summary>
@@ -125,7 +115,7 @@ public partial class FileReader : IAsyncBinaryReader
     {
         return WellKnownIntegerReader<T>.IsApplicable
             ? ReadAsync<T, WellKnownIntegerReader<T>>(WellKnownIntegerReader<T>.BigEndian, token)
-            : ReadAsync<T, IntegerReader<T>>(IntegerReader<T>.BigEndian, token);
+            : IAsyncBinaryReader.ReadIntegerAsync<T, IAsyncBinaryReader.BinaryBlockReader>(new(this), littleEndian: false, token);
     }
 
     /// <inheritdoc/>
