@@ -78,7 +78,17 @@ public struct SequenceReader(ReadOnlySequence<byte> sequence) : IAsyncBinaryRead
     private TResult Read<TResult, TParser>(ref TParser parser)
         where TParser : struct, IBufferReader, ISupplier<TResult>, allows ref struct
     {
-        Read(ref parser);
+        try
+        {
+            Read(ref parser);
+        }
+        catch
+        {
+            // avoid memory leak in case of exception
+            parser.Release();
+            throw;
+        }
+
         return parser.Invoke();
     }
 

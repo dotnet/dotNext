@@ -90,7 +90,17 @@ public partial interface IAsyncBinaryReader
     private async ValueTask<TResult> ReadAsync<TResult, TReader>(TReader reader, CancellationToken token)
         where TReader : struct, IBufferReader, ISupplier<TResult>
     {
-        reader = await ReadAsync(reader, token).ConfigureAwait(false);
+        try
+        {
+            reader = await ReadAsync(reader, token).ConfigureAwait(false);
+        }
+        catch
+        {
+            // avoid memory leak in case of exception
+            reader.Release();
+            throw;
+        }
+
         return reader.Invoke();
     }
 

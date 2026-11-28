@@ -22,6 +22,8 @@ internal static class BufferReader
             return position;
         }
 
+        internal void Release() => TParser.Release(ref parser);
+
         internal void EndOfStream()
         {
             if (TParser.ThrowOnPartialData && parser.RemainingBytes > 0)

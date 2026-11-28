@@ -22,25 +22,39 @@ partial class PipeExtensions
         if (TryRead(reader, ref parser, out var canceled) is false || parser.RemainingBytes > 0)
             return ReadSlowAsync(reader, parser, token);
 
-        return canceled
-            ? ValueTask.FromCanceled<TResult>(token.IsCancellationRequested ? token : new(true))
-            : ValueTask.FromResult(parser.Invoke());
+        if (canceled)
+        {
+            parser.Release();
+            return ValueTask.FromCanceled<TResult>(token.IsCancellationRequested ? token : new(true));
+        }
+
+        return ValueTask.FromResult(parser.Invoke());
 
         [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
         static async ValueTask<TResult> ReadSlowAsync(PipeReader reader, TParser parser, CancellationToken token)
         {
-            for (SequencePosition consumed; parser.RemainingBytes > 0; reader.AdvanceTo(consumed))
+            try
             {
-                var readResult = await reader.ReadAsync(token).ConfigureAwait(false);
-                readResult.ThrowIfCancellationRequested(reader, token);
-                var buffer = readResult.Buffer;
-                if (buffer.IsEmpty)
-                    break;
+                for (SequencePosition consumed; parser.RemainingBytes > 0; reader.AdvanceTo(consumed))
+                {
+                    var readResult = await reader.ReadAsync(token).ConfigureAwait(false);
+                    readResult.ThrowIfCancellationRequested(reader, token);
+                    var buffer = readResult.Buffer;
+                    if (buffer.IsEmpty)
+                        break;
 
-                consumed = parser.Append(buffer);
+                    consumed = parser.Append(buffer);
+                }
+
+                parser.EndOfStream();
+            }
+            catch
+            {
+                // avoid memory leak in case of exception
+                parser.Release();
+                throw;
             }
 
-            parser.EndOfStream();
             return parser.Invoke();
         }
     }

@@ -26,9 +26,19 @@ public partial class FileReader : IAsyncBinaryReader
     private async ValueTask<TResult> ReadSlowAsync<TResult, TParser>(TParser parser, CancellationToken token)
         where TParser : struct, IBufferReader, ISupplier<TResult>
     {
-        while (await ReadAsync(token).ConfigureAwait(false) && !Read(ref parser)) ;
+        try
+        {
+            while (await ReadAsync(token).ConfigureAwait(false) && !Read(ref parser)) ;
 
-        parser.EndOfStream();
+            parser.EndOfStream();
+        }
+        catch
+        {
+            // avoid memory leak in case of exception
+            parser.Release();
+            throw;
+        }
+
         return parser.Invoke();
     }
 

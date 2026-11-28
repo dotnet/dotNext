@@ -28,6 +28,12 @@ public interface IBufferReader
     /// Gets a value indicating that reader doesn't support decoding of partial data.
     /// </summary>
     static virtual bool ThrowOnPartialData => true;
+
+    // releases the resources if the reader is not completed, TReader is always the implementing type
+    internal static virtual void Release<TReader>(ref TReader reader)
+        where TReader : struct, IBufferReader, allows ref struct
+    {
+    }
 }
 
 [StructLayout(LayoutKind.Auto)]
@@ -120,6 +126,9 @@ internal unsafe struct IntegerReader<T>(delegate*<ReadOnlySpan<byte>, bool, T> p
         }
     }
 
+    static void IBufferReader.Release<TReader>(ref TReader reader)
+        => Unsafe.As<TReader, IntegerReader<T>>(ref reader).buffer.Dispose();
+
     public static IntegerReader<T> LittleEndian => new(&T.ReadLittleEndian);
 
     public static IntegerReader<T> BigEndian => new(&T.ReadBigEndian);
@@ -172,6 +181,9 @@ internal struct BinaryFormattableReader<T>() : IBufferReader, ISupplier<T>
             buffer.Dispose();
         }
     }
+
+    static void IBufferReader.Release<TReader>(ref TReader reader)
+        => Unsafe.As<TReader, BinaryFormattableReader<T>>(ref reader).buffer.Dispose();
 }
 
 [StructLayout(LayoutKind.Auto)]
@@ -255,6 +267,9 @@ internal unsafe struct ParsingReader<TArg, TResult>(TArg arg, delegate*<ReadOnly
             buffer.Dispose();
         }
     }
+
+    static void IBufferReader.Release<TReader>(ref TReader reader)
+        => Unsafe.As<TReader, ParsingReader<TArg, TResult>>(ref reader).buffer.Dispose();
 }
 
 [StructLayout(LayoutKind.Auto)]
