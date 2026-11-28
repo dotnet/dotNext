@@ -72,20 +72,21 @@ public ref struct SpanOwner<T> : IDisposable
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="minBufferSize"/> is less than or equal to zero.</exception>
     public SpanOwner(MemoryPool<T> pool, int minBufferSize, bool exactSize = true)
     {
-        if (ReferenceEquals(MemoryPool<T>.Shared, pool))
+        ArgumentNullException.ThrowIfNull(pool);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(minBufferSize);
+
+        owner = ReferenceEquals(MemoryPool<T>.Shared, pool)
+            ? RentFromSharedPool(minBufferSize, exactSize, out memory)
+            : RentFromPool(pool, minBufferSize, exactSize, out memory);
+
+        static IMemoryOwner<T> RentFromPool(MemoryPool<T> pool, int minBufferSize, bool exactSize, out Span<T> memory)
         {
-            this = new(minBufferSize, exactSize);
-        }
-        else
-        {
-            ArgumentNullException.ThrowIfNull(pool);
-            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(minBufferSize);
-            
             var owner = pool.Rent(minBufferSize);
             memory = owner.Memory.Span;
             if (exactSize)
                 memory = memory.Slice(0, minBufferSize);
-            this.owner = owner;
+
+            return owner;
         }
     }
 
@@ -112,17 +113,21 @@ public ref struct SpanOwner<T> : IDisposable
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="minBufferSize"/> is less than or equal to zero.</exception>
     public SpanOwner(int minBufferSize, bool exactSize = true)
     {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(minBufferSize);
+
         if (UseNativeAllocation)
         {
-            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(minBufferSize);
             memory = Allocate(minBufferSize);
             owner = Sentinel.Instance;
         }
+        else if (Memory.UseArrayPoolAsDefaultAllocator)
+        {
+            owner = RentFromSharedPool(minBufferSize, exactSize, out memory);
+        }
         else
         {
-            var owner = ArrayPool<T>.Shared.Rent(minBufferSize);
-            memory = exactSize ? new(owner, 0, minBufferSize) : new(owner);
-            this.owner = owner;
+            memory = GC.AllocateUninitializedArray<T>(minBufferSize, pinned: false);
+            owner = null;
         }
 
         static unsafe Span<T> Allocate(int length)
@@ -155,6 +160,14 @@ public ref struct SpanOwner<T> : IDisposable
     {
         this.owner = owner;
         memory = owner.GetSpan().Slice(start, length);
+    }
+
+    private static T[] RentFromSharedPool(int minBufferSize, bool exactSize, out Span<T> memory)
+    {
+        var owner = ArrayPool<T>.Shared.Rent(minBufferSize);
+        memory = MemoryMarshal.CreateSpan(ref MemoryMarshal.GetArrayDataReference(owner),
+            exactSize ? minBufferSize : owner.Length);
+        return owner;
     }
 
     private static bool UseNativeAllocation

@@ -6,6 +6,11 @@ namespace DotNext.Buffers;
 
 public static partial class Memory
 {
+    private const string DefaultAllocatorFeatureName = "DotNext.Buffers.MemoryAllocator.Default.UseArrayPool";
+
+    [FeatureSwitchDefinition(DefaultAllocatorFeatureName)]
+    internal static bool UseArrayPoolAsDefaultAllocator { get; } = AppContext.IsFeatureSupported(DefaultAllocatorFeatureName);
+
     /// <summary>
     /// Extends <see cref="ArrayPool{T}"/> type.
     /// </summary>
@@ -109,7 +114,7 @@ public static partial class Memory
         /// turning off <c>DotNext.Buffers.MemoryAllocator.Default.UseArrayPool</c> switch.
         /// </remarks>
         public static MemoryAllocator<T> Default
-            => Features.UseArrayPoolAsDefaultAllocator ? get_ArrayPool<T>() : get_Array<T>();
+            => UseArrayPoolAsDefaultAllocator ? get_ArrayPool<T>() : get_Array<T>();
         
         internal bool IsDefault => ReferenceEquals(allocator, get_Default<T>());
 
@@ -195,12 +200,4 @@ public static partial class Memory
             }
         }
     }
-}
-
-file static class Features
-{
-    private const string DefaultAllocatorFeatureName = "DotNext.Buffers.MemoryAllocator.Default.UseArrayPool";
-
-    [FeatureSwitchDefinition(DefaultAllocatorFeatureName)]
-    public static bool UseArrayPoolAsDefaultAllocator { get; } = AppContext.IsFeatureSupported(DefaultAllocatorFeatureName);
 }
