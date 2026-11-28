@@ -75,9 +75,9 @@ public readonly struct DecodingContext(Encoding encoding, bool reuseDecoder) : I
     }
 
     // decodes the bytes that are already received
-    internal MemoryOwner<char> Decode(ReadOnlySpan<byte> bytes, MemoryAllocator<char>? allocator)
+    internal MemoryOwner<char> Decode(ReadOnlySpan<byte> bytes, MemoryAllocator<char> allocator)
     {
-        var result = allocator.DefaultIfNull.AllocateExactly(Encoding.GetMaxCharCount(bytes.Length));
+        var result = allocator.AllocateExactly(Encoding.GetMaxCharCount(bytes.Length));
         try
         {
             result.TryResize(GetDecoder().GetChars(bytes, result.Span, flush: true));

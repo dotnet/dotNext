@@ -143,40 +143,47 @@ public static partial class StreamExtensions
         using (result = allocator.AllocateExactly(lengthFormat.MaxByteCount))
         {
             length = await stream.ReadLengthAsync(lengthFormat, result.Memory, token).ConfigureAwait(false);
-            if (length < 0)
+        }
+
+        switch (length)
+        {
+            case < 0:
                 throw new InvalidDataException(ExceptionMessages.NegativeLength);
-        }
-
-        if (length is 0)
-        {
-            result = default;
-        }
-        else if (length <= IAsyncBinaryReader.MaxPreallocationSize || IsAvailable(stream, length))
-        {
-            result = allocator.AllocateExactly(length);
-
-            try
+            case 0:
+                result = default;
+                break;
+            default:
             {
-                await stream.ReadExactlyAsync(result.Memory, token).ConfigureAwait(false);
+                if (length <= IAsyncBinaryReader.MaxPreallocationSize || stream.IsAvailable(length))
+                {
+                    result = allocator.AllocateExactly(length);
+
+                    try
+                    {
+                        await stream.ReadExactlyAsync(result.Memory, token).ConfigureAwait(false);
+                    }
+                    catch
+                    {
+                        // avoid memory leak in case of exception
+                        result.Dispose();
+                        throw;
+                    }
+                }
+                else
+                {
+                    // the length is untrusted, allocate the memory as the data arrives
+                    result = await IAsyncBinaryReader.ReadAsync(new StreamBlockReader(stream), length, allocator, token).ConfigureAwait(false);
+                }
+
+                break;
             }
-            catch
-            {
-                // avoid memory leak in case of exception
-                result.Dispose();
-                throw;
-            }
-        }
-        else
-        {
-            // the length is untrusted, allocate the memory as the data arrives
-            result = await IAsyncBinaryReader.ReadAsync(new StreamBlockReader(stream), length, allocator, token).ConfigureAwait(false);
         }
 
         return result;
     }
 
     // returns true if the stream has the specified number of bytes; false if the stream is not seekable
-    private static bool IsAvailable(Stream stream, int length)
+    private static bool IsAvailable(this Stream stream, int length)
         => stream.CanSeek && (stream.Length - stream.Position >= length ? true : throw new EndOfStreamException());
 
     /// <summary>
@@ -200,34 +207,40 @@ public static partial class StreamExtensions
 
         MemoryOwner<char> result;
         var length = await stream.ReadLengthAsync(lengthFormat, buffer, token).ConfigureAwait(false);
-        if (length < 0)
-            throw new InvalidDataException(ExceptionMessages.NegativeLength);
-        if (length is 0)
+        switch (length)
         {
-            result = default;
-        }
-        else if (length <= IAsyncBinaryReader.MaxPreallocationSize || IsAvailable(stream, length))
-        {
-            result = allocator.DefaultIfNull.AllocateExactly(context.Encoding.GetMaxCharCount(length));
-
-            try
+            case < 0:
+                throw new InvalidDataException(ExceptionMessages.NegativeLength);
+            case 0:
+                result = default;
+                break;
+            default:
             {
-                length = await ReadAsync<int, CharBufferDecodingReader>(stream, new(in context, length, result.Memory), buffer, token).ConfigureAwait(false);
-            }
-            catch
-            {
-                // avoid memory leak in case of exception
-                result.Dispose();
-                throw;
-            }
+                if (length <= IAsyncBinaryReader.MaxPreallocationSize || stream.IsAvailable(length))
+                {
+                    result = allocator.DefaultIfNull.AllocateExactly(context.Encoding.GetMaxCharCount(length));
+                    try
+                    {
+                        length = await ReadAsync<int, CharBufferDecodingReader>(stream, new(in context, length, result.Memory), buffer, token).ConfigureAwait(false);
+                    }
+                    catch
+                    {
+                        // avoid memory leak in case of exception
+                        result.Dispose();
+                        throw;
+                    }
 
-            result.TryResize(length);
-        }
-        else
-        {
-            // the length is untrusted, decode the bytes when they arrive
-            using var bytes = await IAsyncBinaryReader.ReadAsync(new StreamBlockReader(stream), length, MemoryAllocator<byte>.Default, token).ConfigureAwait(false);
-            result = context.Decode(bytes.Span, allocator);
+                    result.TryResize(length);
+                }
+                else
+                {
+                    // the length is untrusted, decode the bytes when they arrive
+                    using var bytes = await IAsyncBinaryReader.ReadAsync(new StreamBlockReader(stream), length, MemoryAllocator<byte>.Default, token).ConfigureAwait(false);
+                    result = context.Decode(bytes.Span, allocator.DefaultIfNull);
+                }
+
+                break;
+            }
         }
 
         return result;

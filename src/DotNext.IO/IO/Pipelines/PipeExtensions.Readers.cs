@@ -596,7 +596,7 @@ partial class PipeExtensions
                 result = allocator.DefaultIfNull.AllocateExactly(length);
                 try
                 {
-                    await ReadExactlyAsync(reader, result.Memory, token).ConfigureAwait(false);
+                    await reader.ReadExactlyAsync(result.Memory, token).ConfigureAwait(false);
                 }
                 catch
                 {

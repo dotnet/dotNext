@@ -204,7 +204,7 @@ public partial interface IAsyncBinaryReader
                 // the length is untrusted, decode the bytes when they arrive
                 using (var bytes = await ReadAsync(new BinaryBlockReader(this), lengthInBytes, MemoryAllocator<byte>.Default, token).ConfigureAwait(false))
                 {
-                    result = context.Decode(bytes.Span, allocator);
+                    result = context.Decode(bytes.Span, allocator.DefaultIfNull);
                 }
 
                 break;
