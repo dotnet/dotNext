@@ -321,7 +321,7 @@ partial class Span
             }
         }
 
-        static void RotateBuffered(Span<T> span, int count, Span<T> buffer)
+        static void RotateBuffered(Span<T> span, int count, scoped Span<T> buffer)
         {
             if (count == buffer.Length)
             {
@@ -342,21 +342,16 @@ partial class Span
 
     private static void SwapCore<T>(Span<T> x, Span<T> y)
     {
+        const int inlineBufferLength = 16; // must match the length of InlineArray16<T>
         Debug.Assert(x.Length == y.Length);
-
-        var bufferSize = int.Min(SpanOwner<T>.StackallocThreshold, x.Length);
-        if (bufferSize is 0)
+        
+        if (x.IsEmpty)
         {
             return;
         }
         else if (RuntimeHelpers.IsReferenceOrContainsReferences<T>())
         {
-            // swap element by element, the buffer cannot be allocated on the stack
-            y = y.Slice(0, x.Length); // helps JIT to eliminate bounds check
-            for (var i = 0; i < x.Length; i++)
-            {
-                RuntimeHelpers.Swap(ref x[i], ref y[i]);
-            }
+            SwapReferences(x, y);
         }
         else if (Vector.IsHardwareAccelerated)
         {
@@ -364,6 +359,7 @@ partial class Span
         }
         else
         {
+            var bufferSize = int.Min(SpanOwner<T>.StackallocThreshold, x.Length);
             unsafe
             {
                 // Only T without references inside can be allocated on the stack.
@@ -371,6 +367,26 @@ partial class Span
                 void* buffer = stackalloc byte[Unsafe.SizeOf<T>() * bufferSize];
                 SwapBuffered(x, y, new(buffer, bufferSize));
             }
+        }
+
+        static void SwapReferences(Span<T> x, Span<T> y)
+        {
+            if (SpanOwner<T>.StackallocThreshold >= inlineBufferLength)
+            {
+                SwapInlineBuffered(x, y);
+            }
+            else
+            {
+                // T is too large to be buffered on the stack, swap element by element
+                SwapMemory(x, y);
+            }
+        }
+
+        // the buffer is declared in a separate method to avoid zeroing of the stack frame on other paths
+        static void SwapInlineBuffered(Span<T> x, Span<T> y)
+        {
+            var buffer = new InlineArray16<T>();
+            SwapBuffered(x, y, buffer);
         }
 
         static void SwapVectorized(ref T x, ref T y, ulong length)
@@ -404,7 +420,7 @@ partial class Span
             }
         }
 
-        static void SwapBuffered(Span<T> x, Span<T> y, Span<T> buffer)
+        static void SwapBuffered(Span<T> x, Span<T> y, scoped Span<T> buffer)
         {
             Debug.Assert(x.Length == y.Length);
             Debug.Assert(buffer is not []);
@@ -423,10 +439,19 @@ partial class Span
         }
     }
     
-    private static void SwapMemory<T>(Span<T> x, Span<T> y, Span<T> buffer)
+    private static void SwapMemory<T>(Span<T> x, Span<T> y, scoped Span<T> buffer)
     {
         x.CopyTo(buffer);
         y.CopyTo(x);
         buffer.CopyTo(y);
+    }
+
+    private static void SwapMemory<T>(Span<T> x, Span<T> y)
+    {
+        y = y.Slice(0, x.Length); // helps JIT to eliminate bounds check
+        for (var i = 0; i < x.Length; i++)
+        {
+            RuntimeHelpers.Swap(ref x[i], ref y[i]);
+        }
     }
 }

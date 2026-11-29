@@ -551,6 +551,23 @@ public sealed class SpanTests : Test
         Equal(expected[^1], actual[^1]);
     }
 
+    private record struct LargeStruct(string Value, long A = 0L, long B = 0L, long C = 0L, long D = 0L);
+
+    [Fact]
+    public static void SwapLargeStructElements()
+    {
+        // the struct is too large to be buffered in InlineArray16<T>
+        True(SpanOwner<LargeStruct>.StackallocThreshold < 16);
+
+        var expected = Enumerable.Range(0, 37).Select(static i => new LargeStruct(i.ToString(), i)).ToArray();
+        Span<LargeStruct> actual = expected.AsSpan().ToArray();
+        var midpoint = actual.Length >> 1;
+        actual.Slice(0, midpoint).Swap(actual.Slice(midpoint, midpoint));
+        Equal(expected.AsSpan(midpoint, midpoint), actual.Slice(0, midpoint));
+        Equal(expected.AsSpan(0, midpoint), actual.Slice(midpoint, midpoint));
+        Equal(expected[^1], actual[^1]);
+    }
+
     [Fact]
     public static void SwapOverlappedSpans()
     {
