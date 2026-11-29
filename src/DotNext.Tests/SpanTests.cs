@@ -521,6 +521,8 @@ public sealed class SpanTests : Test
     [InlineData(1000, 3, 1)]
     [InlineData(700, 0, 300)]
     [InlineData(1000, 1000, 1000)]
+    [InlineData(3, 1000, 5)]
+    [InlineData(5, 1000, 3)]
     public static void SwapLargeRanges(int length1, int gapLength, int length2)
     {
         var expected = Enumerable.Range(0, length1 + gapLength + length2 + 2).ToArray();
@@ -577,8 +579,51 @@ public sealed class SpanTests : Test
         input.Move(4..6, 1);
         Equal(stackalloc int[] { 1, 2, 3, 4, 5, 6 }, input);
 
+        // destination is the start or the end of the range
+        input.Move(2..4, 2);
+        Equal(stackalloc int[] { 1, 2, 3, 4, 5, 6 }, input);
+        input.Move(2..4, 4);
+        Equal(stackalloc int[] { 1, 2, 3, 4, 5, 6 }, input);
+
+        // empty range
+        input.Move(1..1, 5);
+        Equal(stackalloc int[] { 1, 2, 3, 4, 5, 6 }, input);
+
         // out of range
         Throws<ArgumentOutOfRangeException>(() => new[] { 1, 2, 3, 4, 5, 6 }.AsSpan().Move(..2, 1));
+        Throws<ArgumentOutOfRangeException>(() => new[] { 1, 2, 3, 4, 5, 6 }.AsSpan().Move(..2, 7));
+        Throws<ArgumentOutOfRangeException>(() => new[] { 1, 2, 3, 4, 5, 6 }.AsSpan().Move(1..1, 7));
+        Throws<ArgumentOutOfRangeException>(() => new[] { 1, 2, 3, 4, 5, 6 }.AsSpan().Move(..2, ^7));
+    }
+
+    [Theory]
+    [InlineData(1, 1000)]
+    [InlineData(1000, 1)]
+    [InlineData(700, 300)]
+    [InlineData(1000, 1000)]
+    public static void MoveLargeRange(int length, int gapLength)
+    {
+        // move from left to right
+        var expected = Enumerable.Range(0, length + gapLength + 2).ToArray();
+        var actual = expected.AsSpan().ToArray().AsSpan();
+        actual.Move(1..(length + 1), length + gapLength + 1);
+        Equal(expected[0], actual[0]);
+        Equal(expected.AsSpan(length + 1, gapLength), actual.Slice(1, gapLength));
+        Equal(expected.AsSpan(1, length), actual.Slice(gapLength + 1, length));
+        Equal(expected[^1], actual[^1]);
+
+        // move back
+        actual.Move((gapLength + 1)..(gapLength + length + 1), 1);
+        Equal(expected, actual);
+
+        // reference type
+        var expectedStrings = Array.ConvertAll(expected, static i => i.ToString());
+        var actualStrings = expectedStrings.AsSpan().ToArray().AsSpan();
+        actualStrings.Move(1..(length + 1), length + gapLength + 1);
+        Equal(expectedStrings.AsSpan(length + 1, gapLength), actualStrings.Slice(1, gapLength));
+        Equal(expectedStrings.AsSpan(1, length), actualStrings.Slice(gapLength + 1, length));
+        actualStrings.Move((gapLength + 1)..(gapLength + length + 1), 1);
+        Equal(expectedStrings, actualStrings);
     }
 
     [Fact]
