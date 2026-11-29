@@ -171,7 +171,7 @@ public ref struct SpanOwner<T> : IDisposable
     }
 
     private static bool UseNativeAllocation
-        => Features.UseNativeAllocation && !RuntimeHelpers.IsReferenceOrContainsReferences<T>();
+        => !RuntimeHelpers.IsReferenceOrContainsReferences<T>() && Features.UseNativeAllocation;
 
     /// <summary>
     /// Gets the rented memory.
