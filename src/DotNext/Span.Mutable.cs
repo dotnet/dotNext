@@ -107,7 +107,8 @@ partial class Span
             var (start1, length1) = range1.GetOffsetAndLength(span.Length);
             var (start2, length2) = range2.GetOffsetAndLength(span.Length);
 
-            if (start1 > start2)
+            // if both ranges start at the same index, the empty one goes first
+            if (start1 > start2 || (start1 == start2 && length1 > length2))
             {
                 RuntimeHelpers.Swap(ref start1, ref start2);
                 RuntimeHelpers.Swap(ref length1, ref length2);
@@ -119,67 +120,23 @@ partial class Span
 
             if (length1 == length2)
             {
-                // handle trivial case that allows to avoid allocation of a large buffer
-                Span.SwapCore(span.Slice(start1, length1), span.Slice(start2, length2));
+                // the gap between the ranges remains untouched
+                SwapCore(span.Slice(start1, length1), span.Slice(start2, length2));
             }
             else
             {
-                SwapCore(span, start1, length1, start2, length2, endOfLeftSegment);
+                RotateCore(span[start1..(start2 + length2)], length1, start2 - endOfLeftSegment);
             }
 
-            static void SwapCore(Span<T> span, int start1, int length1, int start2, int length2, int endOfLeftSegment)
+            // rotates A G B to B G A in place
+            static void RotateCore(Span<T> span, int length1, int gapLength)
             {
-                Span<T> sourceLarge,
-                    sourceSmall,
-                    destLarge,
-                    destSmall;
+                var length2 = span.Length - length1 - gapLength;
 
-                // prepare buffers
-                var shift = length1 - length2;
-                if (shift < 0)
-                {
-                    // length1 < length2
-                    sourceLarge = span.Slice(start2, length2);
-                    destLarge = span.Slice(start1, length2);
-
-                    sourceSmall = span.Slice(start1, length1);
-                    destSmall = span.Slice(start2 - shift, length1); // -shift = start2 + -shift, shift is negative here
-                }
-                else
-                {
-                    // length1 > length2
-                    sourceLarge = span.Slice(start1, length1);
-                    destLarge = span.Slice(start2 - shift, length1);
-
-                    sourceSmall = span.Slice(start2, length2);
-                    destSmall = span.Slice(start1, length2);
-                }
-
-                Debug.Assert(sourceLarge.Length == destLarge.Length);
-                Debug.Assert(sourceSmall.Length == destSmall.Length);
-
-                // prepare buffer
-                SpanOwner<T> buffer;
-                if (RuntimeHelpers.IsReferenceOrContainsReferences<T>() || sourceLarge.Length > SpanOwner<T>.StackallocThreshold)
-                {
-                    buffer = new(sourceLarge.Length);
-                }
-                else
-                {
-                    unsafe
-                    {
-                        void* bufferPtr = stackalloc byte[checked(Unsafe.SizeOf<T>() * sourceLarge.Length)];
-                        buffer = new Span<T>(bufferPtr, sourceLarge.Length);
-                    }
-                }
-
-                // rearrange elements
-                sourceLarge.CopyTo(buffer.Span);
-                span[endOfLeftSegment..start2].CopyTo(span.Slice(start1 + length2));
-                sourceSmall.CopyTo(destSmall);
-                buffer.Span.CopyTo(destLarge);
-
-                buffer.Dispose();
+                span.Reverse(); // B' G' A'
+                span.Slice(0, length2).Reverse();
+                span.Slice(length2, gapLength).Reverse();
+                span.Slice(length2 + gapLength).Reverse();
             }
         }
 
@@ -275,9 +232,13 @@ partial class Span
         /// </summary>
         /// <param name="other">The second span.</param>
         /// <exception cref="ArgumentOutOfRangeException">The length of <paramref name="other"/> is not of the same length as the source span.</exception>
+        /// <exception cref="ArgumentException"><paramref name="other"/> is overlapped with the source span.</exception>
         public void Swap(Span<T> other)
         {
             ArgumentOutOfRangeException.ThrowIfNotEqual(span.Length, other.Length, nameof(other));
+
+            if (span.Overlaps(other))
+                throw new ArgumentException(ExceptionMessages.OverlappedRange, nameof(other));
 
             SwapCore(span, other);
         }
@@ -364,9 +325,12 @@ partial class Span
         }
         else if (RuntimeHelpers.IsReferenceOrContainsReferences<T>())
         {
-            var buffer = ArrayPool<T>.Shared.Rent(bufferSize);
-            Swap(x, y, buffer);
-            ArrayPool<T>.Shared.Return(buffer, clearArray: true);
+            // swap element by element, the buffer cannot be allocated on the stack
+            y = y.Slice(0, x.Length); // helps JIT to eliminate bounds check
+            for (var i = 0; i < x.Length; i++)
+            {
+                RuntimeHelpers.Swap(ref x[i], ref y[i]);
+            }
         }
         else if (Vector.IsHardwareAccelerated)
         {

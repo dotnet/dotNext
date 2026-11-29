@@ -505,8 +505,59 @@ public sealed class SpanTests : Test
         input.Swap(1..1, 5..5);
         Equal(stackalloc int[] { 1, 2, 3, 4, 5, 6 }, input);
 
+        // both ranges start at the same index
+        input = [1, 2, 3, 4, 5, 6];
+        input.Swap(2..2, 2..4);
+        Equal(stackalloc int[] { 1, 2, 3, 4, 5, 6 }, input);
+        input.Swap(2..4, 2..2);
+        Equal(stackalloc int[] { 1, 2, 3, 4, 5, 6 }, input);
+
         // overlapping
         Throws<ArgumentException>(() => new[] { 1, 2, 3, 4, 5, 6 }.AsSpan().Swap(..2, 1..3));
+    }
+
+    [Theory]
+    [InlineData(1, 0, 1000)]
+    [InlineData(1000, 3, 1)]
+    [InlineData(700, 0, 300)]
+    [InlineData(1000, 1000, 1000)]
+    public static void SwapLargeRanges(int length1, int gapLength, int length2)
+    {
+        var expected = Enumerable.Range(0, length1 + gapLength + length2 + 2).ToArray();
+        var actual = expected.AsSpan().ToArray().AsSpan();
+        actual.Swap(1..(length1 + 1), (length1 + gapLength + 1)..^1);
+
+        var range1 = expected.AsSpan(1, length1);
+        var gap = expected.AsSpan(length1 + 1, gapLength);
+        var range2 = expected.AsSpan(length1 + gapLength + 1, length2);
+        Equal(expected[0], actual[0]);
+        Equal(range2, actual.Slice(1, length2));
+        Equal(gap, actual.Slice(length2 + 1, gapLength));
+        Equal(range1, actual.Slice(length2 + gapLength + 1, length1));
+        Equal(expected[^1], actual[^1]);
+    }
+
+    [Fact]
+    public static void SwapReferenceElements()
+    {
+        var expected = Enumerable.Range(0, SpanOwner<string>.StackallocThreshold * 4 + 3).Select(static i => i.ToString()).ToArray();
+        Span<string> actual = expected.AsSpan().ToArray();
+        var midpoint = actual.Length >> 1;
+        actual.Slice(0, midpoint).Swap(actual.Slice(midpoint, midpoint));
+        Equal(expected.AsSpan(midpoint, midpoint), actual.Slice(0, midpoint));
+        Equal(expected.AsSpan(0, midpoint), actual.Slice(midpoint, midpoint));
+        Equal(expected[^1], actual[^1]);
+    }
+
+    [Fact]
+    public static void SwapOverlappedSpans()
+    {
+        var array = new int[10];
+        Throws<ArgumentException>(() => array.AsSpan(0, 5).Swap(array.AsSpan(4, 5)));
+        Throws<ArgumentException>(() => array.AsSpan(2, 5).Swap(array.AsSpan(2, 5)));
+
+        // empty spans never overlap
+        array.AsSpan(3, 0).Swap(array.AsSpan(3, 0));
     }
 
     [Fact]
