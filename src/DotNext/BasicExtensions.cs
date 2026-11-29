@@ -90,7 +90,7 @@ public static class BasicExtensions
     public static bool TryGetValue<T>([NotNullWhen(true)] this T? nullable, out T value)
         where T : struct
     {
-        value = Nullable.GetValueRefOrDefaultRef(in nullable);
+        value = nullable.GetValueOrDefault();
         return nullable.HasValue;
     }
 
