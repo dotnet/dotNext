@@ -25,10 +25,7 @@ internal readonly ref struct HasValueFilter<T> : INullabilityFilter<T?, T>
     where T : struct
 {
     static bool INullabilityFilter<T?, T>.TryGet(T? input, out T output)
-    {
-        output = input.GetValueOrDefault();
-        return input.HasValue;
-    }
+        => input.TryGetValue(out output);
 }
 
 [StructLayout(LayoutKind.Auto)]
@@ -37,8 +34,5 @@ internal readonly ref struct NotEmptyFilter<TMonad, T> : INullabilityFilter<TMon
     where TMonad : struct, IOptionMonad<T>
 {
     static bool INullabilityFilter<TMonad, T>.TryGet(TMonad input, [NotNullWhen(true)] out T? output)
-    {
-        output = input.ValueOrDefault;
-        return input.HasValue;
-    }
+        => input.TryGet(out output);
 }
