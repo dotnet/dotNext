@@ -86,18 +86,11 @@ public sealed class UnmanagedMemoryPool<T> : MemoryPool<T>
 
         lock (syncRoot)
         {
-            RemoveTrackingCore(owner);
+            if (ReferenceEquals(head, owner))
+                head = owner.Next;
+
+            owner.Detach();
         }
-    }
-
-    private void RemoveTrackingCore(PooledMemory owner)
-    {
-        Debug.Assert(syncRoot is { IsHeldByCurrentThread: true });
-
-        if (ReferenceEquals(head, owner))
-            head = owner.Next;
-
-        owner.Detach();
     }
 
     private PooledMemory? TryRemoveFirst()
@@ -107,8 +100,12 @@ public sealed class UnmanagedMemoryPool<T> : MemoryPool<T>
         PooledMemory? result;
         lock (syncRoot)
         {
-            if ((result = head) is not null)
-                RemoveTrackingCore(result);
+            result = head;
+            if (result is not null)
+            {
+                head = result.Next;
+                result.Detach();
+            }
         }
 
         return result;
