@@ -369,7 +369,7 @@ partial class Span
                 // Only T without references inside can be allocated on the stack.
                 // GC cannot track references placed on the stack using `localloc` IL instruction.
                 void* buffer = stackalloc byte[Unsafe.SizeOf<T>() * bufferSize];
-                Swap(x, y, new(buffer, bufferSize));
+                SwapBuffered(x, y, new(buffer, bufferSize));
             }
         }
 
@@ -404,7 +404,7 @@ partial class Span
             }
         }
 
-        static void Swap(Span<T> x, Span<T> y, Span<T> buffer)
+        static void SwapBuffered(Span<T> x, Span<T> y, Span<T> buffer)
         {
             Debug.Assert(x.Length == y.Length);
             Debug.Assert(buffer is not []);
@@ -421,12 +421,12 @@ partial class Span
                 SwapMemory(x, y, buffer.Slice(0, x.Length));
             }
         }
-
-        static void SwapMemory<T>(Span<T> x, Span<T> y, Span<T> buffer)
-        {
-            x.CopyTo(buffer);
-            y.CopyTo(x);
-            buffer.CopyTo(y);
-        }
+    }
+    
+    private static void SwapMemory<T>(Span<T> x, Span<T> y, Span<T> buffer)
+    {
+        x.CopyTo(buffer);
+        y.CopyTo(x);
+        buffer.CopyTo(y);
     }
 }
