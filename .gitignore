@@ -14,3 +14,4 @@ launchSettings.json
 *.coverage
 TestResults/
 dotnet-tools.json
+/src/skills/
