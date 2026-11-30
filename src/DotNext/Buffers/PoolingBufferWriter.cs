@@ -30,20 +30,18 @@ public sealed class PoolingBufferWriter<T>(MemoryAllocator<T>? allocator = null)
         };
     }
 
-    private Memory<T> GetWrittenMemory()
-    {
-        ObjectDisposedException.ThrowIf(IsDisposed, this);
-        return buffer.Memory.Slice(0, position);
-    }
-
-    /// <summary>
-    /// Gets the data written to the underlying buffer so far.
-    /// </summary>
-    /// <exception cref="ObjectDisposedException">This writer has been disposed.</exception>
-    public override ReadOnlyMemory<T> WrittenMemory => GetWrittenMemory();
+    private protected override Memory<T> WrittenBuffer
+        => buffer.Memory.Slice(0, position);
 
     /// <inheritdoc />
-    Memory<T> IMemoryOwner<T>.Memory => GetWrittenMemory();
+    Memory<T> IMemoryOwner<T>.Memory
+    {
+        get
+        {
+            ObjectDisposedException.ThrowIf(IsDisposed, this);
+            return WrittenBuffer;
+        }
+    }
 
     /// <summary>
     /// Clears the data written to the underlying memory.
@@ -107,15 +105,19 @@ public sealed class PoolingBufferWriter<T>(MemoryAllocator<T>? allocator = null)
     /// <inheritdoc/>
     private protected override void Resize(int newSize)
     {
-        buffer.Reallocate(newSize, allocator);
+        buffer.Reallocate(position, newSize, allocator);
         PoolingBufferWriter.AllocationMeter.Record(buffer.Length, measurementTags);
     }
 
     /// <inheritdoc/>
     protected override void Dispose(bool disposing)
     {
-        buffer.Clear(RuntimeHelpers.IsReferenceOrContainsReferences<T>());
-        buffer = default;
+        if (disposing)
+        {
+            buffer.Clear(RuntimeHelpers.IsReferenceOrContainsReferences<T>());
+            buffer = default;
+        }
+
         base.Dispose(disposing);
     }
 }

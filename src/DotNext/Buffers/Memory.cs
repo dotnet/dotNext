@@ -89,12 +89,13 @@ public static partial class Memory
         }
     }
 
-    internal static void Reallocate<T>(this ref MemoryOwner<T>.Ownership owner, int newLength, MemoryAllocator<T> allocator)
+    internal static void Reallocate<T>(this ref MemoryOwner<T>.Ownership owner, int length, int newLength, MemoryAllocator<T> allocator)
     {
+        Debug.Assert((uint)length <= (uint)owner.Length);
         Debug.Assert(newLength > owner.Length);
 
         var newBuffer = allocator.AllocateAtLeast(newLength).TakeOwnership();
-        owner.Span.CopyTo(newBuffer.Span);
+        owner.Span.Slice(0, length).CopyTo(newBuffer.Span);
         owner.Clear(RuntimeHelpers.IsReferenceOrContainsReferences<T>());
         owner = newBuffer;
     }

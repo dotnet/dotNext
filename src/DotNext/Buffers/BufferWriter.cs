@@ -54,7 +54,17 @@ public abstract class BufferWriter<T> : Disposable, ISupplier<ReadOnlyMemory<T>>
     /// Gets the data written to the underlying buffer so far.
     /// </summary>
     /// <exception cref="ObjectDisposedException">This writer has been disposed.</exception>
-    public abstract ReadOnlyMemory<T> WrittenMemory { get; }
+    public ReadOnlyMemory<T> WrittenMemory
+    {
+        get
+        {
+            ObjectDisposedException.ThrowIf(IsDisposed, this);
+
+            return WrittenBuffer;
+        }
+    }
+
+    private protected abstract Memory<T> WrittenBuffer { get; }
 
     /// <inheritdoc/>
     ReadOnlyMemory<T> ISupplier<ReadOnlyMemory<T>>.Invoke() => WrittenMemory;
@@ -85,13 +95,18 @@ public abstract class BufferWriter<T> : Disposable, ISupplier<ReadOnlyMemory<T>>
     /// Gets or sets the amount of data written to the underlying memory so far.
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="value"/> is greater than <see cref="Capacity"/>.</exception>
+    /// <exception cref="ObjectDisposedException">This writer has been disposed.</exception>
     public int WrittenCount
     {
         get => position;
         set
         {
+            ObjectDisposedException.ThrowIf(IsDisposed, this);
             if ((uint)value > (uint)Capacity)
                 ThrowArgumentOutOfRangeException();
+
+            if (RuntimeHelpers.IsReferenceOrContainsReferences<T>() && value < position)
+                Clear(value, position - value);
 
             position = value;
 
@@ -152,9 +167,13 @@ public abstract class BufferWriter<T> : Disposable, ISupplier<ReadOnlyMemory<T>>
     /// Writes multiple elements.
     /// </summary>
     /// <param name="items">The collection of elements to be copied.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="items"/> is <see langword="null"/>.</exception>
     /// <exception cref="ObjectDisposedException">This writer has been disposed.</exception>
     public virtual void AddAll(ICollection<T> items)
     {
+        ObjectDisposedException.ThrowIf(IsDisposed, this);
+        ArgumentNullException.ThrowIfNull(items);
+
         var count = items.Count;
         if (count <= 0)
             return;
@@ -226,6 +245,9 @@ public abstract class BufferWriter<T> : Disposable, ISupplier<ReadOnlyMemory<T>>
     /// <exception cref="ObjectDisposedException">This writer has been disposed.</exception>
     public abstract void Clear(bool reuseBuffer = false);
 
+    private void Clear(int start, int count)
+        => WrittenBuffer.Span.Slice(start, count).Clear();
+
     /// <summary>
     /// Notifies this writer that <paramref name="count"/> of data items were written.
     /// </summary>
@@ -256,6 +278,9 @@ public abstract class BufferWriter<T> : Disposable, ISupplier<ReadOnlyMemory<T>>
         ObjectDisposedException.ThrowIf(IsDisposed, this);
         ArgumentOutOfRangeException.ThrowIfGreaterThan((uint)count, (uint)position, nameof(count));
 
+        if (RuntimeHelpers.IsReferenceOrContainsReferences<T>())
+            Clear(position - count, count);
+
         position -= count;
     }
 
@@ -264,6 +289,8 @@ public abstract class BufferWriter<T> : Disposable, ISupplier<ReadOnlyMemory<T>>
     /// </summary>
     /// <param name="sizeHint">The minimum length of the returned memory.</param>
     /// <returns>The memory block of at least the size <paramref name="sizeHint"/>.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="sizeHint"/> is less than zero.</exception>
+    /// <exception cref="InsufficientMemoryException">The requested buffer size is not available.</exception>
     /// <exception cref="OutOfMemoryException">The requested buffer size is not available.</exception>
     /// <exception cref="ObjectDisposedException">This writer has been disposed.</exception>
     public abstract Memory<T> GetMemory(int sizeHint = 0);
@@ -273,6 +300,8 @@ public abstract class BufferWriter<T> : Disposable, ISupplier<ReadOnlyMemory<T>>
     /// </summary>
     /// <param name="sizeHint">The minimum length of the returned memory.</param>
     /// <returns>The memory block of at least the size <paramref name="sizeHint"/>.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="sizeHint"/> is less than zero.</exception>
+    /// <exception cref="InsufficientMemoryException">The requested buffer size is not available.</exception>
     /// <exception cref="OutOfMemoryException">The requested buffer size is not available.</exception>
     /// <exception cref="ObjectDisposedException">This writer has been disposed.</exception>
     public virtual Span<T> GetSpan(int sizeHint = 0) => GetMemory(sizeHint).Span;
