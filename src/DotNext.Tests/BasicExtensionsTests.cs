@@ -83,6 +83,100 @@ public sealed class BasicExtensionsTests : Test
     }
 
     [Fact]
+    public static void StorageExtendedWithNewType()
+    {
+        var slot = new UserDataSlot<long>();
+        var obj = new UserDataSupport();
+        obj.UserData.Set(slot, 42L);
+
+        // the type index is allocated after the storage
+        var newTypeSlot = new UserDataSlot<ValueTuple<StorageExtendedWithNewTypeTag>>();
+        False(obj.UserData.TryGet(newTypeSlot, out _));
+        False(obj.UserData.Remove(newTypeSlot));
+        obj.UserData.Set(newTypeSlot, default);
+        True(obj.UserData.TryGet(newTypeSlot, out _));
+
+        var copy = new UserDataSupport();
+        obj.UserData.CopyTo(copy);
+        Equal(42L, copy.UserData.Get(slot));
+        True(copy.UserData.TryGet(newTypeSlot, out _));
+    }
+
+    [Fact]
+    public static void ConcurrentWritesDuringStorageExtension()
+    {
+        // every round uses the new type, so the type index is allocated after the storages are created.
+        // The types are listed explicitly, because recursive generic instantiation is not compatible with AOT
+        Round<ConcurrentWritesTag<byte>>();
+        Round<ConcurrentWritesTag<sbyte>>();
+        Round<ConcurrentWritesTag<short>>();
+        Round<ConcurrentWritesTag<ushort>>();
+        Round<ConcurrentWritesTag<int>>();
+        Round<ConcurrentWritesTag<uint>>();
+        Round<ConcurrentWritesTag<long>>();
+        Round<ConcurrentWritesTag<ulong>>();
+        Round<ConcurrentWritesTag<nint>>();
+        Round<ConcurrentWritesTag<nuint>>();
+        Round<ConcurrentWritesTag<char>>();
+        Round<ConcurrentWritesTag<bool>>();
+        Round<ConcurrentWritesTag<float>>();
+        Round<ConcurrentWritesTag<double>>();
+        Round<ConcurrentWritesTag<decimal>>();
+
+        static void Round<T>()
+        {
+            var existingSlot = new UserDataSlot<string>();
+            var objects = new object[2000];
+            foreach (ref var obj in objects.AsSpan())
+            {
+                obj = new();
+                obj.UserData.Set(existingSlot, string.Empty);
+            }
+
+            var slot = new UserDataSlot<string>();
+            var newTypeSlot = new UserDataSlot<T>();
+            var winners = new int[objects.Length];
+            using var barrier = new Barrier(3);
+
+            var threads = new[]
+            {
+                new Thread(() => GetOrSet("a")),
+                new Thread(() => GetOrSet("b")),
+                new Thread(() =>
+                {
+                    barrier.SignalAndWait();
+                    foreach (var obj in objects)
+                        obj.UserData.Set(newTypeSlot, default);
+                }),
+            };
+
+            foreach (var thread in threads)
+                thread.Start();
+
+            foreach (var thread in threads)
+                True(thread.Join(DefaultTimeout));
+
+            for (var i = 0; i < objects.Length; i++)
+            {
+                True(objects[i].UserData.TryGet(slot, out _));
+                True(objects[i].UserData.TryGet(newTypeSlot, out _));
+                Equal(1, winners[i]);
+            }
+
+            void GetOrSet(string value)
+            {
+                barrier.SignalAndWait();
+                for (var i = 0; i < objects.Length; i++)
+                {
+                    objects[i].UserData.GetOrSet(slot, value, out var isSet);
+                    if (isSet)
+                        Interlocked.Increment(ref winners[i]);
+                }
+            }
+        }
+    }
+
+    [Fact]
     public static void RegressionIssue248()
     {
         var slot = new UserDataSlot<long>();
@@ -285,3 +379,7 @@ public sealed class BasicExtensionsTests : Test
         True(exceptionThrown);
     }
 }
+
+file sealed class StorageExtendedWithNewTypeTag;
+
+file struct ConcurrentWritesTag<T>;

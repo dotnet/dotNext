@@ -3,6 +3,7 @@ using System.Globalization;
 using System.IO.Pipelines;
 using System.Numerics;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using System.Text;
 using static System.Linq.AsyncEnumerable;
 
@@ -19,12 +20,16 @@ partial class PipeExtensions
         where TParser : struct, IBufferReader, ISupplier<TResult>
     {
         // parse synchronously as many as possible
-        if (TryRead(reader, ref parser, out var canceled) is false || parser.RemainingBytes > 0)
-            return ReadSlowAsync(reader, parser, token);
+        if (TryReadBuffered(reader, ref parser))
+        {
+            return parser.RemainingBytes > 0
+                ? ReadSlowAsync(reader, parser, token)
+                : ValueTask.FromResult(parser.Invoke());
+        }
 
-        return canceled
-            ? ValueTask.FromCanceled<TResult>(token.IsCancellationRequested ? token : new(true))
-            : ValueTask.FromResult(parser.Invoke());
+        return ValueTask.FromCanceled<TResult>(token.IsCancellationRequested
+            ? token
+            : new(true));
 
         [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
         static async ValueTask<TResult> ReadSlowAsync(PipeReader reader, TParser parser, CancellationToken token)
@@ -49,11 +54,11 @@ partial class PipeExtensions
         where TParser : struct, IBufferReader
     {
         // parse synchronously as many as possible
-        if (TryRead(reader, ref parser, out var canceled) is false || parser.RemainingBytes > 0)
-            return ReadSlowAsync(reader, parser, token);
+        if (!TryReadBuffered(reader, ref parser))
+            return ValueTask.FromCanceled(token.IsCancellationRequested ? token : new(true));
 
-        return canceled
-            ? ValueTask.FromCanceled(token.IsCancellationRequested ? token : new(true))
+        return parser.RemainingBytes > 0
+            ? ReadSlowAsync(reader, parser, token)
             : ValueTask.CompletedTask;
 
         [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder))]
@@ -74,26 +79,28 @@ partial class PipeExtensions
         }
     }
 
-    private static bool TryRead<TParser>(PipeReader reader, ref TParser parser, out bool canceled)
+    // returns false if the pending read is canceled, the buffered data remains unconsumed in that case
+    private static bool TryReadBuffered<TParser>(PipeReader reader, ref TParser parser)
         where TParser : struct, IBufferReader
     {
-        bool result;
-        if (result = reader.TryRead(out var readResult))
+        if (!reader.TryRead(out var readResult))
+            return true;
+
+        var buffer = readResult.Buffer;
+        var position = buffer.Start;
+        try
         {
-            var buffer = readResult.Buffer;
-            var position = buffer.Start;
-            try
-            {
-                position = parser.Append(buffer);
-            }
-            finally
-            {
-                reader.AdvanceTo(position);
-            }
+            if (readResult.IsCanceled)
+                return false;
+
+            position = parser.Append(buffer);
+        }
+        finally
+        {
+            reader.AdvanceTo(position);
         }
 
-        canceled = readResult.IsCanceled;
-        return result;
+        return true;
     }
 
     /// <summary>
@@ -110,7 +117,7 @@ partial class PipeExtensions
     {
         return BinaryFormattable256Reader<T>.IsApplicable
             ? ReadAsync<T, BinaryFormattable256Reader<T>>(reader, new(), token)
-            : ReadAsync<T, BinaryFormattableReader<T>>(reader, new(), token);
+            : IAsyncBinaryReader.ReadFormattableAsync<T, PipeBlockReader>(new(reader), token);
     }
 
     /// <summary>
@@ -127,7 +134,7 @@ partial class PipeExtensions
     {
         return WellKnownIntegerReader<T>.IsApplicable
             ? ReadAsync<T, WellKnownIntegerReader<T>>(reader, WellKnownIntegerReader<T>.LittleEndian, token)
-            : ReadAsync<T, IntegerReader<T>>(reader, IntegerReader<T>.LittleEndian, token);
+            : IAsyncBinaryReader.ReadIntegerAsync<T, PipeBlockReader>(new(reader), littleEndian: true, token);
     }
 
     /// <summary>
@@ -144,17 +151,18 @@ partial class PipeExtensions
     {
         return WellKnownIntegerReader<T>.IsApplicable
             ? ReadAsync<T, WellKnownIntegerReader<T>>(reader, WellKnownIntegerReader<T>.BigEndian, token)
-            : ReadAsync<T, IntegerReader<T>>(reader, IntegerReader<T>.BigEndian, token);
+            : IAsyncBinaryReader.ReadIntegerAsync<T, PipeBlockReader>(new(reader), littleEndian: false, token);
     }
 
-    private static ValueTask<int> ReadLengthAsync(this PipeReader reader, LengthFormat lengthFormat, CancellationToken token) => lengthFormat switch
-    {
-        LengthFormat.LittleEndian => reader.ReadLittleEndianAsync<int>(token),
-        LengthFormat.BigEndian => reader.ReadBigEndianAsync<int>(token),
-        LengthFormat.Compressed => ReadAsync<int, SevenBitEncodedIntReader>(reader, new(), token),
-        _ => ValueTask.FromException<int>(new ArgumentOutOfRangeException(nameof(lengthFormat))),
-    };
-
+    private static ValueTask<int> ReadLengthAsync(this PipeReader reader, LengthFormat lengthFormat, CancellationToken token)
+        => lengthFormat switch
+        {
+            LengthFormat.LittleEndian => reader.ReadLittleEndianAsync<int>(token),
+            LengthFormat.BigEndian => reader.ReadBigEndianAsync<int>(token),
+            LengthFormat.Compressed => ReadAsync<int, SevenBitEncodedIntReader>(reader, new(), token),
+            _ => ValueTask.FromException<int>(new ArgumentOutOfRangeException(nameof(lengthFormat))),
+        };
+    
     /// <summary>
     /// Decodes string asynchronously from pipe.
     /// </summary>
@@ -167,22 +175,86 @@ partial class PipeExtensions
     /// <exception cref="EndOfStreamException"><paramref name="reader"/> doesn't contain the necessary number of bytes to restore string.</exception>
     /// <exception cref="OperationCanceledException">The operation has been canceled.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="lengthFormat"/> is invalid.</exception>
+    /// <exception cref="InvalidDataException">The encoded length is negative.</exception>
     public static async ValueTask<MemoryOwner<char>> DecodeAsync(this PipeReader reader, DecodingContext context, LengthFormat lengthFormat, MemoryAllocator<char>? allocator = null, CancellationToken token = default)
     {
         var length = await reader.ReadLengthAsync(lengthFormat, token).ConfigureAwait(false);
 
         MemoryOwner<char> result;
-        if (length > 0)
+        switch (length)
         {
-            result = allocator.DefaultIfNull.AllocateAtLeast(context.Encoding.GetMaxCharCount(length));
-            result.TryResize(await ReadAsync<int, CharBufferDecodingReader>(reader, new(in context, length, result.Memory), token).ConfigureAwait(false));
-        }
-        else
-        {
-            result = default;
+            case < 0:
+                throw new InvalidDataException(ExceptionMessages.NegativeLength);
+            case > IAsyncBinaryReader.MaxPreallocationSize:
+                // the length is untrusted, the pipe buffers the data before the allocation
+                var readResult = await reader.ReadAtLeastAsync(length, token).ConfigureAwait(false);
+                readResult.ThrowIfCancellationRequested(reader, token);
+                result = DecodeBufferedBlock(reader, in context, readResult.Buffer, length, allocator.DefaultIfNull);
+                break;
+            case > 0:
+                result = allocator.DefaultIfNull.AllocateAtLeast(context.Encoding.GetMaxCharCount(length));
+                try
+                {
+                    result.TryResize(
+                        await ReadAsync<int, CharBufferDecodingReader>(reader,
+                                new(in context, length, result.Memory), token)
+                            .ConfigureAwait(false));
+                }
+                catch
+                {
+                    // avoid memory leak in case of exception
+                    result.Dispose();
+                    throw;
+                }
+
+                break;
+            default:
+                result = default;
+                break;
         }
 
         return result;
+        
+        static MemoryOwner<char> DecodeBufferedBlock(PipeReader reader, in DecodingContext context, ReadOnlySequence<byte> source, int length, MemoryAllocator<char> allocator)
+        {
+            var consumed = source.Start;
+            try
+            {
+                if (source.Length < length)
+                {
+                    consumed = source.End;
+                    throw new EndOfStreamException();
+                }
+
+                var bytes = source.Slice(0, length);
+                var result = allocator.AllocateAtLeast(context.Encoding.GetMaxCharCount(length));
+                try
+                {
+                    var decoder = context.GetDecoder();
+                    var writtenChars = 0;
+                    var remaining = length;
+                    for (var position = bytes.Start; bytes.TryGet(ref position, out var block);)
+                    {
+                        remaining -= block.Length;
+                        writtenChars += decoder.GetChars(block.Span, result.Span.Slice(writtenChars), flush: remaining is 0);
+                    }
+
+                    result.TryResize(writtenChars);
+                }
+                catch
+                {
+                    result.Dispose();
+                    throw;
+                }
+
+                consumed = bytes.End;
+                return result;
+            }
+            finally
+            {
+                reader.AdvanceTo(consumed);
+            }
+        }
     }
 
     /// <summary>
@@ -197,17 +269,29 @@ partial class PipeExtensions
     /// <exception cref="OperationCanceledException">The operation has been canceled.</exception>
     /// <exception cref="EndOfStreamException">The underlying source doesn't contain necessary amount of bytes to decode the value.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="lengthFormat"/> is invalid.</exception>
-    public static IAsyncEnumerable<ReadOnlyMemory<char>> DecodeAsync(this PipeReader reader, DecodingContext context, LengthFormat lengthFormat, Memory<char> buffer, CancellationToken token = default)
-        => buffer.IsEmpty ? IAsyncEnumerable<ReadOnlyMemory<char>>.Throw(ArgumentException.BufferTooSmall(nameof(buffer))) : DecodeAsync(reader, context.GetDecoder(), lengthFormat, buffer, token);
-
-    private static async IAsyncEnumerable<ReadOnlyMemory<char>> DecodeAsync(PipeReader reader, Decoder decoder, LengthFormat lengthFormat, Memory<char> buffer, [EnumeratorCancellation] CancellationToken token = default)
+    /// <exception cref="InvalidDataException">The encoded length is negative.</exception>
+    /// <exception cref="ArgumentException"><paramref name="buffer"/> is too small to decode at least one character.</exception>
+    public static IAsyncEnumerable<ReadOnlyMemory<char>> DecodeAsync(this PipeReader reader, DecodingContext context, LengthFormat lengthFormat,
+        Memory<char> buffer, CancellationToken token = default)
     {
-        var lengthInBytes = await reader.ReadLengthAsync(lengthFormat, token).ConfigureAwait(false);
-        for (DecodingReader state; lengthInBytes > 0; lengthInBytes -= state.RemainingBytes)
+        var chunkSize = context.GetMaxChunkSize(buffer.Length);
+        return chunkSize > 0
+            ? DecodeCoreAsync(reader, context.GetDecoder(), lengthFormat, buffer, chunkSize, token)
+            : IAsyncEnumerable<ReadOnlyMemory<char>>.Throw(ArgumentException.BufferTooSmall(nameof(buffer)));
+
+        static async IAsyncEnumerable<ReadOnlyMemory<char>> DecodeCoreAsync(PipeReader reader, Decoder decoder, LengthFormat lengthFormat,
+            Memory<char> buffer, int chunkSize, [EnumeratorCancellation] CancellationToken token = default)
         {
-            state = new(decoder, lengthInBytes, buffer);
-            var writtenChars = await ReadAsync<int, DecodingReader>(reader, state, token).ConfigureAwait(false);
-            yield return buffer.Slice(0, writtenChars);
+            var lengthInBytes = await reader.ReadLengthAsync(lengthFormat, token).ConfigureAwait(false);
+            if (lengthInBytes < 0)
+                throw new InvalidDataException(ExceptionMessages.NegativeLength);
+
+            for (DecodingReader state; lengthInBytes > 0; lengthInBytes -= state.RemainingBytes)
+            {
+                state = new(decoder, lengthInBytes, chunkSize, buffer);
+                var writtenChars = await ReadAsync<int, DecodingReader>(reader, state, token).ConfigureAwait(false);
+                yield return buffer.Slice(0, writtenChars);
+            }
         }
     }
 
@@ -228,6 +312,7 @@ partial class PipeExtensions
     /// <exception cref="OperationCanceledException">The operation has been canceled.</exception>
     /// <exception cref="EndOfStreamException">The underlying source doesn't contain necessary amount of bytes to decode the value.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="lengthFormat"/> is invalid.</exception>
+    /// <exception cref="InvalidDataException">The encoded length is negative.</exception>
     public static async ValueTask<TResult> ParseAsync<TArg, TResult>(this PipeReader reader, TArg arg, Func<ReadOnlySpan<char>, TArg, TResult> parser, DecodingContext context, LengthFormat lengthFormat, MemoryAllocator<char>? allocator = null, CancellationToken token = default)
     {
         ArgumentNullException.ThrowIfNull(parser);
@@ -239,14 +324,17 @@ partial class PipeExtensions
     private static async ValueTask<TResult> ParseAsync<TResult, TArg>(this PipeReader reader, TArg arg, Func<ReadOnlySpan<byte>, TArg, TResult> parser, LengthFormat lengthFormat, CancellationToken token)
     {
         var length = await reader.ReadLengthAsync(lengthFormat, token).ConfigureAwait(false);
-        if (length > 0)
+        switch (length)
         {
-            var readResult = await reader.ReadAtLeastAsync(length, token).ConfigureAwait(false);
-            readResult.ThrowIfCancellationRequested(reader, token);
-            return Parse(reader, arg, parser, length, readResult.Buffer);
+            case < 0:
+                throw new InvalidDataException(ExceptionMessages.NegativeLength);
+            case > 0:
+                var readResult = await reader.ReadAtLeastAsync(length, token).ConfigureAwait(false);
+                readResult.ThrowIfCancellationRequested(reader, token);
+                return Parse(reader, arg, parser, length, readResult.Buffer);
+            default:
+                return parser([], arg);
         }
-
-        return parser([], arg);
 
         static TResult Parse(PipeReader reader, TArg arg, Func<ReadOnlySpan<byte>, TArg, TResult> parser, int length, ReadOnlySequence<byte> source)
         {
@@ -293,6 +381,7 @@ partial class PipeExtensions
     /// <exception cref="OperationCanceledException">The operation has been canceled.</exception>
     /// <exception cref="EndOfStreamException">The underlying source doesn't contain necessary amount of bytes to decode the value.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="lengthFormat"/> is invalid.</exception>
+    /// <exception cref="InvalidDataException">The encoded length is negative.</exception>
     public static ValueTask<T> ParseAsync<T>(this PipeReader reader, LengthFormat lengthFormat, IFormatProvider? provider = null, CancellationToken token = default)
         where T : IUtf8SpanParsable<T>
         => reader.ParseAsync(provider, T.Parse, lengthFormat, token);
@@ -310,6 +399,7 @@ partial class PipeExtensions
     /// <exception cref="OperationCanceledException">The operation has been canceled.</exception>
     /// <exception cref="EndOfStreamException">The underlying source doesn't contain necessary amount of bytes to decode the value.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="lengthFormat"/> is invalid.</exception>
+    /// <exception cref="InvalidDataException">The encoded length is negative.</exception>
     public static ValueTask<T> ParseAsync<T>(this PipeReader reader, LengthFormat lengthFormat, NumberStyles style, IFormatProvider? provider = null, CancellationToken token = default)
         where T : INumberBase<T>
     {
@@ -411,33 +501,74 @@ partial class PipeExtensions
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="minimumSize"/> is negative or greater than the length of <paramref name="destination"/>.</exception>
     /// <exception cref="OperationCanceledException">The operation has been canceled.</exception>
     /// <exception cref="EndOfStreamException">Reader doesn't have enough data.</exception>
-    [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
-    public static async ValueTask<int> ReadAtLeastAsync(this PipeReader reader, Memory<byte> destination, int minimumSize, CancellationToken token)
+    public static ValueTask<int> ReadAtLeastAsync(this PipeReader reader, Memory<byte> destination, int minimumSize, CancellationToken token = default)
     {
+        ValueTask<int> task;
         if ((uint)minimumSize > (uint)destination.Length)
-            throw new ArgumentOutOfRangeException(nameof(minimumSize));
-
-        var result = await reader.ReadAtLeastAsync(minimumSize, token).ConfigureAwait(false);
-        result.ThrowIfCancellationRequested(reader, token);
-
-        return Read(reader, result.Buffer, destination, minimumSize);
-
-        static int Read(PipeReader reader, ReadOnlySequence<byte> source, in Memory<byte> destination, int minimumSize)
         {
-            var readCount = 0;
+            task = ValueTask.FromException<int>(new ArgumentOutOfRangeException(nameof(minimumSize)));
+        }
+        else if (minimumSize is 0)
+        {
+            // the same as Stream.ReadAtLeastAsync, completes without waiting for the data
+            task = ValueTask.FromResult(0);
+        }
+        else if (token.IsCancellationRequested)
+        {
+            task = ValueTask.FromCanceled<int>(token);
+        }
+        else if (!reader.TryRead(out var result))
+        {
+            task = ReadAtLeastSlowAsync(reader, destination, minimumSize, token);
+        }
+        else if (result.IsCanceled)
+        {
+            reader.AdvanceTo(result.Buffer.Start);
+            task = ValueTask.FromCanceled<int>(new(canceled: true));
+        }
+        else if (result.Buffer.Length >= minimumSize || result.IsCompleted)
+        {
+            // fast path, the data is available synchronously
+            try
+            {
+                task = ValueTask.FromResult(ReadAtLeast(reader, result.Buffer, destination.Span, minimumSize));
+            }
+            catch (Exception e)
+            {
+                task = ValueTask.FromException<int>(e);
+            }
+        }
+        else
+        {
+            // ReadAtLeastAsync waits for the minimum by itself. Don't mark the buffer as examined:
+            // Pipe.ReadAtLeastAsync doesn't complete after AdvanceTo(start, end) even if enough data arrives
+            reader.AdvanceTo(result.Buffer.Start);
+            task = ReadAtLeastSlowAsync(reader, destination, minimumSize, token);
+        }
+
+        return task;
+
+        [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+        static async ValueTask<int> ReadAtLeastSlowAsync(PipeReader reader, Memory<byte> destination, int minimumSize, CancellationToken token)
+        {
+            var result = await reader.ReadAtLeastAsync(minimumSize, token).ConfigureAwait(false);
+            result.ThrowIfCancellationRequested(reader, token);
+
+            return ReadAtLeast(reader, result.Buffer, destination.Span, minimumSize);
+        }
+
+        static int ReadAtLeast(PipeReader reader, in ReadOnlySequence<byte> source, Span<byte> destination, int minimumSize)
+        {
             var consumed = source.Start;
             try
             {
-                readCount = source.CopyTo(destination.Span, out consumed);
-                if (minimumSize > readCount)
-                    throw new EndOfStreamException();
+                var readCount = source.CopyTo(destination, out consumed);
+                return minimumSize <= readCount ? readCount : throw new EndOfStreamException();
             }
             finally
             {
                 reader.AdvanceTo(consumed);
             }
-
-            return readCount;
         }
     }
 
@@ -451,22 +582,66 @@ partial class PipeExtensions
     /// <returns>The decoded block of bytes.</returns>
     /// <exception cref="OperationCanceledException">The operation has been canceled.</exception>
     /// <exception cref="EndOfStreamException">Reader doesn't have enough data.</exception>
+    /// <exception cref="InvalidDataException">The encoded length is negative.</exception>
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
-    public static async ValueTask<MemoryOwner<byte>> ReadAsync(this PipeReader reader, LengthFormat lengthFormat, MemoryAllocator<byte>? allocator = null, CancellationToken token = default)
+    public static async ValueTask<MemoryOwner<byte>> ReadAsync(this PipeReader reader, LengthFormat lengthFormat,
+        MemoryAllocator<byte>? allocator = null, CancellationToken token = default)
     {
         var length = await reader.ReadLengthAsync(lengthFormat, token).ConfigureAwait(false);
         MemoryOwner<byte> result;
-        if (length > 0)
+        switch (length)
         {
-            result = allocator.DefaultIfNull.AllocateExactly(length);
-            await ReadExactlyAsync(reader, result.Memory, token).ConfigureAwait(false);
-        }
-        else
-        {
-            result = default;
+            case < 0:
+                throw new InvalidDataException(ExceptionMessages.NegativeLength);
+            case > IAsyncBinaryReader.MaxPreallocationSize:
+                // the length is untrusted, the pipe buffers the data before the allocation
+                var readResult = await reader.ReadAtLeastAsync(length, token).ConfigureAwait(false);
+                readResult.ThrowIfCancellationRequested(reader, token);
+                result = CopyBufferedBlock(reader, readResult.Buffer, length, allocator.DefaultIfNull);
+                break;
+            case > 0:
+                result = allocator.DefaultIfNull.AllocateExactly(length);
+                try
+                {
+                    await reader.ReadExactlyAsync(result.Memory, token).ConfigureAwait(false);
+                }
+                catch
+                {
+                    // avoid memory leak in case of exception
+                    result.Dispose();
+                    throw;
+                }
+
+                break;
+            default:
+                result = default;
+                break;
         }
 
         return result;
+
+        static MemoryOwner<byte> CopyBufferedBlock(PipeReader reader, ReadOnlySequence<byte> source, int length, MemoryAllocator<byte> allocator)
+        {
+            var consumed = source.Start;
+            try
+            {
+                if (source.Length < length)
+                {
+                    consumed = source.End;
+                    throw new EndOfStreamException();
+                }
+
+                var bytes = source.Slice(0, length);
+                var result = allocator.AllocateExactly(length);
+                bytes.CopyTo(result.Span);
+                consumed = bytes.End;
+                return result;
+            }
+            finally
+            {
+                reader.AdvanceTo(consumed);
+            }
+        }
     }
 
     /// <summary>
@@ -589,37 +764,38 @@ partial class PipeExtensions
         
         static async IAsyncEnumerable<ReadOnlyMemory<byte>> DoReadExactlyAsync(PipeReader reader, long length, [EnumeratorCancellation] CancellationToken token)
         {
-            ReadResult result;
-            do
+            while (length > 0L)
             {
-                result = await reader.ReadAsync(token).ConfigureAwait(false);
+                var result = await reader.ReadAsync(token).ConfigureAwait(false);
                 result.ThrowIfCancellationRequested(reader, token);
-                var buffer = result.Buffer;
-                var consumed = buffer.Start;
 
+                // the bytes beyond the requested length must stay in the pipe
+                var buffer = result.Buffer;
+                if (buffer.Length > length)
+                    buffer = buffer.Slice(0L, length);
+
+                var consumed = buffer.Start;
                 try
                 {
+                    if (buffer.IsEmpty)
+                        throw new EndOfStreamException();
+
                     for (var position = consumed;
-                         length > 0L && buffer.TryGet(ref position, out var block);
-                         consumed = position,
-                         length -= block.Length)
+                         buffer.TryGet(ref position, out var block);
+                         consumed = position, length -= block.Length)
                     {
-                        block %= int.CreateSaturating(length);
                         if (!block.IsEmpty)
                             yield return block;
                     }
 
+                    // TryGet sets the position to default after the last segment
                     consumed = buffer.End;
                 }
                 finally
                 {
-                    reader.AdvanceTo(consumed, buffer.End);
+                    reader.AdvanceTo(consumed);
                 }
             }
-            while (!result.IsCompleted);
-        
-            if (length > 0L)
-                throw new EndOfStreamException();
         }
     }
 
@@ -654,6 +830,9 @@ partial class PipeExtensions
 
         static bool Decode(Decoder decoder, PipeReader reader, in ReadResult result, IBufferWriter<char> output, CancellationToken token)
         {
+            // the data must not be decoded if the read is canceled, because it stays in the pipe
+            result.ThrowIfCancellationRequested(reader, token);
+
             bool completed;
             var buffer = result.Buffer;
 
@@ -670,10 +849,16 @@ partial class PipeExtensions
             }
 
             decoder.Convert(in buffer, output, completed, out _, out _);
-            result.ThrowIfCancellationRequested(reader, token);
             reader.AdvanceTo(consumed);
 
             return completed;
         }
     }
+}
+
+[StructLayout(LayoutKind.Auto)]
+file readonly struct PipeBlockReader(PipeReader reader) : IAsyncBinaryReader.IMemoryBlockReader
+{
+    ValueTask IAsyncBinaryReader.IMemoryBlockReader.ReadExactlyAsync(Memory<byte> buffer, CancellationToken token)
+        => reader.ReadExactlyAsync(buffer, token);
 }

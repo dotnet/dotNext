@@ -1,210 +1,20 @@
 using System.Buffers;
 using System.Globalization;
-using System.IO.Pipelines;
+using System.Numerics;
+using System.Runtime.CompilerServices;
 using System.Text;
 using static System.Globalization.CultureInfo;
 using DateTimeStyles = System.Globalization.DateTimeStyles;
-using SafeFileHandle = Microsoft.Win32.SafeHandles.SafeFileHandle;
 
 namespace DotNext.IO;
 
 using Buffers;
 using Buffers.Binary;
-using Pipelines;
+using Numerics;
 using Text;
 
-public sealed class AsyncBinaryReaderWriterTests : Test
+public sealed partial class AsyncBinaryReaderWriterTests : Test
 {
-    public interface IAsyncBinaryReaderWriterSource : IAsyncDisposable
-    {
-        IAsyncBinaryWriter CreateWriter();
-
-        IAsyncBinaryReader CreateReader();
-    }
-
-    private sealed class DefaultSource : IAsyncBinaryReaderWriterSource
-    {
-        private sealed class DefaultAsyncBinaryReader(Stream stream, Memory<byte> buffer) : IAsyncBinaryReader
-        {
-            private readonly IAsyncBinaryReader reader = IAsyncBinaryReader.Create(stream, buffer);
-
-            ValueTask<TReader> IAsyncBinaryReader.ReadAsync<TReader>(TReader reader, CancellationToken token)
-                => this.reader.ReadAsync(reader, token);
-
-            ValueTask IAsyncBinaryReader.CopyToAsync<TConsumer>(TConsumer consumer, long? count, CancellationToken token)
-                => reader.CopyToAsync(consumer, count, token);
-        }
-
-        private sealed class DefaultAsyncBinaryWriter(Stream stream, Memory<byte> buffer) : IAsyncBinaryWriter
-        {
-            private readonly IAsyncBinaryWriter writer = IAsyncBinaryWriter.Create(stream, buffer);
-
-            Memory<byte> IAsyncBinaryWriter.Buffer => writer.Buffer;
-
-            ValueTask IAsyncBinaryWriter.AdvanceAsync(int bytesWritten, CancellationToken token)
-                => writer.AdvanceAsync(bytesWritten, token);
-        }
-
-        private readonly MemoryStream stream = new();
-        private readonly byte[] buffer = new byte[512];
-
-        public IAsyncBinaryReader CreateReader()
-        {
-            stream.Position = 0;
-            return new DefaultAsyncBinaryReader(stream, buffer);
-        }
-
-        public IAsyncBinaryWriter CreateWriter() => new DefaultAsyncBinaryWriter(stream, buffer);
-
-        public ValueTask DisposeAsync() => stream.DisposeAsync();
-    }
-
-    private sealed class BufferSource : IAsyncBinaryReaderWriterSource
-    {
-        private readonly PoolingBufferWriter<byte> buffer = new();
-
-        public IAsyncBinaryWriter CreateWriter() => IAsyncBinaryWriter.Create(buffer);
-
-        public IAsyncBinaryReader CreateReader() => new SequenceReader(buffer.WrittenMemory);
-
-        ValueTask IAsyncDisposable.DisposeAsync()
-        {
-            buffer.Dispose();
-            return new ValueTask();
-        }
-    }
-
-    private sealed class StreamSource : IAsyncBinaryReaderWriterSource
-    {
-        private readonly MemoryStream stream = new(1024);
-        private readonly byte[] buffer = new byte[512];
-
-        public IAsyncBinaryWriter CreateWriter() => IAsyncBinaryWriter.Create(stream, buffer);
-
-        public IAsyncBinaryReader CreateReader()
-        {
-            stream.Position = 0L;
-            return IAsyncBinaryReader.Create(stream, buffer);
-        }
-
-        public ValueTask DisposeAsync() => stream.DisposeAsync();
-    }
-
-    private sealed class PipeSource : IAsyncBinaryReaderWriterSource, IFlushable
-    {
-        private readonly Pipe pipe = new();
-
-        public IAsyncBinaryWriter CreateWriter() => IAsyncBinaryWriter.Create(pipe.Writer, bufferSize: 16L);
-
-        public IAsyncBinaryReader CreateReader() => IAsyncBinaryReader.Create(pipe.Reader);
-
-        internal ValueTask CompleteWriterAsync() => pipe.Writer.CompleteAsync();
-
-        public Task FlushAsync(CancellationToken token)
-            => pipe.Writer.FlushAsync(token).AsTask();
-
-        void IFlushable.Flush() => throw new NotSupportedException();
-
-        public async ValueTask DisposeAsync()
-        {
-            await pipe.Writer.CompleteAsync();
-            await pipe.Reader.CompleteAsync();
-            pipe.Reset();
-        }
-    }
-
-    private sealed class ReadOnlySequenceSource : IAsyncBinaryReaderWriterSource
-    {
-        private readonly MemoryStream stream = new(1024);
-        private readonly byte[] buffer = new byte[512];
-
-        public IAsyncBinaryWriter CreateWriter() => IAsyncBinaryWriter.Create(stream, buffer);
-
-        public IAsyncBinaryReader CreateReader()
-        {
-            stream.Position = 0L;
-            var sequence = ToReadOnlySequence<byte>(stream.ToArray(), 3);
-            return new SequenceReader(sequence);
-        }
-
-        public ValueTask DisposeAsync() => stream.DisposeAsync();
-    }
-
-    private sealed class FileSource : Disposable, IAsyncBinaryReaderWriterSource, IFlushable
-    {
-        private readonly SafeFileHandle handle;
-        private readonly FileWriter writer;
-        private readonly FileReader reader;
-
-        public FileSource(int bufferSize)
-        {
-            var path = GetTempPath();
-            handle = File.OpenHandle(path, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.Read, FileOptions.Asynchronous | FileOptions.DeleteOnClose);
-            writer = new(handle) { MaxBufferSize = bufferSize };
-            reader = new(handle) { MaxBufferSize = bufferSize };
-        }
-
-        public IAsyncBinaryWriter CreateWriter() => writer;
-
-        public IAsyncBinaryReader CreateReader() => reader;
-
-        public Task FlushAsync(CancellationToken token) => writer.WriteAsync(token).AsTask();
-
-        void IFlushable.Flush() => throw new NotSupportedException();
-
-        protected override void Dispose(bool disposing)
-        {
-            if (disposing)
-            {
-                writer.Dispose();
-                reader.Dispose();
-                handle.Dispose();
-            }
-
-            base.Dispose(disposing);
-        }
-
-        public new ValueTask DisposeAsync() => base.DisposeAsync();
-    }
-    
-    private sealed class BufferedFileSource : Disposable, IAsyncBinaryReaderWriterSource, IFlushable
-    {
-        private readonly SafeFileHandle handle;
-        private readonly PoolingBufferedStream writer;
-        private readonly PoolingBufferedStream reader;
-
-        public BufferedFileSource(int bufferSize)
-        {
-            var path = GetTempPath();
-            handle = File.OpenHandle(path, FileMode.CreateNew, FileAccess.ReadWrite, FileShare.Read,
-                FileOptions.Asynchronous | FileOptions.DeleteOnClose);
-            writer = new(handle.AsUnbufferedStream(FileAccess.Write)) { MaxBufferSize = bufferSize };
-            reader = new(handle.AsUnbufferedStream(FileAccess.Read)) { MaxBufferSize = bufferSize };
-        }
-
-        public IAsyncBinaryWriter CreateWriter() => writer;
-
-        public IAsyncBinaryReader CreateReader() => reader;
-
-        public Task FlushAsync(CancellationToken token) => writer.FlushAsync(token);
-
-        void IFlushable.Flush() => throw new NotSupportedException();
-
-        protected override void Dispose(bool disposing)
-        {
-            if (disposing)
-            {
-                writer.Dispose();
-                reader.Dispose();
-                handle.Dispose();
-            }
-
-            base.Dispose(disposing);
-        }
-
-        public new ValueTask DisposeAsync() => base.DisposeAsync();
-    } 
-
     public static TheoryData<IAsyncBinaryReaderWriterSource, Encoding> GetDataForPrimitives() => new()
     {
         { new FileSource(128), Encoding.UTF8 },
@@ -372,6 +182,167 @@ public sealed class AsyncBinaryReaderWriterTests : Test
 
             Equal(value, bufferWriter.WrittenSpan.ToString());
         }
+    }
+
+    [Theory]
+    [MemberData(nameof(GetSources))]
+    public static async Task EncodeInvalidSurrogates(IAsyncBinaryReaderWriterSource source)
+    {
+        await using (source)
+        {
+            // the lone low surrogate is the last char that fits into 512-byte buffer, so its replacement doesn't fit
+            var text1 = new string('a', 510) + "\uDC00";
+
+            // the lone high surrogate at the end is kept by the encoder until flush
+            var text2 = new string('a', 1000) + "\uD800";
+
+            var context = new EncodingContext(Encoding.UTF8, reuseEncoder: true);
+            var writer = source.CreateWriter();
+            await writer.EncodeAsync(text1.AsMemory(), context, lengthFormat: null, TestToken);
+            await writer.EncodeAsync(text2.AsMemory(), context, lengthFormat: null, TestToken);
+            await writer.EncodeAsync("x".AsMemory(), context, LengthFormat.LittleEndian, TestToken);
+
+            if (source is IFlushable)
+                await ((IFlushable)source).FlushAsync(TestToken);
+
+            byte[] expected = [.. Encoding.UTF8.GetBytes(text1), .. Encoding.UTF8.GetBytes(text2), 1, 0, 0, 0, (byte)'x'];
+            var actual = new byte[expected.Length];
+            await source.CreateReader().ReadAsync(actual, TestToken);
+            Equal(expected, actual);
+        }
+    }
+
+    public static TheoryData<IAsyncBinaryReaderWriterSource> GetAllSources() =>
+    [
+        new StreamSource(),
+        new PipeSource(),
+        new BufferSource(),
+        new DefaultSource(),
+        new ReadOnlySequenceSource(),
+        new FileSource(128),
+        new BufferedFileSource(128)
+    ];
+
+    private static async Task CompleteWritingAsync(IAsyncBinaryReaderWriterSource source)
+    {
+        if (source is IFlushable flushable)
+            await flushable.FlushAsync(TestToken);
+
+        if (source is PipeSource pipe)
+            await pipe.CompleteWriterAsync();
+    }
+
+    [Theory]
+    [MemberData(nameof(GetAllSources))]
+    public static async Task DecodeInvalidBytesReturnsBuffer(IAsyncBinaryReaderWriterSource source)
+    {
+        await using (source)
+        {
+            await source.CreateWriter().WriteAsync(new byte[] { 0xFF, 0xFE, 0xFD }, LengthFormat.LittleEndian, TestToken);
+            await CompleteWritingAsync(source);
+
+            var encoding = Encoding.GetEncoding("utf-8", EncoderFallback.ExceptionFallback, DecoderFallback.ExceptionFallback);
+            var allocator = new TrackingAllocator<char>();
+            await ThrowsAsync<DecoderFallbackException>(async () =>
+            {
+                using var result = await source.CreateReader().DecodeAsync(new(encoding, reuseDecoder: false), LengthFormat.LittleEndian, allocator.Allocator, TestToken);
+            });
+
+            Equal(1, allocator.Rented);
+            Equal(1, allocator.Returned);
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(GetAllSources))]
+    public static async Task ReadTruncatedBlockReturnsBuffer(IAsyncBinaryReaderWriterSource source)
+    {
+        await using (source)
+        {
+            var writer = source.CreateWriter();
+            await writer.WriteLittleEndianAsync(10, TestToken);
+            await writer.WriteAsync(new byte[5], lengthFormat: null, TestToken);
+            await CompleteWritingAsync(source);
+
+            var allocator = new TrackingAllocator<byte>();
+            await ThrowsAsync<EndOfStreamException>(async () =>
+            {
+                using var result = await source.CreateReader().ReadAsync(LengthFormat.LittleEndian, allocator.Allocator, TestToken);
+            });
+
+            Equal(allocator.Rented, allocator.Returned);
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(GetAllSources))]
+    public static async Task ReadLargeValues(IAsyncBinaryReaderWriterSource source)
+    {
+        var expected = LargeFormattable.Create(RandomBytes(LargeFormattable.Size));
+
+        await using (source)
+        {
+            var writer = source.CreateWriter();
+            await writer.WriteAsync(expected, TestToken);
+
+            // BigInteger is not well-known integer type
+            await writer.WriteLittleEndianAsync(new BigInteger(42), TestToken);
+            await writer.WriteBigEndianAsync(new BigInteger(-123), TestToken);
+            await writer.WriteAsync(expected, TestToken);
+            await CompleteWritingAsync(source);
+
+            var reader = source.CreateReader();
+            Equal(expected.ToArray(), (await reader.ReadAsync<LargeFormattable>(TestToken)).ToArray());
+            Equal(new BigInteger(42), await reader.ReadLittleEndianAsync<BigInteger>(TestToken));
+            Equal(new BigInteger(-123), await reader.ReadBigEndianAsync<BigInteger>(TestToken));
+            Equal(expected.ToArray(), (await reader.ReadAsync<LargeFormattable>(TestToken)).ToArray());
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(GetAllSources))]
+    public static async Task ReadTruncatedLargeValue(IAsyncBinaryReaderWriterSource source)
+    {
+        await using (source)
+        {
+            await source.CreateWriter().WriteAsync(new byte[10], lengthFormat: null, TestToken);
+            await CompleteWritingAsync(source);
+
+            await ThrowsAsync<EndOfStreamException>(source.CreateReader().ReadAsync<LargeFormattable>(TestToken).AsTask);
+        }
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(3)]
+    [InlineData(400)]
+    public static void SequenceReaderReadsLargeValues(int chunkSize)
+    {
+        var expected = LargeFormattable.Create(RandomBytes(LargeFormattable.Size));
+        var number = Encoding.UTF8.GetBytes(new string('0', 297) + "042");
+
+        var integerSize = BigInteger.MaxByteCount;
+        var bytes = new List<byte>(expected.ToArray()) { 42 };
+        bytes.AddRange(Enumerable.Repeat<byte>(0, integerSize - 1)); // 42 in little-endian
+        bytes.AddRange(Enumerable.Repeat<byte>(0xFF, integerSize - 1));
+        bytes.Add(0x85); // -123 in big-endian
+        bytes.AddRange(BitConverter.GetBytes(number.Length)); // little-endian on test platforms
+        bytes.AddRange(number);
+        bytes.Add(0xFF);
+
+        var memory = bytes.ToArray().AsMemory();
+        var reader = new SequenceReader(chunkSize > 0 ? ToReadOnlySequence<byte>(memory, chunkSize) : new(memory));
+
+        Equal(expected.ToArray(), reader.Read<LargeFormattable>().ToArray());
+        Equal(new BigInteger(42), reader.ReadLittleEndian<BigInteger>());
+        Equal(new BigInteger(-123), reader.ReadBigEndian<BigInteger>());
+        Equal(42, reader.Parse<int>(LengthFormat.LittleEndian, InvariantCulture));
+        Equal(1L, reader.RemainingSequence.Length);
+
+        // not enough data, the position must not be changed
+        var position = reader.Position;
+        Throws<EndOfStreamException>(() => reader.Read<LargeFormattable>());
+        Equal(position, reader.Position);
     }
 
     public static TheoryData<IAsyncBinaryReaderWriterSource> GetSources() =>
@@ -626,11 +597,55 @@ public sealed class AsyncBinaryReaderWriterTests : Test
         await reader.CopyToAsync(writer, token: TestToken);
         Equal(0, writer.WrittenCount);
     }
+}
 
-    private readonly struct DummyReader(bool hasLength) : IBufferReader
+file sealed class TrackingAllocator<T>
+{
+    internal int Rented, Returned;
+
+    internal MemoryAllocator<T> Allocator => length => new(Rent, length);
+
+    private IMemoryOwner<T> Rent(int length)
     {
-        int IBufferReader.RemainingBytes => hasLength ? 1 : 0;
-
-        void IBufferReader.Apply(ReadOnlySpan<byte> span) => Fail("Should never be called");
+        Rented++;
+        return new Owner(this, length);
     }
+
+    private sealed class Owner(TrackingAllocator<T> allocator, int length) : IMemoryOwner<T>
+    {
+        public Memory<T> Memory { get; } = new T[length];
+
+        public void Dispose() => allocator.Returned++;
+    }
+}
+
+file readonly struct DummyReader(bool hasLength) : IBufferReader
+{
+    int IBufferReader.RemainingBytes => hasLength ? 1 : 0;
+
+    void IBufferReader.Apply(ReadOnlySpan<byte> span) => Assert.Fail("Should never be called");
+}
+
+[InlineArray(LargeSize)]
+file struct LargeFormattable : IBinaryFormattable<LargeFormattable>
+{
+    // larger than the inline buffer used for small values
+    private const int LargeSize = 300;
+
+    private byte element;
+
+    public static int Size => LargeSize;
+
+    public void Format(Span<byte> destination) => ((ReadOnlySpan<byte>)this).CopyTo(destination);
+
+    public static LargeFormattable Parse(ReadOnlySpan<byte> source)
+    {
+        var result = new LargeFormattable();
+        source.CopyTo(result);
+        return result;
+    }
+
+    public static LargeFormattable Create(ReadOnlySpan<byte> source) => Parse(source);
+
+    public readonly byte[] ToArray() => ((ReadOnlySpan<byte>)this).ToArray();
 }

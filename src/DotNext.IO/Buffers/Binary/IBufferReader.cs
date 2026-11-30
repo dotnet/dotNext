@@ -97,35 +97,6 @@ internal unsafe struct WellKnownIntegerReader<T>(delegate*<ReadOnlySpan<byte>, b
 }
 
 [StructLayout(LayoutKind.Auto)]
-internal unsafe struct IntegerReader<T>(delegate*<ReadOnlySpan<byte>, bool, T> parser) : IBufferReader, ISupplier<T>
-    where T : IBinaryInteger<T>
-{
-    private MemoryOwner<byte> buffer = MemoryAllocator<byte>.Default.AllocateExactly(Number.get_MaxByteCount<T>());
-    private int writtenBytes;
-
-    readonly int IBufferReader.RemainingBytes => buffer.Length - writtenBytes;
-
-    void IBufferReader.Apply(ReadOnlySpan<byte> source)
-        => writtenBytes += source >>> buffer.Span.Slice(writtenBytes);
-
-    T ISupplier<T>.Invoke()
-    {
-        try
-        {
-            return parser(buffer.Span.Slice(0, writtenBytes), Number.get_IsSigned<T>() is false);
-        }
-        finally
-        {
-            buffer.Dispose();
-        }
-    }
-
-    public static IntegerReader<T> LittleEndian => new(&T.ReadLittleEndian);
-
-    public static IntegerReader<T> BigEndian => new(&T.ReadBigEndian);
-}
-
-[StructLayout(LayoutKind.Auto)]
 internal struct BinaryFormattable256Reader<T> : IBufferReader, ISupplier<T>
     where T : IBinaryFormattable<T>
 {
@@ -150,31 +121,6 @@ internal struct BinaryFormattable256Reader<T> : IBufferReader, ISupplier<T>
 }
 
 [StructLayout(LayoutKind.Auto)]
-internal struct BinaryFormattableReader<T>() : IBufferReader, ISupplier<T>
-    where T : IBinaryFormattable<T>
-{
-    private MemoryOwner<byte> buffer = MemoryAllocator<byte>.Default.AllocateExactly(T.Size);
-    private int writtenBytes;
-
-    readonly int IBufferReader.RemainingBytes => T.Size - writtenBytes;
-
-    void IBufferReader.Apply(ReadOnlySpan<byte> source)
-        => writtenBytes += source >>> buffer.Span.Slice(writtenBytes);
-
-    T ISupplier<T>.Invoke()
-    {
-        try
-        {
-            return T.Parse(buffer.Span.Slice(0, writtenBytes));
-        }
-        finally
-        {
-            buffer.Dispose();
-        }
-    }
-}
-
-[StructLayout(LayoutKind.Auto)]
 internal struct CharBufferDecodingReader(in DecodingContext context, int length, Memory<char> buffer) : IBufferReader, ISupplier<int>
 {
     private readonly Decoder decoder = context.GetDecoder();
@@ -192,16 +138,19 @@ internal struct CharBufferDecodingReader(in DecodingContext context, int length,
 }
 
 [StructLayout(LayoutKind.Auto)]
-internal struct DecodingReader(Decoder decoder, int length, Memory<char> buffer) : IBufferReader, ISupplier<int>
+internal struct DecodingReader(Decoder decoder, int length, int chunkSize, Memory<char> buffer) : IBufferReader, ISupplier<int>
 {
-    private int writtenChars, length = length;
+    // the chunk of the encoded string to be decoded into the buffer, it can be delivered in multiple blocks.
+    // The chunk size is limited by Encoding.GetMaxCharCount, because the decoder can produce more chars than bytes
+    private int writtenChars, length = length, remainingBytes = int.Min(length, chunkSize);
 
-    public readonly int RemainingBytes => int.Min(length, buffer.Length);
+    public readonly int RemainingBytes => remainingBytes;
 
     void IBufferReader.Apply(ReadOnlySpan<byte> source)
     {
-        writtenChars = decoder.GetChars(source, buffer.Span, length <= source.Length);
-        length = 0;
+        length -= source.Length;
+        remainingBytes -= source.Length;
+        writtenChars += decoder.GetChars(source, buffer.Span.Slice(writtenChars), flush: length is 0);
     }
 
     readonly int ISupplier<int>.Invoke() => writtenChars;
@@ -228,30 +177,6 @@ internal unsafe struct Parsing256Reader<TArg, TResult>(TArg arg, delegate*<ReadO
     }
 
     public static bool IsApplicable(int length) => length <= sizeof(Buffer256);
-}
-
-[StructLayout(LayoutKind.Auto)]
-internal unsafe struct ParsingReader<TArg, TResult>(TArg arg, delegate*<ReadOnlySpan<byte>, TArg, TResult> parser, int length) : IBufferReader, ISupplier<TResult>
-{
-    private MemoryOwner<byte> buffer = MemoryAllocator<byte>.Default.AllocateExactly(length);
-    private int consumedBytes;
-
-    readonly int IBufferReader.RemainingBytes => buffer.Length - consumedBytes;
-
-    void IBufferReader.Apply(ReadOnlySpan<byte> source)
-        => consumedBytes += source >>> buffer.Span.Slice(consumedBytes);
-
-    TResult ISupplier<TResult>.Invoke()
-    {
-        try
-        {
-            return parser(buffer.Span.Slice(0, consumedBytes), arg);
-        }
-        finally
-        {
-            buffer.Dispose();
-        }
-    }
 }
 
 [StructLayout(LayoutKind.Auto)]

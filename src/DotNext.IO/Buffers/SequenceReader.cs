@@ -14,6 +14,7 @@ namespace DotNext.Buffers;
 using Binary;
 using Collections.Generic;
 using IO;
+using Numerics;
 using Runtime;
 using Runtime.CompilerServices;
 using static IO.Pipelines.PipeExtensions;
@@ -50,6 +51,13 @@ public struct SequenceReader(ReadOnlySequence<byte> sequence) : IAsyncBinaryRead
     /// </summary>
     public readonly ReadOnlySequence<byte> RemainingSequence => sequence.Slice(position);
 
+    // the length is untrusted, the buffer must not be allocated if the sequence doesn't contain the data
+    private readonly void EnsureAvailable(int length)
+    {
+        if (RemainingSequence.Length < length)
+            throw new EndOfStreamException();
+    }
+
     /// <summary>
     /// Gets position in the underlying sequence.
     /// </summary>
@@ -82,10 +90,41 @@ public struct SequenceReader(ReadOnlySequence<byte> sequence) : IAsyncBinaryRead
     /// <returns>The parsed value.</returns>
     public T Read<T>()
         where T : IBinaryFormattable<T>
-        => BinaryFormattable256Reader<T>.IsApplicable
-            ? Read<T, BinaryFormattable256Reader<T>>()
-            : Read<T, BinaryFormattableReader<T>>();
-    
+    {
+        if (BinaryFormattable256Reader<T>.IsApplicable)
+            return Read<T, BinaryFormattable256Reader<T>>();
+
+        using var buffer = Read(T.Size, out var block);
+        return T.Parse(block);
+    }
+
+    // returns the block without copying if the remaining data is contiguous; otherwise, copies the block to the rented buffer
+    private SpanOwner<byte> Read(int length, out ReadOnlySpan<byte> block)
+    {
+        var remaining = RemainingSequence;
+        var firstSpan = remaining.FirstSpan;
+        SpanOwner<byte> buffer;
+        if (firstSpan.Length >= length)
+        {
+            buffer = default;
+            block = firstSpan.Slice(0, length);
+        }
+        else if (remaining.Length < length)
+        {
+            // the length is untrusted, the buffer must not be allocated if the sequence doesn't contain the data
+            throw new EndOfStreamException();
+        }
+        else
+        {
+            buffer = new(length);
+            remaining.Slice(0, length).CopyTo(buffer.Span);
+            block = buffer.Span;
+        }
+
+        position = remaining.GetPosition(length);
+        return buffer;
+    }
+
     private TResult Read<TResult, TParser>()
         where TParser : struct, IBufferReader, ISupplier<TResult>, allows ref struct
     {
@@ -109,8 +148,8 @@ public struct SequenceReader(ReadOnlySequence<byte> sequence) : IAsyncBinaryRead
         }
         else
         {
-            var parser = IntegerReader<T>.LittleEndian;
-            return Read<T, IntegerReader<T>>(ref parser);
+            using var buffer = Read(Number.get_MaxByteCount<T>(), out var block);
+            return T.ReadLittleEndian(block, Number.get_IsSigned<T>() is false);
         }
     }
 
@@ -130,8 +169,8 @@ public struct SequenceReader(ReadOnlySequence<byte> sequence) : IAsyncBinaryRead
         }
         else
         {
-            var parser = IntegerReader<T>.BigEndian;
-            return Read<T, IntegerReader<T>>(ref parser);
+            using var buffer = Read(Number.get_MaxByteCount<T>(), out var block);
+            return T.ReadBigEndian(block, Number.get_IsSigned<T>() is false);
         }
     }
 
@@ -260,12 +299,14 @@ public struct SequenceReader(ReadOnlySequence<byte> sequence) : IAsyncBinaryRead
     /// <param name="allocator">The memory allocator used to place the decoded block of bytes.</param>
     /// <returns>The decoded block of bytes.</returns>
     /// <exception cref="EndOfStreamException">Unexpected end of sequence.</exception>
+    /// <exception cref="InvalidDataException">The encoded length is negative.</exception>
     public MemoryOwner<byte> ReadBlock(LengthFormat lengthFormat, MemoryAllocator<byte>? allocator)
     {
         var length = ReadLength(lengthFormat);
         MemoryOwner<byte> result;
         if (length > 0)
         {
+            EnsureAvailable(length);
             result = allocator.DefaultIfNull.AllocateExactly(length);
             Read(result.Span);
         }
@@ -283,16 +324,22 @@ public struct SequenceReader(ReadOnlySequence<byte> sequence) : IAsyncBinaryRead
     /// <param name="lengthFormat">The format of the block length encoded in the underlying stream.</param>
     /// <returns>The decoded block of bytes.</returns>
     /// <exception cref="EndOfStreamException">Unexpected end of sequence.</exception>
+    /// <exception cref="InvalidDataException">The encoded length is negative.</exception>
     public ReadOnlySequence<byte> ReadBlock(LengthFormat lengthFormat)
         => Read(ReadLength(lengthFormat));
 
-    private int ReadLength(LengthFormat lengthFormat) => lengthFormat switch
+    private int ReadLength(LengthFormat lengthFormat)
     {
-        LengthFormat.LittleEndian => ReadLittleEndian<int>(),
-        LengthFormat.BigEndian => ReadBigEndian<int>(),
-        LengthFormat.Compressed => Read<int, SevenBitEncodedIntReader>(),
-        _ => throw new ArgumentOutOfRangeException(nameof(lengthFormat)),
-    };
+        var length = lengthFormat switch
+        {
+            LengthFormat.LittleEndian => ReadLittleEndian<int>(),
+            LengthFormat.BigEndian => ReadBigEndian<int>(),
+            LengthFormat.Compressed => Read<int, SevenBitEncodedIntReader>(),
+            _ => throw new ArgumentOutOfRangeException(nameof(lengthFormat)),
+        };
+
+        return length >= 0 ? length : throw new InvalidDataException(ExceptionMessages.NegativeLength);
+    }
 
     /// <summary>
     /// Decodes a block of characters.
@@ -302,6 +349,7 @@ public struct SequenceReader(ReadOnlySequence<byte> sequence) : IAsyncBinaryRead
     /// <param name="allocator">The allocator of the buffer of characters.</param>
     /// <returns>The buffer of characters.</returns>
     /// <exception cref="EndOfStreamException">The underlying source doesn't contain necessary amount of bytes to decode the value.</exception>
+    /// <exception cref="InvalidDataException">The encoded length is negative.</exception>
     public MemoryOwner<char> Decode(in DecodingContext context, LengthFormat lengthFormat, MemoryAllocator<char>? allocator = null)
     {
         MemoryOwner<char> result;
@@ -309,9 +357,19 @@ public struct SequenceReader(ReadOnlySequence<byte> sequence) : IAsyncBinaryRead
         var length = ReadLength(lengthFormat);
         if (length > 0)
         {
+            EnsureAvailable(length);
             result = allocator.DefaultIfNull.AllocateExactly(context.Encoding.GetMaxCharCount(length));
             var parser = new CharBufferDecodingReader(in context, length, result.Memory);
-            result.TryResize(Read<int, CharBufferDecodingReader>(ref parser));
+            try
+            {
+                result.TryResize(Read<int, CharBufferDecodingReader>(ref parser));
+            }
+            catch
+            {
+                // the decoder can throw DecoderFallbackException
+                result.Dispose();
+                throw;
+            }
         }
         else
         {
@@ -330,10 +388,14 @@ public struct SequenceReader(ReadOnlySequence<byte> sequence) : IAsyncBinaryRead
     /// <returns>The enumerator of characters.</returns>
     /// <exception cref="EndOfStreamException">The underlying source doesn't contain necessary amount of bytes to decode the value.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="lengthFormat"/> is invalid.</exception>
+    /// <exception cref="InvalidDataException">The encoded length is negative.</exception>
+    /// <exception cref="ArgumentException"><paramref name="buffer"/> is too small to decode at least one character.</exception>
     [UnscopedRef]
     public SpanDecodingEnumerable Decode(in DecodingContext context, LengthFormat lengthFormat, Span<char> buffer)
     {
-        ArgumentException.ThrowIfEmpty(buffer);
+        var chunkSize = context.GetMaxChunkSize(buffer.Length);
+        if (chunkSize is 0)
+            throw ArgumentException.BufferTooSmall(nameof(buffer));
 
         var length = ReadLength(lengthFormat);
         var bytes = RemainingSequence;
@@ -346,7 +408,7 @@ public struct SequenceReader(ReadOnlySequence<byte> sequence) : IAsyncBinaryRead
             throw new EndOfStreamException(e.Message, e);
         }
 
-        return new(in bytes, ref position, context, buffer);
+        return new(in bytes, ref position, context, buffer, chunkSize);
     }
 
     /// <summary>
@@ -358,12 +420,16 @@ public struct SequenceReader(ReadOnlySequence<byte> sequence) : IAsyncBinaryRead
     /// <returns>The enumerator of characters.</returns>
     /// <exception cref="EndOfStreamException">The underlying source doesn't contain necessary amount of bytes to decode the value.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="lengthFormat"/> is invalid.</exception>
+    /// <exception cref="InvalidDataException">The encoded length is negative.</exception>
+    /// <exception cref="ArgumentException"><paramref name="buffer"/> is too small to decode at least one character.</exception>
     public DecodingEnumerable Decode(in DecodingContext context, LengthFormat lengthFormat, Memory<char> buffer)
     {
-        ArgumentException.ThrowIfEmpty(buffer);
+        var chunkSize = context.GetMaxChunkSize(buffer.Length);
+        if (chunkSize is 0)
+            throw ArgumentException.BufferTooSmall(nameof(buffer));
 
         var length = ReadLength(lengthFormat);
-        return new(Read(length), in context, in buffer);
+        return new(Read(length), in context, in buffer, chunkSize);
     }
 
     /// <summary>
@@ -379,6 +445,7 @@ public struct SequenceReader(ReadOnlySequence<byte> sequence) : IAsyncBinaryRead
     /// <returns>The parsed block of characters.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="parser"/> is <see langword="null"/>.</exception>
     /// <exception cref="EndOfStreamException">The underlying source doesn't contain necessary amount of bytes to decode the value.</exception>
+    /// <exception cref="InvalidDataException">The encoded length is negative.</exception>
     public TResult Parse<TArg, TResult>(TArg arg, Func<ReadOnlySpan<char>, TArg, TResult> parser, in DecodingContext context, LengthFormat lengthFormat, MemoryAllocator<char>? allocator = null)
     {
         ArgumentNullException.ThrowIfNull(parser);
@@ -391,18 +458,18 @@ public struct SequenceReader(ReadOnlySequence<byte> sequence) : IAsyncBinaryRead
     {
         var length = ReadLength(lengthFormat);
         if (length is 0)
+        {
             return parser([], arg);
+        }
 
         if (Parsing256Reader<IFormatProvider?, TResult>.IsApplicable(length))
         {
             var reader = new Parsing256Reader<TArg, TResult>(arg, parser, length);
             return Read<TResult, Parsing256Reader<TArg, TResult>>(ref reader);
         }
-        else
-        {
-            var reader = new ParsingReader<TArg, TResult>(arg, parser, length);
-            return Read<TResult, ParsingReader<TArg, TResult>>(ref reader);
-        }
+
+        using var buffer = Read(length, out var block);
+        return parser(block, arg);
     }
 
     /// <summary>
@@ -414,6 +481,7 @@ public struct SequenceReader(ReadOnlySequence<byte> sequence) : IAsyncBinaryRead
     /// <returns>The result of parsing.</returns>
     /// <exception cref="EndOfStreamException">The underlying source doesn't contain necessary amount of bytes to decode the value.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="lengthFormat"/> is invalid.</exception>
+    /// <exception cref="InvalidDataException">The encoded length is negative.</exception>
     public T Parse<T>(LengthFormat lengthFormat, IFormatProvider? provider = null)
         where T : IUtf8SpanParsable<T>
     {
@@ -433,6 +501,7 @@ public struct SequenceReader(ReadOnlySequence<byte> sequence) : IAsyncBinaryRead
     /// <returns>The result of parsing.</returns>
     /// <exception cref="EndOfStreamException">The underlying source doesn't contain necessary amount of bytes to decode the value.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="lengthFormat"/> is invalid.</exception>
+    /// <exception cref="InvalidDataException">The encoded length is negative.</exception>
     public T Parse<T>(LengthFormat lengthFormat, NumberStyles style, IFormatProvider? provider = null)
         where T : INumberBase<T>
     {
@@ -457,6 +526,7 @@ public struct SequenceReader(ReadOnlySequence<byte> sequence) : IAsyncBinaryRead
     /// <returns>The result of parsing.</returns>
     /// <exception cref="EndOfStreamException">The underlying source doesn't contain necessary amount of bytes to decode the value.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="lengthFormat"/> is invalid.</exception>
+    /// <exception cref="InvalidDataException">The encoded length is negative.</exception>
     public T Parse<T>(in DecodingContext context, LengthFormat lengthFormat, NumberStyles style, IFormatProvider? provider = null, MemoryAllocator<char>? allocator = null)
         where T : INumberBase<T>
     {
@@ -856,21 +926,23 @@ public struct SequenceReader(ReadOnlySequence<byte> sequence) : IAsyncBinaryRead
         private readonly ReadOnlySequence<byte> bytes;
         private readonly DecodingContext context;
         private readonly Memory<char> buffer;
+        private readonly int chunkSize;
 
-        internal DecodingEnumerable(ReadOnlySequence<byte> bytes, in DecodingContext context, in Memory<char> buffer)
+        internal DecodingEnumerable(ReadOnlySequence<byte> bytes, in DecodingContext context, in Memory<char> buffer, int chunkSize)
         {
-            Debug.Assert(buffer.Length > 0);
+            Debug.Assert(chunkSize > 0);
 
             this.bytes = bytes;
             this.context = context;
             this.buffer = buffer;
+            this.chunkSize = chunkSize;
         }
 
         /// <summary>
         /// Gets enumerator over decoded chunks of characters.
         /// </summary>
         /// <returns>The enumerator over decoded chunks of characters.</returns>
-        public Enumerator GetEnumerator() => new(in bytes, in context, buffer);
+        public Enumerator GetEnumerator() => new(in bytes, in context, buffer, chunkSize);
 
         /// <inheritdoc />
         IEnumerator<ReadOnlyMemory<char>> IEnumerable<ReadOnlyMemory<char>>.GetEnumerator()
@@ -892,14 +964,16 @@ public struct SequenceReader(ReadOnlySequence<byte> sequence) : IAsyncBinaryRead
             private readonly ReadOnlySequence<byte> bytes;
             private readonly Decoder decoder;
             private readonly Memory<char> buffer;
+            private readonly int chunkSize;
             private SequencePosition position;
             private int charsWritten;
 
-            internal Enumerator(in ReadOnlySequence<byte> bytes, in DecodingContext context, in Memory<char> buffer)
+            internal Enumerator(in ReadOnlySequence<byte> bytes, in DecodingContext context, in Memory<char> buffer, int chunkSize)
             {
                 this.bytes = bytes;
                 decoder = context.GetDecoder();
                 this.buffer = buffer;
+                this.chunkSize = chunkSize;
                 position = bytes.Start;
             }
 
@@ -912,8 +986,7 @@ public struct SequenceReader(ReadOnlySequence<byte> sequence) : IAsyncBinaryRead
             /// Decodes the next chunk of bytes.
             /// </summary>
             /// <returns><see langword="true"/> if decoding is successful; <see langword="false"/> if nothing to decode.</returns>
-            public bool MoveNext()
-                => (charsWritten = GetChars(in bytes, ref position, decoder, buffer.Span)) > 0;
+            public bool MoveNext() => GetChars(in bytes, ref position, decoder, buffer.Span, chunkSize, out charsWritten);
         }
     }
 
@@ -927,22 +1000,24 @@ public struct SequenceReader(ReadOnlySequence<byte> sequence) : IAsyncBinaryRead
         private readonly DecodingContext context;
         private readonly Span<char> buffer;
         private readonly ref SequencePosition position;
+        private readonly int chunkSize;
 
-        internal SpanDecodingEnumerable(scoped in ReadOnlySequence<byte> bytes, ref SequencePosition position, scoped in DecodingContext context, Span<char> buffer)
+        internal SpanDecodingEnumerable(scoped in ReadOnlySequence<byte> bytes, ref SequencePosition position, scoped in DecodingContext context, Span<char> buffer, int chunkSize)
         {
-            Debug.Assert(!buffer.IsEmpty);
+            Debug.Assert(chunkSize > 0);
 
             this.bytes = bytes;
             this.position = ref position;
             this.context = context;
             this.buffer = buffer;
+            this.chunkSize = chunkSize;
         }
 
         /// <summary>
         /// Gets enumerator over decoded chunks of characters.
         /// </summary>
         /// <returns>The enumerator over decoded chunks of characters.</returns>
-        public Enumerator GetEnumerator() => new(in bytes, ref position, context.GetDecoder(), buffer);
+        public Enumerator GetEnumerator() => new(in bytes, ref position, context.GetDecoder(), buffer, chunkSize);
 
         /// <summary>
         /// Represents enumerator over decoded characters.
@@ -954,14 +1029,16 @@ public struct SequenceReader(ReadOnlySequence<byte> sequence) : IAsyncBinaryRead
             private readonly Decoder decoder;
             private readonly Span<char> buffer;
             private readonly ref SequencePosition position;
+            private readonly int chunkSize;
             private int charsWritten;
 
-            internal Enumerator(scoped in ReadOnlySequence<byte> bytes, ref SequencePosition position, Decoder decoder, Span<char> buffer)
+            internal Enumerator(scoped in ReadOnlySequence<byte> bytes, ref SequencePosition position, Decoder decoder, Span<char> buffer, int chunkSize)
             {
                 this.bytes = bytes;
                 this.position = ref position;
                 this.decoder = decoder;
                 this.buffer = buffer;
+                this.chunkSize = chunkSize;
             }
 
             /// <summary>
@@ -973,27 +1050,25 @@ public struct SequenceReader(ReadOnlySequence<byte> sequence) : IAsyncBinaryRead
             /// Decodes the next chunk of bytes.
             /// </summary>
             /// <returns><see langword="true"/> if decoding is successful; <see langword="false"/> if nothing to decode.</returns>
-            public bool MoveNext()
-                => (charsWritten = GetChars(in bytes, ref position, decoder, buffer)) > 0;
+            public bool MoveNext() => GetChars(in bytes, ref position, decoder, buffer, chunkSize, out charsWritten);
         }
     }
 
-    private static int GetChars(in ReadOnlySequence<byte> bytes, ref SequencePosition position, Decoder decoder, Span<char> buffer)
+    // returns false if there are no more bytes to decode
+    private static bool GetChars(in ReadOnlySequence<byte> bytes, ref SequencePosition position, Decoder decoder, Span<char> buffer, int chunkSize, out int charsWritten)
     {
-        int charsWritten;
-        if (bytes.TryGet(ref position, out var source, advance: false) && !source.IsEmpty)
+        // a chunk can produce no chars, e.g. if it contains only the leading bytes of the multibyte char
+        for (charsWritten = 0; charsWritten is 0; )
         {
-            var length = int.Min(source.Length, buffer.Length);
-            position = bytes.GetPosition(length, position);
+            if (!bytes.TryGet(ref position, out var source, advance: false) || source.IsEmpty)
+                return false;
 
+            var length = int.Min(source.Length, chunkSize);
+            position = bytes.GetPosition(length, position);
             charsWritten = decoder.GetChars(source.Span.Slice(0, length), buffer, position.Equals(bytes.End));
         }
-        else
-        {
-            charsWritten = 0;
-        }
 
-        return charsWritten;
+        return true;
     }
 }
 
