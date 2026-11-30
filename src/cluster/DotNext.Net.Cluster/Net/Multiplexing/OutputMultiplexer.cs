@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Net.Sockets;
+using Microsoft.AspNetCore.Connections;
 
 namespace DotNext.Net.Multiplexing;
 
@@ -40,7 +41,8 @@ internal sealed class OutputMultiplexer<T>(
                     // read at least header
                     while (bufferedBytes < FrameHeader.Size)
                     {
-                        bufferedBytes += await socket.ReceiveAsync(framingBuffer.Slice(bufferedBytes), timeoutScope.Token).ConfigureAwait(false);
+                        bufferedBytes += EnsureReceived(await socket.ReceiveAsync(framingBuffer.Slice(bufferedBytes), timeoutScope.Token)
+                            .ConfigureAwait(false));
                     }
 
                     header = FrameHeader.Parse(framingBuffer.Span);
@@ -48,7 +50,8 @@ internal sealed class OutputMultiplexer<T>(
                     // read the fragment
                     while (bufferedBytes < header.Length + FrameHeader.Size)
                     {
-                        bufferedBytes += await socket.ReceiveAsync(framingBuffer.Slice(bufferedBytes), timeoutScope.Token).ConfigureAwait(false);
+                        bufferedBytes += EnsureReceived(await socket.ReceiveAsync(framingBuffer.Slice(bufferedBytes), timeoutScope.Token)
+                            .ConfigureAwait(false));
                     }
                 }
                 catch (OperationCanceledException e) when (e.CausedByTimeout(timeoutScope))
@@ -73,6 +76,10 @@ internal sealed class OutputMultiplexer<T>(
             // the input multiplexer to handle the error
             TransportSignal.Set();
         }
+
+        // zero means that the remote peer has closed the connection
+        static int EnsureReceived(int bytesReceived)
+            => bytesReceived > 0 ? bytesReceived : throw new ConnectionResetException(ExceptionMessages.ConnectionClosed);
     }
 
     private ValueTask ReadFrameAsync(FrameHeader header)
@@ -86,9 +93,11 @@ internal sealed class OutputMultiplexer<T>(
             return null;
 
         if (Streams.TryGetValue(header.Id, out var stream))
-            return stream.IsTransportOutputCompleted ? null : stream;
+            return stream;
 
-        if (factory is null || header.CanBeIgnored)
+        // The frame of the unknown stream without the flag is a late frame of the closed or rejected stream.
+        // The remote peer can send such frames before it receives the rejection or the closing frame
+        if (factory is null || !header.OpensStream)
             return null;
         
         if ((stream = factory(TransportSignal, in MeasurementTags)) is null)

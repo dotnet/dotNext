@@ -14,7 +14,9 @@ using Buffers.Binary;
 [StructLayout(LayoutKind.Auto)]
 internal readonly struct FrameHeader(uint id, FrameControl control, ushort length) : IBinaryFormattable<FrameHeader>
 {
-    private const byte CurrentVersion = 0;
+    // Version 1 introduced FrameControl.InitialDataChunk. Versions are incompatible, because the receiver
+    // relies on the flag to distinguish a new stream from a late frame of the closed stream
+    private const byte CurrentVersion = 1;
     
     /// <summary>
     /// All protocol-specific fragments have ID = 0.
@@ -23,12 +25,17 @@ internal readonly struct FrameHeader(uint id, FrameControl control, ushort lengt
 
     // Version(1 byte) StreamId(4 bytes) FrameControl(1 byte) PayloadLength(2 bytes)
     public const int Size = sizeof(byte) + sizeof(uint) + sizeof(FrameControl) + sizeof(ushort);
-    
+
+    /// <summary>
+    /// The maximum size of the frame, including the header.
+    /// </summary>
+    public const int MaxFrameSize = Size + ushort.MaxValue;
+
     public uint Id => id; // if 0, then the packet is protocol-specific
     public FrameControl Control => control;
     public ushort Length => length;
 
-    public bool CanBeIgnored => control is FrameControl.StreamClosed or FrameControl.StreamRejected or FrameControl.AdjustWindow;
+    public bool OpensStream => control.IsInitial;
 
     static int IBinaryFormattable<FrameHeader>.Size => Size;
     
@@ -46,7 +53,7 @@ internal readonly struct FrameHeader(uint id, FrameControl control, ushort lengt
         var reader = new SpanReader<byte>(source);
         var version = reader.Read();
 
-        if (version > CurrentVersion)
+        if (version is not CurrentVersion)
             throw new UnsupportedVersionException(version);
 
         return new(

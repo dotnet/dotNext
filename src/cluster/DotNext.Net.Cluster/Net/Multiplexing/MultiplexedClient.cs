@@ -26,6 +26,7 @@ public abstract partial class MultiplexedClient : Disposable, IAsyncDisposable
     protected MultiplexedClient(Options configuration)
     {
         options = configuration.BufferOptions;
+        reconnectManager = new(configuration.ReconnectDelay, configuration.ReconnectBackoffLimit);
         writeSignal = new(initialState: false);
         var lifetimeToken = (lifetimeTokenSource = new()).Token;
 
@@ -46,7 +47,7 @@ public abstract partial class MultiplexedClient : Disposable, IAsyncDisposable
             TokenMultiplexer = new(),
         };
         
-        output = input.CreateOutput(GC.AllocateArray<byte>(configuration.BufferCapacity, pinned: true), configuration.Timeout);
+        output = input.CreateOutput(GC.AllocateArray<byte>(configuration.ReceiveBufferCapacity, pinned: true), configuration.Timeout);
     }
 
     private protected CancellationTokenMultiplexer.Scope CombineTokens(TimeSpan timeout, params ReadOnlySpan<CancellationToken> tokens)
@@ -103,7 +104,7 @@ public abstract partial class MultiplexedClient : Disposable, IAsyncDisposable
 
     private MultiplexedStream OpenStream()
     {
-        var stream = new MultiplexedStream(options, writeSignal);
+        var stream = new MultiplexedStream(options, initiator: true, writeSignal);
         uint id;
         do
         {

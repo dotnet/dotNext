@@ -17,10 +17,22 @@ public abstract class MultiplexingOptions
     /// Gets or sets buffering options.
     /// </summary>
     /// <exception cref="ArgumentNullException"><paramref name="value"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException">
+    /// <see cref="PipeOptions.PauseWriterThreshold"/> of <paramref name="value"/> is zero, which disables the flow control.
+    /// </exception>
     public PipeOptions BufferOptions
     {
         get => options;
-        init => options = value ?? throw new ArgumentNullException(nameof(value));
+        init
+        {
+            ArgumentNullException.ThrowIfNull(value);
+
+            // the flow control window is derived from the threshold
+            if (value.PauseWriterThreshold is 0L)
+                throw new ArgumentException(ExceptionMessages.PauseWriterThresholdRequired, nameof(value));
+
+            options = value;
+        }
     }
 
     internal MemoryAllocator<byte> ToAllocator() => options.Pool.ToAllocator();
@@ -33,6 +45,9 @@ public abstract class MultiplexingOptions
             return checked(frameHeaderAndPayloadSize * backlog);
         }
     }
+
+    // The frame size depends on the options of the remote peer, so the buffer must fit the largest possible frame
+    internal int ReceiveBufferCapacity => int.Max(BufferCapacity, FrameHeader.MaxFrameSize);
 
     /// <summary>
     /// Gets or sets measurement tags for metrics.

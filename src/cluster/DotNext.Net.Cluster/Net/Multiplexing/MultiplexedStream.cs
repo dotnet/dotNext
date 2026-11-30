@@ -30,9 +30,13 @@ internal sealed partial class MultiplexedStream : IDuplexPipe, IApplicationSideS
     private readonly int frameAndHeaderSize;
     private volatile uint state;
 
-    public MultiplexedStream(PipeOptions options, AsyncAutoResetEvent signal)
+    /// <param name="options">The buffering options.</param>
+    /// <param name="initiator"><see langword="true"/> if the stream is opened by this side of the connection.</param>
+    /// <param name="signal">The signal used to resume the transport.</param>
+    public MultiplexedStream(PipeOptions options, bool initiator, AsyncAutoResetEvent signal)
     {
         transportSignal = signal;
+        opensStream = initiator;
 
         var input = new Pipe(options);
         transportReader = input.Reader;

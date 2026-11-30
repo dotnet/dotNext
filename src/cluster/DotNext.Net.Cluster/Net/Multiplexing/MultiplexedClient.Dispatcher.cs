@@ -1,7 +1,9 @@
+using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using System.IO.Pipelines;
 using System.Net.Sockets;
 using System.Runtime.ExceptionServices;
+using System.Runtime.InteropServices;
 using Microsoft.AspNetCore.Connections;
 
 namespace DotNext.Net.Multiplexing;
@@ -23,6 +25,8 @@ partial class MultiplexedClient
     
     [SuppressMessage("Usage", "CA2213", Justification = "False positive")]
     private readonly OutputMultiplexer<MultiplexedClient> output;
+
+    private readonly ReconnectManager reconnectManager;
     private uint streamId;
 
     private void ReportConnected()
@@ -53,6 +57,7 @@ partial class MultiplexedClient
     {
         var socket = default(Socket);
         var receiveLoop = Task.CompletedTask;
+        var failedConnectAttempts = 0;
 
         // send loop
         while (true)
@@ -66,7 +71,11 @@ partial class MultiplexedClient
                 // connect if needed
                 if (socket is null)
                 {
+                    if (failedConnectAttempts > 0)
+                        await Task.Delay(reconnectManager.GetReconnectDelay(failedConnectAttempts), input.RootToken).ConfigureAwait(false);
+
                     socket = await ConnectAsync(input.RootToken).ConfigureAwait(false);
+                    failedConnectAttempts = 0;
                     receiveLoop = output.ProcessAsync(socket);
                     ReportConnected();
                 }
@@ -84,8 +93,16 @@ partial class MultiplexedClient
             }
             catch (Exception e)
             {
-                socket?.Dispose();
-                socket = null;
+                if (socket is null)
+                {
+                    // the connection cannot be established
+                    failedConnectAttempts++;
+                }
+                else
+                {
+                    socket.Dispose();
+                    socket = null;
+                }
                 await receiveLoop.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
                 receiveLoop = Task.CompletedTask;
 
@@ -96,5 +113,19 @@ partial class MultiplexedClient
 
         if (socket is not null)
             await socket.DisconnectAsync(input.Timeout).ConfigureAwait(false);
+    }
+    
+    [StructLayout(LayoutKind.Auto)]
+    internal readonly struct ReconnectManager(TimeSpan reconnectDelay, int reconnectBackoffLimit)
+    {
+        public TimeSpan GetReconnectDelay(int failedAttempts)
+        {
+            Debug.Assert(failedAttempts > 0);
+
+            // exponential backoff: the delay doubles on every failed attempt until the backoff limit is reached
+            var ticks = double.Min(reconnectDelay.Ticks * (double)(1L << int.Min(failedAttempts - 1, reconnectBackoffLimit)),
+                Timeout.MaxTimeoutParameterTicks);
+            return TimeSpan.FromTicks((long)ticks);
+        }
     }
 }

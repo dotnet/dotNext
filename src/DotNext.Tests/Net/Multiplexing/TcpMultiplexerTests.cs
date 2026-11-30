@@ -1,6 +1,8 @@
 using System.Diagnostics.Metrics;
 using System.IO.Pipelines;
 using System.Net;
+using System.Net.Sockets;
+using Microsoft.AspNetCore.Connections;
 
 namespace DotNext.Net.Multiplexing;
 
@@ -185,6 +187,236 @@ public sealed class TcpMultiplexerTests : Test
         }
     }
 
+    [Theory]
+    [InlineData(64 * 1024)]
+    [InlineData(1024 * 1024)]
+    public static async Task LargeResponseAfterHalfCloseAsync(int responseSize)
+    {
+        await using var server = new TcpMultiplexedListener(LocalEndPoint, new() { Timeout = DefaultTimeout });
+        await server.StartAsync(TestToken);
+
+        await using var client = new TcpMultiplexedClient(LocalEndPoint, new() { Timeout = DefaultTimeout });
+        await client.StartAsync(TestToken);
+
+        var request = RandomBytes(16);
+        var response = RandomBytes(responseSize);
+
+        await Task.WhenAll(ClientAsync(), ServerAsync()).WaitAsync(DefaultTimeout, TestToken);
+
+        async Task ClientAsync()
+        {
+            var stream = await client.OpenStreamAsync(TestToken);
+            await stream.Output.WriteAsync(request, TestToken);
+            await stream.Output.CompleteAsync();
+
+            // the response (including the final empty frame) exceeds the flow control window,
+            // so the client must adjust the window even though its own output is completed
+            var actualData = new byte[response.Length];
+            var offset = 0;
+            await foreach (var block in stream.Input.ReadAllAsync(TestToken))
+            {
+                block.CopyTo(actualData.AsMemory(offset));
+                offset += block.Length;
+            }
+
+            Equal(response.Length, offset);
+            Equal(response, actualData);
+        }
+
+        async Task ServerAsync()
+        {
+            var stream = await server.AcceptAsync(TestToken);
+            var actualData = new byte[request.Length];
+            await stream.Input.ReadExactlyAsync(actualData, TestToken);
+            Equal(request, actualData);
+
+            await stream.Output.WriteAsync(response, TestToken);
+            await stream.Output.CompleteAsync();
+            await stream.Input.CompleteAsync();
+        }
+    }
+
+    [Fact]
+    public static async Task StreamRejectedAsync()
+    {
+        await using var server = new TcpMultiplexedListener(LocalEndPoint, new() { Timeout = DefaultTimeout, Backlog = 1 });
+        await server.StartAsync(TestToken);
+
+        await using var client = new TcpMultiplexedClient(LocalEndPoint, new() { Timeout = DefaultTimeout });
+        await client.StartAsync(TestToken);
+
+        var stream1 = await client.OpenStreamAsync(TestToken);
+        var stream2 = await client.OpenStreamAsync(TestToken);
+        var data1 = RandomBytes(1024);
+        var data2 = RandomBytes(1024);
+        await stream1.Output.WriteAsync(data1, TestToken);
+        await stream2.Output.WriteAsync(data2, TestToken);
+
+        // the backlog holds a single stream, so the stream that arrives second is rejected
+        var read1 = stream1.Input.ReadAsync(TestToken).AsTask();
+        var read2 = stream2.Input.ReadAsync(TestToken).AsTask();
+        var rejectedRead = await Task.WhenAny(read1, read2).WaitAsync(DefaultTimeout, TestToken);
+        await ThrowsAsync<StreamRejectedException>(() => rejectedRead);
+
+        var (rejectedStream, acceptedRead, expectedData) = rejectedRead == read1
+            ? (stream1, read2, data2)
+            : (stream2, read1, data1);
+
+        await rejectedStream.Output.WriteAsync(RandomBytes(1024), TestToken);
+        await rejectedStream.Output.CompleteAsync();
+        await rejectedStream.Input.CompleteAsync();
+
+        var serverStream = await server.AcceptAsync(TestToken);
+        var actualData = new byte[expectedData.Length];
+        await serverStream.Input.ReadExactlyAsync(actualData, TestToken);
+        Equal(expectedData, actualData);
+
+        // the rejected stream must not be accepted later
+        using (var timeoutSource = CancellationTokenSource.CreateLinkedTokenSource(TestToken))
+        {
+            timeoutSource.CancelAfter(TimeSpan.FromMilliseconds(500));
+            await ThrowsAnyAsync<OperationCanceledException>(() => server.AcceptAsync(timeoutSource.Token).AsTask());
+        }
+
+        await serverStream.Output.CompleteAsync();
+        var result = await acceptedRead.WaitAsync(DefaultTimeout, TestToken);
+        True(result.IsCompleted);
+    }
+
+    [Fact]
+    public static async Task RemotePeerClosesConnectionAsync()
+    {
+        using var listener = new Socket(SocketType.Stream, ProtocolType.Tcp);
+        listener.Bind(LocalEndPoint);
+        listener.Listen();
+
+        // the timeout is long enough to make sure that the connection is not dropped by the timeout or heartbeat
+        await using var client = new TcpMultiplexedClient(LocalEndPoint, new() { Timeout = TimeSpan.FromMinutes(1) });
+        var startTask = client.StartAsync(TestToken).AsTask();
+        using var serverSocket = await listener.AcceptAsync(TestToken);
+        await startTask;
+
+        var stream = await client.OpenStreamAsync(TestToken);
+        serverSocket.Shutdown(SocketShutdown.Send);
+
+        await ThrowsAsync<ConnectionResetException>(() => stream.Input.ReadAsync(TestToken).AsTask().WaitAsync(DefaultTimeout / 4, TestToken));
+    }
+
+    [Fact]
+    public static async Task FrameLargerThanServerBufferAsync()
+    {
+        // the frame size of the server is much smaller than the frame size of the client
+        await using var server = new TcpMultiplexedListener(LocalEndPoint, new()
+        {
+            Timeout = DefaultTimeout,
+            Backlog = 1,
+            BufferOptions = new(pauseWriterThreshold: 2048, resumeWriterThreshold: 1024),
+        });
+        await server.StartAsync(TestToken);
+
+        await using var client = new TcpMultiplexedClient(LocalEndPoint, new() { Timeout = DefaultTimeout });
+        await client.StartAsync(TestToken);
+
+        var expectedData = RandomBytes(32 * 1024);
+        var clientStream = await client.OpenStreamAsync(TestToken);
+        await clientStream.Output.WriteAsync(expectedData, TestToken);
+        await clientStream.Output.CompleteAsync();
+
+        var serverStream = await server.AcceptAsync(TestToken).AsTask().WaitAsync(DefaultTimeout, TestToken);
+        var actualData = new byte[expectedData.Length];
+        await serverStream.Input.ReadExactlyAsync(actualData, TestToken).AsTask().WaitAsync(DefaultTimeout, TestToken);
+        Equal(expectedData, actualData);
+    }
+
+    [Fact]
+    public static async Task ReconnectBackoffAsync()
+    {
+        var client = new UnreachableClient(DefaultTimeout);
+        var startTask = client.StartAsync(TestToken).AsTask();
+        await Task.Delay(TimeSpan.FromSeconds(1), TestToken);
+        var attempts = client.Attempts;
+
+        // the reconnection loop must observe the disposal even if ConnectAsync ignores the token
+        await client.DisposeAsync().AsTask().WaitAsync(DefaultTimeout, TestToken);
+
+        // 0 + 50 + 100 + 200 + 400 ms delays give 5 attempts per second, the loop without backoff gives thousands of them
+        InRange(attempts, 2, 20);
+        await ThrowsAsync<ObjectDisposedException>(() => startTask);
+    }
+
+    [Fact]
+    public static void InvalidReconnectOptions()
+    {
+        Throws<ArgumentOutOfRangeException>(static () => new MultiplexedClient.Options { ReconnectDelay = TimeSpan.Zero });
+        Throws<ArgumentOutOfRangeException>(static () => new MultiplexedClient.Options { ReconnectDelay = Timeout.InfiniteTimeSpan });
+        Throws<ArgumentOutOfRangeException>(static () => new MultiplexedClient.Options { ReconnectBackoffLimit = -1 });
+        Throws<ArgumentOutOfRangeException>(static () => new MultiplexedClient.Options { ReconnectBackoffLimit = 31 });
+    }
+
+    [Fact]
+    public static void DisabledPauseWriterThreshold()
+    {
+        Throws<ArgumentException>(static () => new TcpMultiplexedClient.Options
+        {
+            BufferOptions = new(pauseWriterThreshold: 0L, resumeWriterThreshold: 0L),
+        });
+    }
+
+    [Fact]
+    public static async Task FrameWithoutOpeningFlagIsIgnoredAsync()
+    {
+        await using var server = new TcpMultiplexedListener(LocalEndPoint, new() { Timeout = DefaultTimeout });
+        await server.StartAsync(TestToken);
+
+        using var client = new Socket(SocketType.Stream, ProtocolType.Tcp);
+        await client.ConnectAsync(LocalEndPoint, TestToken);
+
+        // a late frame of the closed or rejected stream must not open a new stream
+        await client.SendAsync(CreateFrame(1U, opensStream: false, [1, 2, 3]), TestToken);
+        using (var timeoutSource = CancellationTokenSource.CreateLinkedTokenSource(TestToken))
+        {
+            timeoutSource.CancelAfter(TimeSpan.FromMilliseconds(500));
+            await ThrowsAnyAsync<OperationCanceledException>(() => server.AcceptAsync(timeoutSource.Token).AsTask());
+        }
+
+        await client.SendAsync(CreateFrame(2U, opensStream: true, [4, 5, 6]), TestToken);
+        var stream = await server.AcceptAsync(TestToken).AsTask().WaitAsync(DefaultTimeout, TestToken);
+        var actualData = new byte[3];
+        await stream.Input.ReadExactlyAsync(actualData, TestToken);
+        Equal([4, 5, 6], actualData);
+
+        static byte[] CreateFrame(uint streamId, bool opensStream, ReadOnlySpan<byte> payload)
+        {
+            var frame = new byte[FrameHeader.Size + payload.Length];
+            var control = opensStream ? FrameControl.InitialDataChunk : FrameControl.DataChunk;
+            new FrameHeader(streamId, control, (ushort)payload.Length).Format(frame);
+            payload.CopyTo(frame.AsSpan(FrameHeader.Size));
+            return frame;
+        }
+    }
+
+    [Fact]
+    public static async Task SingleFrameStreamAsync()
+    {
+        await using var server = new TcpMultiplexedListener(LocalEndPoint, new() { Timeout = DefaultTimeout });
+        await server.StartAsync(TestToken);
+
+        using var client = new Socket(SocketType.Stream, ProtocolType.Tcp);
+        await client.ConnectAsync(LocalEndPoint, TestToken);
+
+        // the first data chunk of the stream is also the final one
+        var frame = new byte[FrameHeader.Size + 3];
+        new FrameHeader(1U, FrameControl.SingleDataChunk, 3).Format(frame);
+        frame.AsSpan(FrameHeader.Size).Fill(42);
+        await client.SendAsync(frame, TestToken);
+
+        var stream = await server.AcceptAsync(TestToken).AsTask().WaitAsync(DefaultTimeout, TestToken);
+        var result = await stream.Input.ReadAtLeastAsync(4, TestToken).AsTask().WaitAsync(DefaultTimeout, TestToken);
+        True(result.IsCompleted);
+        Equal([42, 42, 42], System.Buffers.BuffersExtensions.ToArray(result.Buffer));
+        stream.Input.AdvanceTo(result.Buffer.End);
+    }
+
     [Fact]
     public static async Task TerminateStream()
     {
@@ -221,23 +453,6 @@ public sealed class TcpMultiplexerTests : Test
         await streamCount.WaitForZero(DefaultTimeout, TestToken);
     }
 
-    private sealed class StreamCountObserver() : InstrumentObserver<long, UpDownCounter<long>>(static (instr, tags) => IsStreamCount(instr))
-    {
-        private readonly TaskCompletionSource zeroReached = new();
-        private long streamCount;
-
-        internal static bool IsStreamCount(Instrument instrument)
-            => instrument is { Meter.Name: "DotNext.Net.Multiplexing.Server", Name: "streams-count" };
-
-        protected override void Record(long value)
-        {
-            if (Interlocked.Add(ref streamCount, value) is 0)
-                zeroReached.TrySetResult();
-        }
-
-        public Task WaitForZero(TimeSpan timeout, CancellationToken token) => zeroReached.Task.WaitAsync(timeout, token);
-    }
-
     [Fact]
     public static async Task WaitForConnectionAsync()
     {
@@ -271,5 +486,36 @@ public sealed class TcpMultiplexerTests : Test
     {
         await using var client = new TcpMultiplexedClient(LocalEndPoint, new() { Timeout = DefaultTimeout });
         await ThrowsAnyAsync<OperationCanceledException>(client.OpenStreamAsync(new CancellationToken(canceled: true)).AsTask);
+    }
+}
+
+file sealed class StreamCountObserver() : InstrumentObserver<long, UpDownCounter<long>>(static (instr, tags) => IsStreamCount(instr))
+{
+    private readonly TaskCompletionSource zeroReached = new();
+    private long streamCount;
+
+    internal static bool IsStreamCount(Instrument instrument)
+        => instrument is { Meter.Name: "DotNext.Net.Multiplexing.Server", Name: "streams-count" };
+
+    protected override void Record(long value)
+    {
+        if (Interlocked.Add(ref streamCount, value) is 0)
+            zeroReached.TrySetResult();
+    }
+
+    public Task WaitForZero(TimeSpan timeout, CancellationToken token) => zeroReached.Task.WaitAsync(timeout, token);
+}
+
+file sealed class UnreachableClient(TimeSpan timeout) : MultiplexedClient(new() { Timeout = timeout })
+{
+    private volatile int attempts;
+
+    internal int Attempts => attempts;
+
+    protected override async ValueTask<Socket> ConnectAsync(CancellationToken token)
+    {
+        Interlocked.Increment(ref attempts);
+        await Task.Yield(); // a real connection attempt completes asynchronously
+        throw new SocketException((int)SocketError.ConnectionRefused);
     }
 }
