@@ -377,13 +377,13 @@ public sealed class UnmanagedMemoryPoolTests : Test
             using var barrier = new Barrier(2);
             var thread = new Thread(() =>
             {
-                barrier.SignalAndWait();
+                barrier.SignalAndWait(TestToken);
                 foreach (var owner in owners)
                     owner.Dispose();
             });
 
             thread.Start();
-            barrier.SignalAndWait();
+            barrier.SignalAndWait(TestToken);
             pool.Dispose();
             True(thread.Join(DefaultTimeout));
 
