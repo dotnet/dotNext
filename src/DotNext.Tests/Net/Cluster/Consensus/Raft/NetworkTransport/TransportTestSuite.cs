@@ -3,6 +3,7 @@ using System.Net;
 
 namespace DotNext.Net.Cluster.Consensus.Raft.NetworkTransport;
 
+using Diagnostics;
 using IO;
 using IO.Log;
 using StateMachine;
@@ -565,11 +566,18 @@ public abstract class TransportTestSuite : RaftTest
 
         await AssertLeadershipAsync(EqualityComparer<EndPoint>.Default, host1, host2, host3);
 
+        // a single slow heartbeat marks the member as unavailable until the next successful one
         foreach (var member in host1.Members)
         {
-            var status = member.Status;
-            if (status is not ClusterMemberStatus.Available)
-                Fail($"Member {member.EndPoint} has unexpected status {status}");
+            var timer = new Timestamp();
+            ClusterMemberStatus status;
+            while ((status = member.Status) is not ClusterMemberStatus.Available)
+            {
+                if (timer.Elapsed > DefaultTimeout)
+                    Fail($"Member {member.EndPoint} has unexpected status {status}");
+
+                await Task.Delay(50, TestToken);
+            }
         }
 
         await host3.StopAsync();
