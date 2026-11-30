@@ -2,7 +2,6 @@ using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
-using Base64 = System.Buffers.Text.Base64;
 
 namespace DotNext.Buffers.Text;
 
@@ -29,7 +28,7 @@ public partial struct Base64Decoder : IBufferedDecoder<byte>, IBufferedDecoder<c
 
     // 8 bytes buffer for decoding base64
     // for utf8 encoding we need just 4 bytes
-    // but for Unicode we need 8 bytes, because max chars in reserve is 4 (4 X sizeof(char) == 8 bytes)
+    // but for Unicode we need 6 bytes, because max chars in reserve is 3 (3 * sizeof(char) == 6 bytes)
     private ulong reservedBuffer;
     private int reservedBufferSize; // negative if EOS reached
 
@@ -47,7 +46,7 @@ public partial struct Base64Decoder : IBufferedDecoder<byte>, IBufferedDecoder<c
     {
         Debug.Assert(reservedBufferSize >= 0);
 
-        return Base64.GetMaxDecodedFromUtf8Length(length) + reservedBufferSize;
+        return (int)(((uint)length + (uint)reservedBufferSize) >> 2) * 3;
     }
 
     [DebuggerBrowsable(DebuggerBrowsableState.Never)]

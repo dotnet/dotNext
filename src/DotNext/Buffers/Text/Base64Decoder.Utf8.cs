@@ -15,6 +15,13 @@ public partial struct Base64Decoder
     {
         Debug.Assert(reservedBufferSize >= 0);
 
+        if (chars.Length < 4)
+        {
+            chars.CopyTo(ByteBuffer);
+            reservedBufferSize = chars.Length;
+            return true;
+        }
+
         var produced = Base64.GetMaxDecodedFromUtf8Length(chars.Length);
         scoped var buffer = bytes.GetSpan(produced);
 
@@ -25,9 +32,6 @@ public partial struct Base64Decoder
                 return false;
             case OperationStatus.Done:
                 reservedBufferSize = chars is [.., PaddingByte] ? GotPaddingFlag : 0;
-                break;
-            case OperationStatus.DestinationTooSmall:
-                reservedBufferSize = 0;
                 break;
             case OperationStatus.NeedMoreData:
                 reservedBufferSize = chars.Length - consumed;
@@ -49,11 +53,14 @@ public partial struct Base64Decoder
             tempBuffer.Write(BufferedBytes);
             chars = chars.Slice(tempBuffer.Write(chars));
 
-            if (!DecodeFromUtf8Core(tempBuffer.Span, bytes))
+            if (!DecodeFromUtf8Core(tempBuffer.WrittenSpan, bytes))
                 return false;
         }
 
-        return chars.IsEmpty || DecodeFromUtf8Core(chars, bytes);
+        if (chars.IsEmpty)
+            return true;
+
+        return reservedBufferSize is not GotPaddingFlag && DecodeFromUtf8Core(chars, bytes);
     }
 
     /// <summary>
@@ -78,6 +85,9 @@ public partial struct Base64Decoder
     /// <returns>A buffer containing decoded bytes.</returns>
     public MemoryOwner<byte> DecodeFromUtf8(scoped ReadOnlySpan<byte> chars, MemoryAllocator<byte>? allocator = null)
     {
+        if (chars.IsEmpty)
+            return default;
+
         if (reservedBufferSize is GotPaddingFlag)
             goto bad_data;
 
@@ -99,7 +109,6 @@ public partial struct Base64Decoder
     /// </summary>
     /// <param name="chars">UTF-8 encoded portion of base64 string.</param>
     /// <param name="bytes">The output growable buffer used to write decoded bytes.</param>
-    /// <exception cref="ArgumentNullException"><paramref name="bytes"/> is <see langword="null"/>.</exception>
     /// <exception cref="FormatException">The input base64 string is malformed.</exception>
     public void DecodeFromUtf8(scoped ReadOnlySpan<byte> chars, scoped ref BufferWriterSlim<byte> bytes)
         => DecodeFromUtf8<BufferWriterSlim<byte>.Ref>(chars, new(ref bytes));
@@ -107,6 +116,9 @@ public partial struct Base64Decoder
     private void DecodeFromUtf8<TWriter>(scoped ReadOnlySpan<byte> chars, scoped TWriter writer)
         where TWriter : IBufferWriter<byte>, allows ref struct
     {
+        if (chars.IsEmpty)
+            return;
+
         if (reservedBufferSize is GotPaddingFlag || !DecodeFromUtf8Buffered(chars, writer))
             throw CreateFormatException();
     }
