@@ -112,7 +112,7 @@
 </h3>
 
   <span class="small pull-right mobile-hide">
-    <a href="https://github.com/dotnet/dotNext/blob/32435f25306d758efe07aaa040603de9fe1d8fc4/src/DotNext/Threading/BlockingOperations.cs">View Source</a>
+    <a href="https://github.com/dotnet/dotNext/blob/1580d448fc3a80418dc23b8accca22b615f9db39/src/DotNext/Threading/BlockingOperations.cs">View Source</a>
   </span>
   <a id="DotNext_Threading_BlockingOperations_Join_" data-uid="DotNext.Threading.BlockingOperations.Join*"></a>
   <h4 id="DotNext_Threading_BlockingOperations_Join_System_Threading_Thread_System_TimeSpan_System_Threading_CancellationToken_System_Boolean_" data-uid="DotNext.Threading.BlockingOperations.Join(System.Threading.Thread,System.TimeSpan,System.Threading.CancellationToken,System.Boolean)">Join(Thread, TimeSpan, CancellationToken, bool)</h4>
@@ -177,6 +177,12 @@ canceled state.</p>
       </tr>
     </tbody>
   </table>
+  <h5 id="DotNext_Threading_BlockingOperations_Join_System_Threading_Thread_System_TimeSpan_System_Threading_CancellationToken_System_Boolean__remarks">Remarks</h5>
+  <div class="markdown level1 remarks"><p>The method uses <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.threading.thread.interrupt">Interrupt()</a> to unblock the calling thread on cancellation.
+If the calling thread is interrupted by another party concurrently with cancellation,
+that interruption can be consumed by the method. If <code class="paramref">token</code> is already canceled,
+the method makes a single non-blocking attempt.</p>
+</div>
   <h5 class="exceptions">Exceptions</h5>
   <table class="table table-bordered table-condensed">
     <thead>
@@ -200,7 +206,7 @@ canceled state.</p>
   </table>
 
   <span class="small pull-right mobile-hide">
-    <a href="https://github.com/dotnet/dotNext/blob/32435f25306d758efe07aaa040603de9fe1d8fc4/src/DotNext/Threading/BlockingOperations.cs">View Source</a>
+    <a href="https://github.com/dotnet/dotNext/blob/1580d448fc3a80418dc23b8accca22b615f9db39/src/DotNext/Threading/BlockingOperations.cs">View Source</a>
   </span>
   <a id="DotNext_Threading_BlockingOperations_TryEnter_" data-uid="DotNext.Threading.BlockingOperations.TryEnter*"></a>
   <h4 id="DotNext_Threading_BlockingOperations_TryEnter_System_Threading_Lock_System_TimeSpan_System_Threading_CancellationToken_System_Boolean_" data-uid="DotNext.Threading.BlockingOperations.TryEnter(System.Threading.Lock,System.TimeSpan,System.Threading.CancellationToken,System.Boolean)">TryEnter(Lock, TimeSpan, CancellationToken, bool)</h4>
@@ -264,6 +270,12 @@ canceled state.</p>
       </tr>
     </tbody>
   </table>
+  <h5 id="DotNext_Threading_BlockingOperations_TryEnter_System_Threading_Lock_System_TimeSpan_System_Threading_CancellationToken_System_Boolean__remarks">Remarks</h5>
+  <div class="markdown level1 remarks"><p>The method uses <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.threading.thread.interrupt">Interrupt()</a> to unblock the calling thread on cancellation.
+If the calling thread is interrupted by another party concurrently with cancellation,
+that interruption can be consumed by the method. If <code class="paramref">token</code> is already canceled,
+the method makes a single non-blocking attempt.</p>
+</div>
   <h5 class="exceptions">Exceptions</h5>
   <table class="table table-bordered table-condensed">
     <thead>
@@ -294,7 +306,7 @@ canceled state.</p>
               <div class="contribution">
                 <ul class="nav">
                   <li>
-                    <a href="https://github.com/dotnet/dotNext/blob/32435f25306d758efe07aaa040603de9fe1d8fc4/src/DotNext/Threading/BlockingOperations.cs" class="contribution-link">View Source</a>
+                    <a href="https://github.com/dotnet/dotNext/blob/1580d448fc3a80418dc23b8accca22b615f9db39/src/DotNext/Threading/BlockingOperations.cs" class="contribution-link">View Source</a>
                   </li>
                 </ul>
               </div>

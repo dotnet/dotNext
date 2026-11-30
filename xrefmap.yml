@@ -22,15 +22,15 @@ references:
   commentId: T:DotNext.AppContextExtensions
   fullName: DotNext.AppContextExtensions
   nameWithType: AppContextExtensions
-- uid: DotNext.AppContextExtensions.IsFeatureSupported(System.String)
-  name: IsFeatureSupported(string)
-  href: api/DotNext.AppContextExtensions.html#DotNext_AppContextExtensions_IsFeatureSupported_System_String_
-  commentId: M:DotNext.AppContextExtensions.IsFeatureSupported(System.String)
-  name.vb: IsFeatureSupported(String)
-  fullName: DotNext.AppContextExtensions.IsFeatureSupported(string)
-  fullName.vb: DotNext.AppContextExtensions.IsFeatureSupported(String)
-  nameWithType: AppContextExtensions.IsFeatureSupported(string)
-  nameWithType.vb: AppContextExtensions.IsFeatureSupported(String)
+- uid: DotNext.AppContextExtensions.IsFeatureSupported(System.String,System.Boolean)
+  name: IsFeatureSupported(string, bool)
+  href: api/DotNext.AppContextExtensions.html#DotNext_AppContextExtensions_IsFeatureSupported_System_String_System_Boolean_
+  commentId: M:DotNext.AppContextExtensions.IsFeatureSupported(System.String,System.Boolean)
+  name.vb: IsFeatureSupported(String, Boolean)
+  fullName: DotNext.AppContextExtensions.IsFeatureSupported(string, bool)
+  fullName.vb: DotNext.AppContextExtensions.IsFeatureSupported(String, Boolean)
+  nameWithType: AppContextExtensions.IsFeatureSupported(string, bool)
+  nameWithType.vb: AppContextExtensions.IsFeatureSupported(String, Boolean)
 - uid: DotNext.AppContextExtensions.IsFeatureSupported*
   name: IsFeatureSupported
   href: api/DotNext.AppContextExtensions.html#DotNext_AppContextExtensions_IsFeatureSupported_
@@ -19105,6 +19105,42 @@ references:
   commentId: Overload:DotNext.IO.PoolingBufferedStream.WriteTimeout
   fullName: DotNext.IO.PoolingBufferedStream.WriteTimeout
   nameWithType: PoolingBufferedStream.WriteTimeout
+- uid: DotNext.IO.RandomAccessExtensions
+  name: RandomAccessExtensions
+  href: api/DotNext.IO.RandomAccessExtensions.html
+  commentId: T:DotNext.IO.RandomAccessExtensions
+  fullName: DotNext.IO.RandomAccessExtensions
+  nameWithType: RandomAccessExtensions
+- uid: DotNext.IO.RandomAccessExtensions.ReadExactly(Microsoft.Win32.SafeHandles.SafeFileHandle,System.Span{System.Byte},System.Int64)
+  name: ReadExactly(SafeFileHandle, Span<byte>, long)
+  href: api/DotNext.IO.RandomAccessExtensions.html#DotNext_IO_RandomAccessExtensions_ReadExactly_Microsoft_Win32_SafeHandles_SafeFileHandle_System_Span_System_Byte__System_Int64_
+  commentId: M:DotNext.IO.RandomAccessExtensions.ReadExactly(Microsoft.Win32.SafeHandles.SafeFileHandle,System.Span{System.Byte},System.Int64)
+  name.vb: ReadExactly(SafeFileHandle, Span(Of Byte), Long)
+  fullName: DotNext.IO.RandomAccessExtensions.ReadExactly(Microsoft.Win32.SafeHandles.SafeFileHandle, System.Span<byte>, long)
+  fullName.vb: DotNext.IO.RandomAccessExtensions.ReadExactly(Microsoft.Win32.SafeHandles.SafeFileHandle, System.Span(Of Byte), Long)
+  nameWithType: RandomAccessExtensions.ReadExactly(SafeFileHandle, Span<byte>, long)
+  nameWithType.vb: RandomAccessExtensions.ReadExactly(SafeFileHandle, Span(Of Byte), Long)
+- uid: DotNext.IO.RandomAccessExtensions.ReadExactly*
+  name: ReadExactly
+  href: api/DotNext.IO.RandomAccessExtensions.html#DotNext_IO_RandomAccessExtensions_ReadExactly_
+  commentId: Overload:DotNext.IO.RandomAccessExtensions.ReadExactly
+  fullName: DotNext.IO.RandomAccessExtensions.ReadExactly
+  nameWithType: RandomAccessExtensions.ReadExactly
+- uid: DotNext.IO.RandomAccessExtensions.ReadExactlyAsync(Microsoft.Win32.SafeHandles.SafeFileHandle,System.Memory{System.Byte},System.Int64,System.Threading.CancellationToken)
+  name: ReadExactlyAsync(SafeFileHandle, Memory<byte>, long, CancellationToken)
+  href: api/DotNext.IO.RandomAccessExtensions.html#DotNext_IO_RandomAccessExtensions_ReadExactlyAsync_Microsoft_Win32_SafeHandles_SafeFileHandle_System_Memory_System_Byte__System_Int64_System_Threading_CancellationToken_
+  commentId: M:DotNext.IO.RandomAccessExtensions.ReadExactlyAsync(Microsoft.Win32.SafeHandles.SafeFileHandle,System.Memory{System.Byte},System.Int64,System.Threading.CancellationToken)
+  name.vb: ReadExactlyAsync(SafeFileHandle, Memory(Of Byte), Long, CancellationToken)
+  fullName: DotNext.IO.RandomAccessExtensions.ReadExactlyAsync(Microsoft.Win32.SafeHandles.SafeFileHandle, System.Memory<byte>, long, System.Threading.CancellationToken)
+  fullName.vb: DotNext.IO.RandomAccessExtensions.ReadExactlyAsync(Microsoft.Win32.SafeHandles.SafeFileHandle, System.Memory(Of Byte), Long, System.Threading.CancellationToken)
+  nameWithType: RandomAccessExtensions.ReadExactlyAsync(SafeFileHandle, Memory<byte>, long, CancellationToken)
+  nameWithType.vb: RandomAccessExtensions.ReadExactlyAsync(SafeFileHandle, Memory(Of Byte), Long, CancellationToken)
+- uid: DotNext.IO.RandomAccessExtensions.ReadExactlyAsync*
+  name: ReadExactlyAsync
+  href: api/DotNext.IO.RandomAccessExtensions.html#DotNext_IO_RandomAccessExtensions_ReadExactlyAsync_
+  commentId: Overload:DotNext.IO.RandomAccessExtensions.ReadExactlyAsync
+  fullName: DotNext.IO.RandomAccessExtensions.ReadExactlyAsync
+  nameWithType: RandomAccessExtensions.ReadExactlyAsync
 - uid: DotNext.IO.RandomAccessStream
   name: RandomAccessStream
   href: api/DotNext.IO.RandomAccessStream.html
@@ -57304,6 +57340,22 @@ references:
   fullName.vb: DotNext.Threading.Leases.LeaseProvider(Of TKey, TMetadata).Dispose
   nameWithType: LeaseProvider<TKey, TMetadata>.Dispose
   nameWithType.vb: LeaseProvider(Of TKey, TMetadata).Dispose
+- uid: DotNext.Threading.Leases.LeaseProvider`2.Forget(`0)
+  name: Forget(TKey)
+  href: api/DotNext.Threading.Leases.LeaseProvider-2.html#DotNext_Threading_Leases_LeaseProvider_2_Forget__0_
+  commentId: M:DotNext.Threading.Leases.LeaseProvider`2.Forget(`0)
+  fullName: DotNext.Threading.Leases.LeaseProvider<TKey, TMetadata>.Forget(TKey)
+  fullName.vb: DotNext.Threading.Leases.LeaseProvider(Of TKey, TMetadata).Forget(TKey)
+  nameWithType: LeaseProvider<TKey, TMetadata>.Forget(TKey)
+  nameWithType.vb: LeaseProvider(Of TKey, TMetadata).Forget(TKey)
+- uid: DotNext.Threading.Leases.LeaseProvider`2.Forget*
+  name: Forget
+  href: api/DotNext.Threading.Leases.LeaseProvider-2.html#DotNext_Threading_Leases_LeaseProvider_2_Forget_
+  commentId: Overload:DotNext.Threading.Leases.LeaseProvider`2.Forget
+  fullName: DotNext.Threading.Leases.LeaseProvider<TKey, TMetadata>.Forget
+  fullName.vb: DotNext.Threading.Leases.LeaseProvider(Of TKey, TMetadata).Forget
+  nameWithType: LeaseProvider<TKey, TMetadata>.Forget
+  nameWithType.vb: LeaseProvider(Of TKey, TMetadata).Forget
 - uid: DotNext.Threading.Leases.LeaseProvider`2.GetStateAsync(`0,System.Threading.CancellationToken)
   name: GetStateAsync(TKey, CancellationToken)
   href: api/DotNext.Threading.Leases.LeaseProvider-2.html#DotNext_Threading_Leases_LeaseProvider_2_GetStateAsync__0_System_Threading_CancellationToken_
