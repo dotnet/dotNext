@@ -123,7 +123,7 @@
 </h3>
 
   <span class="small pull-right mobile-hide">
-    <a href="https://github.com/dotnet/dotNext/blob/1580d448fc3a80418dc23b8accca22b615f9db39/src/cluster/DotNext.Net.Cluster/Net/Multiplexing/MultiplexedClient.Options.cs">View Source</a>
+    <a href="https://github.com/dotnet/dotNext/blob/59740f16d834fa6ed5e019c9abe7447a25f40887/src/cluster/DotNext.Net.Cluster/Net/Multiplexing/MultiplexedClient.Options.cs">View Source</a>
   </span>
   <a id="DotNext_Net_Multiplexing_MultiplexedClient_Options__ctor_" data-uid="DotNext.Net.Multiplexing.MultiplexedClient.Options.#ctor*"></a>
   <h4 id="DotNext_Net_Multiplexing_MultiplexedClient_Options__ctor" data-uid="DotNext.Net.Multiplexing.MultiplexedClient.Options.#ctor">Options()</h4>
@@ -137,7 +137,7 @@
 </h3>
 
   <span class="small pull-right mobile-hide">
-    <a href="https://github.com/dotnet/dotNext/blob/1580d448fc3a80418dc23b8accca22b615f9db39/src/cluster/DotNext.Net.Cluster/Net/Multiplexing/MultiplexedClient.Options.cs">View Source</a>
+    <a href="https://github.com/dotnet/dotNext/blob/59740f16d834fa6ed5e019c9abe7447a25f40887/src/cluster/DotNext.Net.Cluster/Net/Multiplexing/MultiplexedClient.Options.cs">View Source</a>
   </span>
   <a id="DotNext_Net_Multiplexing_MultiplexedClient_Options_HeartbeatDrift_" data-uid="DotNext.Net.Multiplexing.MultiplexedClient.Options.HeartbeatDrift*"></a>
   <h4 id="DotNext_Net_Multiplexing_MultiplexedClient_Options_HeartbeatDrift" data-uid="DotNext.Net.Multiplexing.MultiplexedClient.Options.HeartbeatDrift">HeartbeatDrift</h4>
@@ -181,7 +181,102 @@
   </table>
 
   <span class="small pull-right mobile-hide">
-    <a href="https://github.com/dotnet/dotNext/blob/1580d448fc3a80418dc23b8accca22b615f9db39/src/cluster/DotNext.Net.Cluster/Net/Multiplexing/MultiplexedClient.Options.cs">View Source</a>
+    <a href="https://github.com/dotnet/dotNext/blob/59740f16d834fa6ed5e019c9abe7447a25f40887/src/cluster/DotNext.Net.Cluster/Net/Multiplexing/MultiplexedClient.Options.cs">View Source</a>
+  </span>
+  <a id="DotNext_Net_Multiplexing_MultiplexedClient_Options_ReconnectBackoffLimit_" data-uid="DotNext.Net.Multiplexing.MultiplexedClient.Options.ReconnectBackoffLimit*"></a>
+  <h4 id="DotNext_Net_Multiplexing_MultiplexedClient_Options_ReconnectBackoffLimit" data-uid="DotNext.Net.Multiplexing.MultiplexedClient.Options.ReconnectBackoffLimit">ReconnectBackoffLimit</h4>
+  <div class="markdown level1 summary"><p>Gets or sets the number of failed connection attempts required to reach the maximum reconnection delay.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+  <h5 class="declaration">Declaration</h5>
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public int ReconnectBackoffLimit { get; init; }</code></pre>
+  </div>
+  <h5 class="propertyValue">Property Value</h5>
+  <table class="table table-bordered table-condensed">
+    <thead>
+      <tr>
+        <th>Type</th>
+        <th>Description</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a></td>
+        <td></td>
+      </tr>
+    </tbody>
+  </table>
+  <h5 id="DotNext_Net_Multiplexing_MultiplexedClient_Options_ReconnectBackoffLimit_remarks">Remarks</h5>
+  <div class="markdown level1 remarks"><p>The maximum delay is <a class="xref" href="DotNext.Net.Multiplexing.MultiplexedClient.Options.html#DotNext_Net_Multiplexing_MultiplexedClient_Options_ReconnectDelay">ReconnectDelay</a> multiplied by 2 raised to the power of this value.
+Zero means that the delay is constant.</p>
+</div>
+  <h5 class="exceptions">Exceptions</h5>
+  <table class="table table-bordered table-condensed">
+    <thead>
+      <tr>
+        <th>Type</th>
+        <th>Condition</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentoutofrangeexception">ArgumentOutOfRangeException</a></td>
+        <td><p><code class="paramref">value</code> is negative or greater than 30.</p>
+</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <span class="small pull-right mobile-hide">
+    <a href="https://github.com/dotnet/dotNext/blob/59740f16d834fa6ed5e019c9abe7447a25f40887/src/cluster/DotNext.Net.Cluster/Net/Multiplexing/MultiplexedClient.Options.cs">View Source</a>
+  </span>
+  <a id="DotNext_Net_Multiplexing_MultiplexedClient_Options_ReconnectDelay_" data-uid="DotNext.Net.Multiplexing.MultiplexedClient.Options.ReconnectDelay*"></a>
+  <h4 id="DotNext_Net_Multiplexing_MultiplexedClient_Options_ReconnectDelay" data-uid="DotNext.Net.Multiplexing.MultiplexedClient.Options.ReconnectDelay">ReconnectDelay</h4>
+  <div class="markdown level1 summary"><p>Gets or sets the delay before the first reconnection attempt after a failed connection attempt.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+  <h5 class="declaration">Declaration</h5>
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public TimeSpan ReconnectDelay { get; init; }</code></pre>
+  </div>
+  <h5 class="propertyValue">Property Value</h5>
+  <table class="table table-bordered table-condensed">
+    <thead>
+      <tr>
+        <th>Type</th>
+        <th>Description</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.timespan">TimeSpan</a></td>
+        <td></td>
+      </tr>
+    </tbody>
+  </table>
+  <h5 id="DotNext_Net_Multiplexing_MultiplexedClient_Options_ReconnectDelay_remarks">Remarks</h5>
+  <div class="markdown level1 remarks"><p>The delay doubles after every subsequent failed attempt until <a class="xref" href="DotNext.Net.Multiplexing.MultiplexedClient.Options.html#DotNext_Net_Multiplexing_MultiplexedClient_Options_ReconnectBackoffLimit">ReconnectBackoffLimit</a> is reached.</p>
+</div>
+  <h5 class="exceptions">Exceptions</h5>
+  <table class="table table-bordered table-condensed">
+    <thead>
+      <tr>
+        <th>Type</th>
+        <th>Condition</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentoutofrangeexception">ArgumentOutOfRangeException</a></td>
+        <td><p><code class="paramref">value</code> is not positive.</p>
+</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <span class="small pull-right mobile-hide">
+    <a href="https://github.com/dotnet/dotNext/blob/59740f16d834fa6ed5e019c9abe7447a25f40887/src/cluster/DotNext.Net.Cluster/Net/Multiplexing/MultiplexedClient.Options.cs">View Source</a>
   </span>
   <a id="DotNext_Net_Multiplexing_MultiplexedClient_Options_Timeout_" data-uid="DotNext.Net.Multiplexing.MultiplexedClient.Options.Timeout*"></a>
   <h4 id="DotNext_Net_Multiplexing_MultiplexedClient_Options_Timeout" data-uid="DotNext.Net.Multiplexing.MultiplexedClient.Options.Timeout">Timeout</h4>
@@ -226,7 +321,7 @@
               <div class="contribution">
                 <ul class="nav">
                   <li>
-                    <a href="https://github.com/dotnet/dotNext/blob/1580d448fc3a80418dc23b8accca22b615f9db39/src/cluster/DotNext.Net.Cluster/Net/Multiplexing/MultiplexedClient.Dispatcher.cs" class="contribution-link">View Source</a>
+                    <a href="https://github.com/dotnet/dotNext/blob/59740f16d834fa6ed5e019c9abe7447a25f40887/src/cluster/DotNext.Net.Cluster/Net/Multiplexing/MultiplexedClient.Dispatcher.cs" class="contribution-link">View Source</a>
                   </li>
                 </ul>
               </div>

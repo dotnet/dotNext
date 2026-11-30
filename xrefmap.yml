@@ -36914,6 +36914,30 @@ references:
   commentId: Overload:DotNext.Net.Multiplexing.MultiplexedClient.Options.HeartbeatDrift
   fullName: DotNext.Net.Multiplexing.MultiplexedClient.Options.HeartbeatDrift
   nameWithType: MultiplexedClient.Options.HeartbeatDrift
+- uid: DotNext.Net.Multiplexing.MultiplexedClient.Options.ReconnectBackoffLimit
+  name: ReconnectBackoffLimit
+  href: api/DotNext.Net.Multiplexing.MultiplexedClient.Options.html#DotNext_Net_Multiplexing_MultiplexedClient_Options_ReconnectBackoffLimit
+  commentId: P:DotNext.Net.Multiplexing.MultiplexedClient.Options.ReconnectBackoffLimit
+  fullName: DotNext.Net.Multiplexing.MultiplexedClient.Options.ReconnectBackoffLimit
+  nameWithType: MultiplexedClient.Options.ReconnectBackoffLimit
+- uid: DotNext.Net.Multiplexing.MultiplexedClient.Options.ReconnectBackoffLimit*
+  name: ReconnectBackoffLimit
+  href: api/DotNext.Net.Multiplexing.MultiplexedClient.Options.html#DotNext_Net_Multiplexing_MultiplexedClient_Options_ReconnectBackoffLimit_
+  commentId: Overload:DotNext.Net.Multiplexing.MultiplexedClient.Options.ReconnectBackoffLimit
+  fullName: DotNext.Net.Multiplexing.MultiplexedClient.Options.ReconnectBackoffLimit
+  nameWithType: MultiplexedClient.Options.ReconnectBackoffLimit
+- uid: DotNext.Net.Multiplexing.MultiplexedClient.Options.ReconnectDelay
+  name: ReconnectDelay
+  href: api/DotNext.Net.Multiplexing.MultiplexedClient.Options.html#DotNext_Net_Multiplexing_MultiplexedClient_Options_ReconnectDelay
+  commentId: P:DotNext.Net.Multiplexing.MultiplexedClient.Options.ReconnectDelay
+  fullName: DotNext.Net.Multiplexing.MultiplexedClient.Options.ReconnectDelay
+  nameWithType: MultiplexedClient.Options.ReconnectDelay
+- uid: DotNext.Net.Multiplexing.MultiplexedClient.Options.ReconnectDelay*
+  name: ReconnectDelay
+  href: api/DotNext.Net.Multiplexing.MultiplexedClient.Options.html#DotNext_Net_Multiplexing_MultiplexedClient_Options_ReconnectDelay_
+  commentId: Overload:DotNext.Net.Multiplexing.MultiplexedClient.Options.ReconnectDelay
+  fullName: DotNext.Net.Multiplexing.MultiplexedClient.Options.ReconnectDelay
+  nameWithType: MultiplexedClient.Options.ReconnectDelay
 - uid: DotNext.Net.Multiplexing.MultiplexedClient.Options.Timeout
   name: Timeout
   href: api/DotNext.Net.Multiplexing.MultiplexedClient.Options.html#DotNext_Net_Multiplexing_MultiplexedClient_Options_Timeout
