@@ -20,7 +20,7 @@ internal struct ConcurrentGrowableArray<T>()
             // synchronized with Resize, otherwise the resized old array can overwrite the value
             lock (syncRoot)
             {
-                array = value;
+                Volatile.Write(ref array, value);
             }
         }
     }
@@ -63,9 +63,9 @@ internal struct ConcurrentGrowableArray<T>()
 
             if ((uint)index >= (uint)length)
             {
-                System.Array.Resize(ref arrayCopy, index + 1);
+                System.Array.Grow(ref arrayCopy, index);
                 Initialize(arrayCopy.AsSpan(length));
-                array = arrayCopy;
+                Volatile.Write(ref array, arrayCopy);
             }
         }
 
@@ -104,8 +104,8 @@ internal struct ConcurrentGrowableArray<T>()
             var arrayCopy = array;
             if ((uint)index >= (uint)arrayCopy.Length)
             {
-                System.Array.Resize(ref arrayCopy, index + 1);
-                array = arrayCopy;
+                System.Array.Grow(ref arrayCopy, index);
+                Volatile.Write(ref array, arrayCopy);
             }
 
             ref var item = ref Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(arrayCopy), (uint)index);

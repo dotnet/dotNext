@@ -6,6 +6,7 @@ using Unsafe = System.Runtime.CompilerServices.Unsafe;
 namespace DotNext.Collections.Specialized;
 
 using Generic;
+using static Runtime.ExceptionServices.ExceptionExtensions;
 
 public partial class TypeMap<TValue>
 {
@@ -28,7 +29,16 @@ public partial class TypeMap<TValue>
         /// Gets the current element.
         /// </summary>
         [DebuggerBrowsable(DebuggerBrowsableState.Never)]
-        public readonly ref TValue Current => ref Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(entries), index).Value!;
+        public readonly ref TValue Current
+        {
+            get
+            {
+                if (entries is null || index >= Array.GetLength(entries))
+                    InvalidOperationException.Throw();
+
+                return ref Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(entries), index).Value!;
+            }
+        }
 
         /// <inheritdoc cref="IEnumerator.Current"/>
         readonly TValue IEnumerator<Enumerator, TValue>.Current => Current;
@@ -41,16 +51,15 @@ public partial class TypeMap<TValue>
         {
             if (entries is not null)
             {
-                for (nuint nextIndex; ;)
+                var length = Array.GetLength(entries);
+                for (nuint nextIndex; (nextIndex = index + 1U) < length; )
                 {
-                    nextIndex = index + 1U;
-                    if (nextIndex >= Array.GetLength(entries))
-                        break;
-
                     index = nextIndex;
                     if (Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(entries), nextIndex).HasValue)
                         return true;
                 }
+
+                index = length;
             }
 
             return false;
@@ -97,6 +106,7 @@ public partial class TypeMap
                     return true;
             }
 
+            current = null;
             return false;
         }
 
@@ -104,7 +114,11 @@ public partial class TypeMap
         public readonly object Current => current ?? throw new InvalidOperationException();
 
         /// <inheritdoc cref="IResettable.Reset()"/>
-        void IResettable.Reset() => index = 0;
+        void IResettable.Reset()
+        {
+            index = 0;
+            current = null;
+        }
     }
     
     /// <summary>

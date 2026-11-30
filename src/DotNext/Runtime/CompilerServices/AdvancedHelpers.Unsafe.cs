@@ -87,6 +87,16 @@ partial class AdvancedHelpers
                 { IsValueType: true } vt => RuntimeHelpers.Box(ref Unsafe.As<T, byte>(ref value), vt.TypeHandle),
                 _ => Unsafe.As<T, object>(ref value)
             };
+        
+        [return: NotNullIfNotNull(nameof(obj))]
+        internal static BoxedValue<TValueType>? Unbox<T, TValueType>(T? obj)
+            where TValueType : struct, T
+            where T : class
+        {
+            Debug.Assert(obj is null or TValueType);
+
+            return Unsafe.As<BoxedValue<TValueType>>(obj);
+        }
     }
 
     internal static T UnboxAny<T>(this object obj)
