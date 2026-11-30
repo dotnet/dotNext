@@ -96,6 +96,13 @@ Release Date: 11-30-2026
 
 <a href="https://www.nuget.org/packages/dotnext.net.cluster/6.15.0">DotNext.Net.Cluster 6.15.0</a>
 * `WriteAheadLog` recovers correctly from crash if partition file wasn't flushed, so the file on disk is empty
+* Fix flow control, stream rejection and connection handling in multiplexing protocol. The change bumps the protocol version:
+  *  Window updates (`AdjustWindow`) are sent and applied after one side has
+     finished sending
+  * `PauseWriterThreshold = 0` is rejected by `MultiplexingOptions.BufferOptions`
+  * Full backlog actually rejects the stream on the server side
+  * A rejected client stream stops sending its outbound data
+  * The protocol drops frames for an unknown or rejected stream correctly
 
 <a href="https://www.nuget.org/packages/dotnext.aspnetcore.cluster/6.15.0">DotNext.AspNetCore.Cluster 6.15.0</a>
 * Updated dependencies
