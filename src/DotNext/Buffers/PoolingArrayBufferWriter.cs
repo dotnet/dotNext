@@ -188,17 +188,12 @@ public sealed class PoolingArrayBufferWriter<T>(ArrayPool<T>? pool = null) : Buf
     {
         get => buffer.Length;
 
-        init
+        init => buffer = value switch
         {
-            switch (value)
-            {
-                case < 0:
-                    throw new ArgumentOutOfRangeException(nameof(value));
-                case > 0:
-                    buffer = pool.Rent(value);
-                    break;
-            }
-        }
+            < 0 => throw new ArgumentOutOfRangeException(nameof(value)),
+            > 0 => pool.Rent(value),
+            _ => []
+        };
     }
 
     /// <summary>

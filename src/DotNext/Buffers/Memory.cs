@@ -93,7 +93,7 @@ public static partial class Memory
     {
         Debug.Assert(newLength > owner.Length);
 
-        var newBuffer = allocator(newLength).TakeOwnership();
+        var newBuffer = allocator.AllocateAtLeast(newLength).TakeOwnership();
         owner.Span.CopyTo(newBuffer.Span);
         owner.Clear(RuntimeHelpers.IsReferenceOrContainsReferences<T>());
         owner = newBuffer;

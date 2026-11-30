@@ -19,7 +19,12 @@ internal struct InlineBufferWriter<T>(MemoryAllocator<T>? allocator) : IGrowable
     public int Capacity
     {
         readonly get => buffer.Length;
-        init => buffer = allocator.Invoke(value).TakeOwnership();
+        init => buffer = value switch
+        {
+            > 0 => allocator.AllocateAtLeast(value).TakeOwnership(),
+            0 => default,
+            _ => throw new ArgumentOutOfRangeException(nameof(value)),
+        };
     }
 
     public void Write(ReadOnlySpan<T> input)

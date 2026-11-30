@@ -25,7 +25,7 @@ public sealed class PoolingBufferWriter<T>(MemoryAllocator<T>? allocator = null)
         init => buffer = value switch
         {
             < 0 => throw new ArgumentOutOfRangeException(nameof(value)),
-            > 0 => allocator.Invoke(value).TakeOwnership(),
+            > 0 => allocator.AllocateAtLeast(value).TakeOwnership(),
             _ => default,
         };
     }

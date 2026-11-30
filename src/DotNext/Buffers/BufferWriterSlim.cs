@@ -80,7 +80,7 @@ public ref partial struct BufferWriterSlim<T> : IGrowableBuffer<T>
     public BufferWriterSlim() => allocator = MemoryAllocator<T>.Default;
 
     /// <summary>
-    /// Get a value indicating that the internal buffer can't grow.
+    /// Gets a value indicating that the internal buffer can't grow.
     /// </summary>
     /// <remarks>
     /// If this property is <see langword="true"/> then any method suitable for writing elements
@@ -97,14 +97,18 @@ public ref partial struct BufferWriterSlim<T> : IGrowableBuffer<T>
     }
 
     /// <summary>
-    /// Gets the amount of data written to the underlying memory so far.
+    /// Gets or sets the amount of data written to the underlying memory so far.
     /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="value"/> is less than zero or greater than <see cref="Capacity"/>.</exception>
     public int WrittenCount
     {
         readonly get => position;
         set
         {
             ArgumentOutOfRangeException.ThrowIfGreaterThan((uint)value, (uint)Capacity, nameof(value));
+
+            if (RuntimeHelpers.IsReferenceOrContainsReferences<T>() && value < position)
+                buffer.Slice(value, position - value).Clear();
 
             position = value;
         }
@@ -134,7 +138,9 @@ public ref partial struct BufferWriterSlim<T> : IGrowableBuffer<T>
     /// </summary>
     /// <param name="sizeHint">The minimum length of the returned memory.</param>
     /// <returns>The memory block of at least the size <paramref name="sizeHint"/>.</returns>
-    /// <exception cref="OutOfMemoryException">The requested buffer size is not available.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="sizeHint"/> is less than zero.</exception>
+    /// <exception cref="InsufficientMemoryException">The requested buffer size is not available.</exception>
+    /// <exception cref="BufferSizeLimitExceededException"><see cref="IsBounded"/> is <see langword="true"/> and the buffer capacity is exceeded.</exception>
     public Span<T> GetSpan(int sizeHint = 0)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(sizeHint);
@@ -185,28 +191,33 @@ public ref partial struct BufferWriterSlim<T> : IGrowableBuffer<T>
     {
         Debug.Assert(!extraBuffer.IsEmpty);
         Debug.Assert(newSize >= position);
-        
-        var currentBuffer = extraBuffer;
-        extraBuffer = allocator(newSize).TakeOwnership();
-        extraBuffer.AssertState(newSize);
-        currentBuffer.Span.CopyTo(buffer = extraBuffer.Span);
-        currentBuffer.Clear(RuntimeHelpers.IsReferenceOrContainsReferences<T>());
+
+        var newBuffer = allocator.AllocateAtLeast(newSize).TakeOwnership();
+        var newSpan = newBuffer.Span;
+        extraBuffer.Span.Slice(0, position).CopyTo(newSpan);
+
+        extraBuffer.Clear(RuntimeHelpers.IsReferenceOrContainsReferences<T>());
+        extraBuffer = newBuffer;
+        buffer = newSpan;
     }
 
     private void MigrateToExtraBuffer(int newSize)
     {
         Debug.Assert(extraBuffer.IsEmpty);
         Debug.Assert(newSize >= position);
-        
+
+        var newBuffer = allocator.AllocateAtLeast(newSize).TakeOwnership();
         var currentBuffer = buffer.Slice(0, position);
-        extraBuffer = allocator(newSize).TakeOwnership();
-        extraBuffer.AssertState(newSize);
-        currentBuffer.CopyTo(buffer = extraBuffer.Span);
+        var newSpan = newBuffer.Span;
+        currentBuffer.CopyTo(newSpan);
 
         if (RuntimeHelpers.IsReferenceOrContainsReferences<T>())
         {
             currentBuffer.Clear();
         }
+
+        extraBuffer = newBuffer;
+        buffer = newSpan;
     }
 
     private void MigrateToExtraBuffer() => MigrateToExtraBuffer(buffer.Length);
@@ -217,13 +228,12 @@ public ref partial struct BufferWriterSlim<T> : IGrowableBuffer<T>
     /// <param name="count">The number of data items written to the underlying buffer.</param>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="count"/> is less than zero.</exception>
     /// <exception cref="InvalidOperationException">Attempts to advance past the end of the underlying buffer.</exception>
-    /// <exception cref="ObjectDisposedException">This writer has been disposed.</exception>
     public void Advance(int count)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(count);
 
         var newPosition = position + count;
-        if (newPosition > Capacity)
+        if ((uint)newPosition > (uint)Capacity)
             InvalidOperationException.Throw();
 
         position = newPosition;
@@ -248,8 +258,8 @@ public ref partial struct BufferWriterSlim<T> : IGrowableBuffer<T>
     /// Writes elements to this buffer.
     /// </summary>
     /// <param name="input">The span of elements to be written.</param>
-    /// <exception cref="InsufficientMemoryException">Pre-allocated initial buffer size is not enough to place <paramref name="input"/> elements to it and this builder is not growable.</exception>
-    /// <exception cref="OverflowException">The size of the internal buffer becomes greater than <see cref="int.MaxValue"/>.</exception>
+    /// <exception cref="InsufficientMemoryException">The size of the internal buffer becomes greater than <see cref="Array.MaxLength"/>.</exception>
+    /// <exception cref="BufferSizeLimitExceededException"><see cref="IsBounded"/> is <see langword="true"/> and the buffer capacity is exceeded.</exception>
     public void Write(scoped ReadOnlySpan<T> input)
     {
         if (input.Length > 0)
@@ -270,7 +280,8 @@ public ref partial struct BufferWriterSlim<T> : IGrowableBuffer<T>
     /// Adds single element to this builder.
     /// </summary>
     /// <param name="item">The item to be added.</param>
-    /// <exception cref="InsufficientMemoryException">Pre-allocated initial buffer size is not enough to place <paramref name="item"/> to it and this builder is not growable.</exception>
+    /// <exception cref="InsufficientMemoryException">The size of the internal buffer becomes greater than <see cref="Array.MaxLength"/>.</exception>
+    /// <exception cref="BufferSizeLimitExceededException"><see cref="IsBounded"/> is <see langword="true"/> and the buffer capacity is exceeded.</exception>
     public void Add(T item) => Add() = item;
 
     /// <inheritdoc/>
@@ -280,7 +291,8 @@ public ref partial struct BufferWriterSlim<T> : IGrowableBuffer<T>
     /// Adds single element and returns a reference to it.
     /// </summary>
     /// <returns>The reference to the added element.</returns>
-    /// <exception cref="InsufficientMemoryException">Pre-allocated initial buffer size is not enough to place extra element.</exception>
+    /// <exception cref="InsufficientMemoryException">The size of the internal buffer becomes greater than <see cref="Array.MaxLength"/>.</exception>
+    /// <exception cref="BufferSizeLimitExceededException"><see cref="IsBounded"/> is <see langword="true"/> and the buffer capacity is exceeded.</exception>
     public ref T Add()
     {
         ref T result = ref MemoryMarshal.GetReference(InternalGetSpan(1));
@@ -317,7 +329,11 @@ public ref partial struct BufferWriterSlim<T> : IGrowableBuffer<T>
     {
         if (position > 0)
         {
-            item = Unsafe.Add(ref MemoryMarshal.GetReference(buffer), --position);
+            ref var slot = ref Unsafe.Add(ref MemoryMarshal.GetReference(buffer), --position);
+            item = slot;
+            if (RuntimeHelpers.IsReferenceOrContainsReferences<T>())
+                slot = default!;
+
             return true;
         }
 
@@ -332,8 +348,13 @@ public ref partial struct BufferWriterSlim<T> : IGrowableBuffer<T>
     /// <returns><see langword="true"/> if items are removed successfully; otherwise, <see langword="false"/>.</returns>
     public bool TryPop(scoped Span<T> output)
     {
-        if (position >= output.Length && buffer.Slice(position - output.Length, output.Length).TryCopyTo(output))
+        if (position >= output.Length)
         {
+            var slice = buffer.Slice(position - output.Length, output.Length);
+            slice.CopyTo(output);
+            if (RuntimeHelpers.IsReferenceOrContainsReferences<T>())
+                slice.Clear();
+
             position -= output.Length;
             return true;
         }
@@ -352,11 +373,21 @@ public ref partial struct BufferWriterSlim<T> : IGrowableBuffer<T>
     /// <inheritdoc/>
     ValueTask IGrowableBuffer<T>.CopyToAsync<TConsumer>(TConsumer consumer, CancellationToken token)
     {
-        // copy everything to the extra buffer
-        if (extraBuffer.IsEmpty)
-            MigrateToExtraBuffer();
-        
-        return consumer.Invoke(extraBuffer.Memory.Slice(0, position), token);
+        ReadOnlyMemory<T> memory;
+        if (position is 0)
+        {
+            memory = ReadOnlyMemory<T>.Empty;
+        }
+        else
+        {
+            // copy everything to the extra buffer
+            if (extraBuffer.IsEmpty)
+                MigrateToExtraBuffer();
+
+            memory = extraBuffer.Memory.Slice(0, position);
+        }
+
+        return consumer.Invoke(memory, token);
     }
 
     /// <inheritdoc/>
@@ -407,12 +438,12 @@ public ref partial struct BufferWriterSlim<T> : IGrowableBuffer<T>
     /// </summary>
     /// <param name="owner">The buffer owner.</param>
     /// <returns>
-    /// <see langword="true"/> if the written content is in rented buffer because initial buffer overflows;
-    /// <see langword="false"/> if the written content is in preallocated buffer.
+    /// <see langword="true"/> if the written content is in rented buffer because initial buffer overflows or initial capacity was specified;
+    /// <see langword="false"/> if the written content is in preallocated buffer or empty.
     /// </returns>
     public bool TryDetachBuffer(out MemoryOwner<T> owner)
     {
-        if (extraBuffer.IsEmpty)
+        if (extraBuffer.IsEmpty || position is 0)
         {
             owner = default;
             return false;
@@ -427,7 +458,6 @@ public ref partial struct BufferWriterSlim<T> : IGrowableBuffer<T>
 
     internal bool TryDetachBuffer(out SpanOwner<T> owner)
     {
-        var memory = extraBuffer.Memory;
         if (position is 0)
         {
             owner = default;
@@ -435,28 +465,35 @@ public ref partial struct BufferWriterSlim<T> : IGrowableBuffer<T>
             // release the rented memory anyway, even if the writer is empty
             extraBuffer.Clear(clearBuffer: false);
         }
-        else if (memory.IsEmpty)
+        else if (extraBuffer.IsEmpty)
         {
             owner = new(buffer, position);
         }
-        else if (allocator.IsArray && MemoryMarshal.TryGetArray<T>(memory, out var segment))
-        {
-            owner = new(segment.AsSpan());
-        }
-        else if (allocator is { IsArrayPool: true } or { IsByteArrayPool: true } && MemoryMarshal.TryGetArray(memory, out segment))
-        {
-            owner = new(in segment);
-        }
-        else if (MemoryMarshal.TryGetMemoryManager<T, MemoryManager<T>>(memory, out var manager, out var start, out var length))
-        {
-            owner = new(manager, start, length);
-        }
         else
         {
-            owner = default;
-            return false;
+            var memory = extraBuffer.Memory.Slice(0, position);
+            if (allocator.IsArray && MemoryMarshal.TryGetArray<T>(memory, out var segment))
+            {
+                owner = new(segment.AsSpan());
+            }
+            else if (allocator is { IsArrayPool: true } or { IsByteArrayPool: true } && MemoryMarshal.TryGetArray(memory, out segment))
+            {
+                owner = new(in segment);
+            }
+            else if (MemoryMarshal.TryGetMemoryManager<T, MemoryManager<T>>(memory, out var manager, out var start, out var length))
+            {
+                owner = new(manager, start, length);
+            }
+            else
+            {
+                owner = default;
+                return false;
+            }
         }
 
+        position = 0;
+        extraBuffer = default;
+        buffer = default;
         return true;
     }
 
@@ -569,7 +606,7 @@ public ref partial struct BufferWriterSlim<T> : IGrowableBuffer<T>
 
         GrowIfNeeded(collectionCount);
 
-        if (TryGetWrittenMemory(out var memory) && collection.TryCopyTo(memory, out collectionCount))
+        if (TryGetRemainingMemory(out var memory) && collection.TryCopyTo(memory, out collectionCount))
         {
             position += collectionCount;
         }
@@ -579,16 +616,16 @@ public ref partial struct BufferWriterSlim<T> : IGrowableBuffer<T>
         }
     }
 
-    private readonly bool TryGetWrittenMemory(out Memory<T> memory)
+    private readonly bool TryGetRemainingMemory(out Memory<T> memory)
     {
-        memory = extraBuffer.Memory;
-        var result = memory.Length >= position;
-        if (result)
+        if (extraBuffer.IsEmpty)
         {
-            memory = memory.Slice(position);
+            memory = default;
+            return false;
         }
 
-        return result;
+        memory = extraBuffer.Memory.Slice(position);
+        return true;
     }
 
     /// <inheritdoc cref="AddAll(IEnumerable{T})"/>
@@ -597,15 +634,21 @@ public ref partial struct BufferWriterSlim<T> : IGrowableBuffer<T>
     private void WriteSlow(IEnumerable<T> collection)
     {
         using var enumerator = collection.GetEnumerator();
-        if (collection.TryGetNonEnumeratedCount(out var count))
+        if (collection.TryGetNonEnumeratedCount(out var count) && count > 0)
         {
             var freeBuf = InternalGetSpan(count);
-            for (count = 0; count < freeBuf.Length && enumerator.MoveNext(); count++)
+            count = 0;
+            try
             {
-                freeBuf[count] = enumerator.Current;
+                for (; count < freeBuf.Length && enumerator.MoveNext(); count++)
+                {
+                    freeBuf[count] = enumerator.Current;
+                }
             }
-
-            position += count;
+            finally
+            {
+                position += count;
+            }
         }
 
         while (enumerator.MoveNext())
