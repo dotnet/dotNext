@@ -50,7 +50,23 @@ public static class Set
             where TLowerBound : IFiniteRangeEndpoint<T>, allows ref struct
             where TUpperBound : IFiniteRangeEndpoint<T>, allows ref struct
         {
-            var (minValue, maxValue) = GetMinMaxValues(lowerBound, upperBound);
+            switch (lowerBound.Value.CompareTo(upperBound.Value))
+            {
+                case > 0:
+                    return IReadOnlySet<T>.Empty;
+                case 0:
+                    return lowerBound.IsOnRight(lowerBound.Value) && upperBound.IsOnLeft(upperBound.Value)
+                        ? Singleton(lowerBound.Value)
+                        : IReadOnlySet<T>.Empty;
+            }
+
+            var minValue = lowerBound.IsOnRight(lowerBound.Value)
+                ? lowerBound.Value
+                : lowerBound.Value + T.One;
+
+            var maxValue = upperBound.IsOnLeft(upperBound.Value)
+                ? upperBound.Value
+                : upperBound.Value - T.One;
 
             return minValue.CompareTo(maxValue) switch
             {
@@ -58,19 +74,6 @@ public static class Set
                 0 => Singleton(minValue),
                 < 0 => new RangeSet<T>(minValue, maxValue),
             };
-
-            static (T MinValue, T MaxValue) GetMinMaxValues(scoped TLowerBound lowerBound, scoped TUpperBound upperBound)
-            {
-                var minValue = lowerBound.IsOnRight(lowerBound.Value)
-                    ? lowerBound.Value
-                    : checked(lowerBound.Value + T.One);
-
-                var maxValue = upperBound.IsOnLeft(upperBound.Value)
-                    ? upperBound.Value
-                    : checked(upperBound.Value - T.One);
-
-                return (minValue, maxValue);
-            }
         }
     }
 }
@@ -81,9 +84,34 @@ file sealed class RangeSet<T>(T lowerBound, T upperBound) : IReadOnlySet<T>
     private readonly T lowerBound = lowerBound;
     private readonly T upperBound = upperBound;
 
-    private T Count => upperBound - lowerBound + T.One;
+    private bool TryGetCount(out int count)
+    {
+        if (lowerBound >= T.Zero || upperBound < T.Zero)
+        {
+            var diff = int.CreateSaturating(upperBound - lowerBound);
+            if (diff < int.MaxValue)
+            {
+                count = diff + 1;
+                return true;
+            }
+        }
+        else
+        {
+            var hi = int.CreateSaturating(upperBound);
+            var loMinusOne = int.CreateSaturating(-(lowerBound + T.One));
+            if ((long)hi + loMinusOne + 2 <= int.MaxValue)
+            {
+                count = hi + loMinusOne + 2;
+                return true;
+            }
+        }
 
-    int IReadOnlyCollection<T>.Count => int.CreateChecked(Count);
+        count = 0;
+        return false;
+    }
+
+    int IReadOnlyCollection<T>.Count
+        => TryGetCount(out var count) ? count : throw new OverflowException();
 
     public IEnumerator<T> GetEnumerator()
     {
@@ -91,105 +119,200 @@ file sealed class RangeSet<T>(T lowerBound, T upperBound) : IReadOnlySet<T>
 
         static IEnumerator<T> GetEnumerator(T fromInclusive, T toInclusive)
         {
-            for (var i = fromInclusive; i <= toInclusive; i++)
+            for (var i = fromInclusive; ; i++)
+            {
                 yield return i;
+                if (i == toInclusive)
+                    yield break;
+            }
         }
     }
 
     public bool Contains(T item) => item >= lowerBound && item <= upperBound;
 
+    private static bool HasDefaultComparer(IReadOnlySet<T> set) => set switch
+    {
+        HashSet<T> hashSet => ReferenceEquals(hashSet.Comparer, EqualityComparer<T>.Default),
+        FrozenSet<T> frozenSet => ReferenceEquals(frozenSet.Comparer, EqualityComparer<T>.Default),
+        _ => false,
+    };
+
     bool IReadOnlySet<T>.SetEquals(IEnumerable<T> other)
     {
-        return other switch
+        ArgumentNullException.ThrowIfNull(other);
+
+        switch (other)
         {
-            RangeSet<T> range => lowerBound == range.lowerBound && upperBound == range.upperBound,
-            SingletonList<T> => false,
-            _ when other.TryGetNonEnumeratedCount(out var count) && count is 0 => false,
-            _ => other.All(Contains),
-        };
+            case RangeSet<T> range:
+                return lowerBound == range.lowerBound && upperBound == range.upperBound;
+            case SingletonList<T>:
+                return false;
+        }
+
+        if (!TryGetCount(out var count))
+            return false;
+
+        if (other is IReadOnlySet<T> existingSet && HasDefaultComparer(existingSet))
+            return existingSet.Count == count && existingSet.All(Contains);
+
+        if (other.TryGetNonEnumeratedCount(out var otherCount) && otherCount < count)
+            return false;
+
+        var seen = new HashSet<T>();
+        foreach (var item in other)
+        {
+            if (!Contains(item))
+                return false;
+
+            seen.Add(item);
+        }
+
+        return seen.Count == count;
     }
 
     bool IReadOnlySet<T>.Overlaps(IEnumerable<T> other)
     {
+        ArgumentNullException.ThrowIfNull(other);
+
         return other switch
         {
             RangeSet<T> range => range.lowerBound <= upperBound && range.upperBound >= lowerBound,
             SingletonList<T> list => Contains(list.Item),
-            _ when other.TryGetNonEnumeratedCount(out var count) && count is 0 => true,
+            _ when other.TryGetNonEnumeratedCount(out var count) && count is 0 => false,
             _ => other.Any(Contains),
         };
     }
 
     bool IReadOnlySet<T>.IsSubsetOf(IEnumerable<T> other)
     {
-        if (other is RangeSet<T> range)
-            return lowerBound >= range.lowerBound && upperBound <= range.upperBound;
+        ArgumentNullException.ThrowIfNull(other);
 
-        if (other is SingletonList<T> || other.TryGetNonEnumeratedCount(out var count) && count is 0)
-            return false;
-
-        var set = other as IReadOnlySet<T> ?? new HashSet<T>(other);
-        for (var i = lowerBound; i <= upperBound; i++)
+        switch (other)
         {
-            if (!set.Contains(i))
+            case RangeSet<T> range:
+                return lowerBound >= range.lowerBound && upperBound <= range.upperBound;
+            case SingletonList<T>:
                 return false;
         }
 
-        return true;
+        if (!TryGetCount(out var count))
+            return false;
+
+        if (other.TryGetNonEnumeratedCount(out var otherCount) && otherCount < count)
+            return false;
+
+        if (other is IReadOnlySet<T> existingSet && HasDefaultComparer(existingSet))
+        {
+            for (var i = lowerBound; ; i++)
+            {
+                if (!existingSet.Contains(i))
+                    return false;
+
+                if (i == upperBound)
+                    return true;
+            }
+        }
+
+        var matched = new HashSet<T>();
+        foreach (var item in other)
+        {
+            if (Contains(item) && matched.Add(item) && matched.Count == count)
+                return true;
+        }
+
+        return false;
     }
 
     bool IReadOnlySet<T>.IsProperSubsetOf(IEnumerable<T> other)
     {
-        if (other is RangeSet<T> range)
-            return lowerBound > range.lowerBound && upperBound < range.upperBound;
+        ArgumentNullException.ThrowIfNull(other);
 
-        if (other is SingletonList<T> || other.TryGetNonEnumeratedCount(out var count) && count is 0)
-            return false;
-
-        var set = other as IReadOnlySet<T> ?? new HashSet<T>(other);
-        var matchCount = T.Zero;
-        for (var i = lowerBound; i <= upperBound; i++)
-        {
-            if (!set.Contains(i))
-                return false;
-
-            matchCount++;
-        }
-
-        return T.CreateChecked(set.Count) > matchCount;
-    }
-
-    bool IReadOnlySet<T>.IsSupersetOf(IEnumerable<T> other)
-        => other switch
-        {
-            RangeSet<T> range => lowerBound <= range.lowerBound && upperBound >= range.upperBound,
-            SingletonList<T> list => Contains(list.Item),
-            _ => other.TryGetNonEnumeratedCount(out var count) && count is 0 || other.All(Contains)
-        };
-
-    bool IReadOnlySet<T>.IsProperSupersetOf(IEnumerable<T> other)
-    {
         switch (other)
         {
             case RangeSet<T> range:
-                return lowerBound < range.lowerBound && upperBound > range.upperBound;
-            case SingletonList<T> list:
-                return list.Item >= lowerBound && list.Item <= upperBound;
+                return lowerBound >= range.lowerBound && upperBound <= range.upperBound && (lowerBound > range.lowerBound || upperBound < range.upperBound);
+            case SingletonList<T>:
+                return false;
         }
 
-        if (other.TryGetNonEnumeratedCount(out var count) && count is 0)
-            return true;
+        if (!TryGetCount(out var count))
+            return false;
 
-        var matchedCount = T.Zero;
-        foreach (var item in other.Distinct())
+        if (other.TryGetNonEnumeratedCount(out var otherCount) && otherCount <= count)
+            return false;
+
+        if (other is IReadOnlySet<T> existingSet && HasDefaultComparer(existingSet))
         {
-            if (item < lowerBound || item > upperBound)
+            for (var i = lowerBound; ; i++)
+            {
+                if (!existingSet.Contains(i))
+                    return false;
+
+                if (i == upperBound)
+                    return true;
+            }
+        }
+
+        var matched = new HashSet<T>();
+        var hasExtra = false;
+        foreach (var item in other)
+        {
+            if (Contains(item))
+                matched.Add(item);
+            else
+                hasExtra = true;
+
+            if (hasExtra && matched.Count == count)
+                return true;
+        }
+
+        return false;
+    }
+
+    bool IReadOnlySet<T>.IsSupersetOf(IEnumerable<T> other)
+    {
+        ArgumentNullException.ThrowIfNull(other);
+
+        return other switch
+        {
+            RangeSet<T> range => lowerBound <= range.lowerBound && upperBound >= range.upperBound,
+            SingletonList<T> list => Contains(list.Item),
+            _ => other.TryGetNonEnumeratedCount(out var count) && count is 0 || other.All(Contains),
+        };
+    }
+
+    bool IReadOnlySet<T>.IsProperSupersetOf(IEnumerable<T> other)
+    {
+        ArgumentNullException.ThrowIfNull(other);
+
+        switch (other)
+        {
+            case RangeSet<T> range:
+                return lowerBound <= range.lowerBound && upperBound >= range.upperBound && (lowerBound < range.lowerBound || upperBound > range.upperBound);
+            case SingletonList<T> list:
+                return Contains(list.Item);
+        }
+
+        if (!TryGetCount(out var count))
+            return other.TryGetNonEnumeratedCount(out var emptyCheck) && emptyCheck is 0 || other.All(Contains);
+
+        if (other.TryGetNonEnumeratedCount(out var otherCount) && otherCount < count)
+            return otherCount is 0 || other.All(Contains);
+
+        if (other is IReadOnlySet<T> existingSet && HasDefaultComparer(existingSet))
+            return false;
+
+        var seen = new HashSet<T>();
+        foreach (var item in other)
+        {
+            if (!Contains(item))
                 return false;
 
-            matchedCount++;
+            if (seen.Add(item) && seen.Count == count)
+                return false;
         }
 
-        return matchedCount < Count;
+        return true;
     }
 
     IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
