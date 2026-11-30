@@ -67,17 +67,23 @@ public partial class SparseBufferWriter<T> : IEnumerable<ReadOnlyMemory<T>>
     public SequencePosition GetPosition(long offset, SequencePosition origin = default)
     {
         ObjectDisposedException.ThrowIf(IsDisposed, this);
+        ArgumentOutOfRangeException.ThrowIfNegative(offset);
 
         if (offset is 0L)
             return origin;
 
         NormalizePosition(ref origin);
 
-        for (long chunkLength; offset > 0L && origin.GetObject() is MemoryChunk current; offset -= chunkLength, origin = new(current.Next, 0))
+        for (long chunkLength; origin.GetObject() is MemoryChunk current; offset -= chunkLength, origin = new(current.Next, 0))
         {
-            chunkLength = current.WrittenMemory.Length - origin.GetInteger();
+            var chunkOffset = origin.GetInteger();
+            var writtenLength = current.WrittenMemory.Length;
+            if ((uint)chunkOffset > (uint)writtenLength)
+                throw new ArgumentOutOfRangeException(nameof(origin));
+
+            chunkLength = writtenLength - chunkOffset;
             if (offset <= chunkLength)
-                return new(current, unchecked((int)offset));
+                return new(current, unchecked((int)(offset + chunkOffset)));
         }
 
         throw new ArgumentOutOfRangeException(nameof(offset));
@@ -87,34 +93,36 @@ public partial class SparseBufferWriter<T> : IEnumerable<ReadOnlyMemory<T>>
     {
         Debug.Assert(count >= 0L);
 
-        if (position.GetObject() is not MemoryChunk currentChunk || count is 0L)
-            return ReadOnlyMemory<T>.Empty;
-
-        var offset = position.GetInteger();
-        switch (currentChunk.WrittenMemory.Slice(offset))
+        while (count > 0L && position.GetObject() is MemoryChunk currentChunk)
         {
-            case { IsEmpty: true } when currentChunk.Next is null: // end of buffer reached
-                return ReadOnlyMemory<T>.Empty;
-            case { IsEmpty: true }: // skip empty chunk
-                position = currentChunk.StartOfNextChunk;
-                return Read(ref position, ref count);
-            case var block when block.Length < count:
-                // next chunk may be null, in this case adjust position correctly to the end of this buffer
-                position = currentChunk.Next is null
-                    ? currentChunk.EndOfChunk
-                    : currentChunk.StartOfNextChunk;
-                count -= block.Length;
-                return block;
-            case var block:
-                block = block.Slice(0, unchecked((int)count));
-                count = 0L;
-                position = new(currentChunk, offset + block.Length);
-                return block;
+            var offset = position.GetInteger();
+            switch (currentChunk.WrittenMemory.Slice(offset))
+            {
+                case { IsEmpty: true } when currentChunk.Next is null: // end of buffer reached
+                    return ReadOnlyMemory<T>.Empty;
+                case { IsEmpty: true }: // skip empty chunk
+                    position = currentChunk.StartOfNextChunk;
+                    continue;
+                case var block when block.Length < count:
+                    // next chunk may be null, in this case adjust position correctly to the end of this buffer
+                    position = currentChunk.Next is null
+                        ? currentChunk.EndOfChunk
+                        : currentChunk.StartOfNextChunk;
+                    count -= block.Length;
+                    return block;
+                case var block:
+                    block = block.Slice(0, unchecked((int)count));
+                    count = 0L;
+                    position = new(currentChunk, offset + block.Length);
+                    return block;
+            }
         }
+
+        return ReadOnlyMemory<T>.Empty;
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private void NormalizePosition(scoped ref SequencePosition position)
+    private void NormalizePosition(ref SequencePosition position)
     {
         if (position.GetObject() is not MemoryChunk)
             position = new(first, position.GetInteger());

@@ -154,8 +154,8 @@ public sealed class SparseBufferWriterTests : Test
         Equal(Enumerable.Range(3, 14), buffer);
 
         position = writer.GetPosition(3L, position);
-        Equal(13, writer.CopyTo(buffer, ref position));
-        Equal(Enumerable.Range(19, 13), buffer.Take(13));
+        Equal(12, writer.CopyTo(buffer, ref position));
+        Equal(Enumerable.Range(20, 12), buffer.Take(12));
     }
 
     [Fact]
@@ -187,5 +187,84 @@ public sealed class SparseBufferWriterTests : Test
         writer.Write(input.AsMemory(), copyMemory: false);
         writer.Add(' ');
         Equal(input.Length + 1, writer.WrittenCount);
+    }
+
+    [Fact]
+    public static void GetPositionWithinSameChunkAndErrors()
+    {
+        using var writer = new SparseBufferWriter<int>(chunkSize: 16);
+        writer.Write(Enumerable.Range(0, 16).ToArray());
+
+        var p1 = writer.GetPosition(2L);
+        var p2 = writer.GetPosition(3L, p1);
+        var buffer = new int[11];
+        Equal(11, writer.CopyTo(buffer, ref p2));
+        Equal(Enumerable.Range(5, 11), buffer);
+
+        Throws<ArgumentOutOfRangeException>(() => writer.GetPosition(-1L));
+
+        var stale = writer.GetPosition(5L);
+        writer.Clear();
+        Throws<ArgumentOutOfRangeException>(() => writer.GetPosition(1L, stale));
+    }
+
+    [Fact]
+    public static void ToStringAfterDispose()
+    {
+        var writer = new SparseBufferWriter<char>(chunkSize: 16);
+        writer.Write("Hello");
+        Equal("Hello", writer.ToString());
+
+        writer.Dispose();
+        Equal(string.Empty, writer.ToString());
+    }
+
+    [Fact]
+    public static void ClearResetsGrowth()
+    {
+        using var writer = new SparseBufferWriter<byte>(chunkSize: 8, SparseBufferGrowth.Exponential, MemoryAllocator<byte>.Array);
+        writer.Write(new byte[8 + 16 + 32]);
+        Equal([8, 16, 32], writer.Select(static s => s.Length));
+
+        writer.Clear();
+        writer.Write(new byte[8 + 16]);
+        Equal([8, 16], writer.Select(static s => s.Length));
+    }
+
+    [Fact]
+    public static void AdvanceNegativeCountThrows()
+    {
+        using var writer = new SparseBufferWriter<byte>(chunkSize: 16);
+        var bw = writer.As<IBufferWriter<byte>>();
+        bw.GetSpan(4);
+        bw.Advance(4);
+
+        Throws<ArgumentOutOfRangeException>(() => bw.Advance(-1));
+        Equal(4, writer.WrittenCount);
+    }
+
+    [Fact]
+    public static void EmptyWritesAndDisposedChecks()
+    {
+        Throws<ArgumentNullException>(() => new SparseBufferWriter<byte>(null!));
+
+        var writer = new SparseBufferWriter<byte>(chunkSize: 16, allocator: MemoryAllocator<byte>.Array);
+        writer.Write(ReadOnlySpan<byte>.Empty);
+        Empty(writer);
+
+        var bw = writer.As<IBufferWriter<byte>>();
+        var span = bw.GetSpan(4);
+        Equal(16, span.Length);
+
+        writer.Write(new byte[] { 1, 2, 3 }.AsMemory(), copyMemory: false);
+        using (var stream = StreamSource.Create(writer, writable: false))
+        {
+            var readBuf = new byte[4];
+            Equal(3, stream.Read(readBuf));
+            Equal([1, 2, 3], readBuf.AsSpan(0, 3).ToArray());
+        }
+
+        writer.Dispose();
+        Throws<ObjectDisposedException>(() => writer.Write(ReadOnlySequence<byte>.Empty));
     }
 }

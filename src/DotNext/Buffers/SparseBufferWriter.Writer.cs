@@ -19,7 +19,7 @@ public partial class SparseBufferWriter<T>
         return last.FreeMemory;
     }
 
-    private Memory<T> GetMemory(int sizeHint)
+    private unsafe Memory<T> GetMemory(int sizeHint)
     {
         ObjectDisposedException.ThrowIf(IsDisposed, this);
         ArgumentOutOfRangeException.ThrowIfNegative(sizeHint);
@@ -30,11 +30,11 @@ public partial class SparseBufferWriter<T>
         }
         else if (last is null)
         {
-            first = last = new PooledMemoryChunk(allocator, sizeHint);
+            first = last = new PooledMemoryChunk(allocator, int.Max(sizeHint, chunkSize));
         }
         else if (last.FreeCapacity is 0)
         {
-            last = new PooledMemoryChunk(allocator, sizeHint, last);
+            last = new PooledMemoryChunk(allocator, int.Max(sizeHint, growth(chunkSize, ref chunkIndex)), last);
         }
         else if (last.FreeCapacity < sizeHint)
         {
@@ -42,9 +42,9 @@ public partial class SparseBufferWriter<T>
             // the last chunk has occupied elements - attach a new chunk (causes a hole in the memory)
             // the last chunk has no occupied elements - realloc the memory
             if (last is PooledMemoryChunk { IsUnused: true } pooledChunk)
-                pooledChunk.Realloc(allocator, sizeHint);
+                pooledChunk.Realloc(allocator, int.Max(sizeHint, chunkSize));
             else
-                last = new PooledMemoryChunk(allocator, sizeHint, last);
+                last = new PooledMemoryChunk(allocator, int.Max(sizeHint, growth(chunkSize, ref chunkIndex)), last);
         }
 
         return last.FreeMemory;
@@ -62,8 +62,9 @@ public partial class SparseBufferWriter<T>
     void IBufferWriter<T>.Advance(int count)
     {
         ObjectDisposedException.ThrowIf(IsDisposed, this);
-        if (last is not PooledMemoryChunk chunk)
-            throw new InvalidOperationException();
+
+        var chunk = last as PooledMemoryChunk ?? throw new InvalidOperationException();
+        ArgumentOutOfRangeException.ThrowIfGreaterThan((uint)count, (uint)chunk.FreeCapacity, nameof(count));
         chunk.Advance(count);
         length += count;
     }
