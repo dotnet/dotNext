@@ -11,6 +11,9 @@ partial class MultiplexedStream
     // this is the maximum number of bytes that we can send without adjusting the window
     private volatile int inputWindow;
 
+    // true until the first data frame of the locally initiated stream is sent, accessed by the send loop only
+    private bool opensStream;
+
     public ValueTask WriteFrameAsync(IBufferWriter<byte> writer, uint streamId)
     {
         ValueTask task;
@@ -48,6 +51,11 @@ partial class MultiplexedStream
         {
             task = CloseAndCancelOutputAsync();
             goto exit;
+        }
+        else
+        {
+            // the outbound data is completed, but the remote peer may still send the data
+            AdjustWindowIfNeeded(writer, streamId);
         }
 
         task = ValueTask.CompletedTask;
@@ -103,6 +111,12 @@ partial class MultiplexedStream
             }
 
             Interlocked.Add(ref inputWindow, -bytesWritten);
+            if (opensStream)
+            {
+                control = FrameControl.Initial(completed);
+                opensStream = false;
+            }
+
             new FrameHeader(streamId, control, (ushort)bytesWritten).Format(frameBuffer);
             bytesWritten += FrameHeader.Size;
         }

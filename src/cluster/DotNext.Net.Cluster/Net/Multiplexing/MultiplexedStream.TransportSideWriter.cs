@@ -5,15 +5,16 @@ using System.Runtime.CompilerServices;
 
 namespace DotNext.Net.Multiplexing;
 
-using Threading;
-
 partial class MultiplexedStream
 {
     private readonly long resumeWatermark;
     private long bytesReceived;
 
+    // AdjustWindow controls the outbound data, so it must be applied even if the inbound data is completed
     public ValueTask ReadFrameAsync(FrameControl control, ReadOnlyMemory<byte> payload, CancellationToken token)
-        => IsTransportOutputCompleted ? ValueTask.CompletedTask : ReadFrameCoreAsync(control, payload, token);
+        => control is FrameControl.AdjustWindow || !IsTransportOutputCompleted
+            ? ReadFrameCoreAsync(control, payload, token)
+            : ValueTask.CompletedTask;
 
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder))]
     private async ValueTask ReadFrameCoreAsync(FrameControl control, ReadOnlyMemory<byte> payload, CancellationToken token)
@@ -30,7 +31,7 @@ partial class MultiplexedStream
             result = new(isCanceled: true, isCompleted: false);
         }
 
-        if (!result.IsCanceled && (result.IsCompleted || control is FrameControl.FinalDataChunk))
+        if (!result.IsCanceled && (result.IsCompleted || control.IsFinal))
         {
             await CompleteTransportOutputAsync().ConfigureAwait(false);
         }
@@ -42,7 +43,7 @@ partial class MultiplexedStream
         switch (control)
         {
             case FrameControl.StreamRejected:
-                task = ValueTask.FromException<FlushResult>(new StreamRejectedException());
+                task = RejectAsync();
                 break;
             case FrameControl.StreamClosed:
                 task = CloseOutputAndCancelInputAsync();
@@ -68,6 +69,15 @@ partial class MultiplexedStream
         transportReader.CancelPendingRead();
         transportSignal.Set();
         return new(isCanceled: false, isCompleted: true);
+    }
+
+    // stop sending the data that the remote peer drops anyway
+    private async ValueTask<FlushResult> RejectAsync()
+    {
+        await CompleteTransportOutputAsync(new StreamRejectedException()).ConfigureAwait(false);
+        transportReader.CancelPendingRead();
+        transportSignal.Set();
+        return new(isCanceled: true, isCompleted: false);
     }
 
     void IApplicationSideStream.Consume(long count)

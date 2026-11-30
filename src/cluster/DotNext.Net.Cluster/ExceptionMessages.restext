@@ -14,6 +14,7 @@ ConcurrentMembershipUpdate=Cluster membership cannot be modified concurrently
 StreamRejected=The stream has been rejected by the server due to overflow of its backlog
 ConnectionClosed=The underlying connection is closed
 ConnectionTimedOut=The data cannot be sent or received on time
+PauseWriterThresholdRequired=Flow control requires PauseWriterThreshold to be greater than zero
 BadProtocolVersion=Multiplexing protocol version is not supported: {0}
 BadCheckpointVersion=Checkpoint file version is not supported: {0}
 LogEntryHashMismatch=Log entry hash doesn't match

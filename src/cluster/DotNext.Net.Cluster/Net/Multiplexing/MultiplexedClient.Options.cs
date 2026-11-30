@@ -38,5 +38,45 @@ partial class MultiplexedClient
         internal TimeSpan HeartbeatTimeout => Timeout == InfiniteTimeSpan
             ? InfiniteTimeSpan
             : Timeout * HeartbeatDrift;
+
+        /// <summary>
+        /// Gets or sets the delay before the first reconnection attempt after a failed connection attempt.
+        /// </summary>
+        /// <remarks>
+        /// The delay doubles after every subsequent failed attempt until <see cref="ReconnectBackoffLimit"/> is reached.
+        /// </remarks>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="value"/> is not positive.</exception>
+        public TimeSpan ReconnectDelay
+        {
+            get;
+            init
+            {
+                ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(value, TimeSpan.Zero);
+
+                field = value;
+            }
+        } = TimeSpan.FromMilliseconds(50);
+
+        /// <summary>
+        /// Gets or sets the number of failed connection attempts required to reach the maximum reconnection delay.
+        /// </summary>
+        /// <remarks>
+        /// The maximum delay is <see cref="ReconnectDelay"/> multiplied by 2 raised to the power of this value.
+        /// Zero means that the delay is constant.
+        /// </remarks>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="value"/> is negative or greater than 30.</exception>
+        public int ReconnectBackoffLimit
+        {
+            get;
+            init
+            {
+                if ((uint)value > MaxReconnectBackoffLimit)
+                    throw new ArgumentOutOfRangeException(nameof(value));
+
+                field = value;
+            }
+        } = 7;
+
+        private const int MaxReconnectBackoffLimit = 30;
     }
 }
