@@ -3,6 +3,8 @@ using System.Text;
 
 namespace DotNext.Text;
 
+using Buffers;
+
 /// <summary>
 /// Represents text decoding context.
 /// </summary>
@@ -44,7 +46,50 @@ public readonly struct DecodingContext(Encoding encoding, bool reuseDecoder) : I
     /// </summary>
     public Encoding Encoding => encoding ?? Encoding.Default;
 
-    internal Decoder GetDecoder() => decoder ?? Encoding.GetDecoder();
+    // Gets the maximum number of bytes that are guaranteed to be decoded into the buffer of the specified size,
+    // including the bytes kept by the decoder from the previous chunk. 0 means the buffer is too small.
+    internal int GetMaxChunkSize(int bufferSize)
+    {
+        var enc = Encoding;
+        var low = 0;
+        for (var high = int.Min(bufferSize, Array.MaxLength); low < high;)
+        {
+            var middle = low + (high - low + 1) / 2;
+            if (enc.GetMaxCharCount(middle) <= bufferSize)
+                low = middle;
+            else
+                high = middle - 1;
+        }
+
+        return low;
+    }
+
+    // the reused decoder can keep the state of the previous decoding that has failed
+    internal Decoder GetDecoder()
+    {
+        if (decoder is null)
+            return Encoding.GetDecoder();
+
+        decoder.Reset();
+        return decoder;
+    }
+
+    // decodes the bytes that are already received
+    internal MemoryOwner<char> Decode(ReadOnlySpan<byte> bytes, MemoryAllocator<char> allocator)
+    {
+        var result = allocator.AllocateExactly(Encoding.GetMaxCharCount(bytes.Length));
+        try
+        {
+            result.TryResize(GetDecoder().GetChars(bytes, result.Span, flush: true));
+        }
+        catch
+        {
+            result.Dispose();
+            throw;
+        }
+
+        return result;
+    }
 
     /// <summary>
     /// Creates decoding context.

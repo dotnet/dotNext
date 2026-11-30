@@ -67,7 +67,7 @@ public static class BufferWriter
     internal static unsafe int WriteLength(this ref SpanWriter<byte> destination, int value, LengthFormat lengthFormat)
     {
         Debug.Assert(value >= 0);
-        
+
         delegate*<ref SpanWriter<byte>, uint, int> writer = lengthFormat switch
         {
             LengthFormat.LittleEndian => &ByteBuffer.WriteLittleEndian,
@@ -82,7 +82,7 @@ public static class BufferWriter
     private static int WriteLength<TWriter>(TWriter writer, int length, LengthFormat lengthFormat)
         where TWriter : IBufferWriter<byte>, allows ref struct
     {
-        var bytesWritten = WriteLength(writer.GetSpan(lengthFormat.MaxByteCount), length, lengthFormat);
+        var bytesWritten = writer.GetSpan(lengthFormat.MaxByteCount).WriteLength(length, lengthFormat);
         writer.Advance(bytesWritten);
         return bytesWritten;
     }
@@ -90,7 +90,7 @@ public static class BufferWriter
     internal static int WriteLength(this IBufferWriter<byte> buffer, int length, LengthFormat lengthFormat)
         => WriteLength<IBufferWriter<byte>>(buffer, length, lengthFormat);
 
-    internal static int WriteLength(Span<byte> buffer, int length, LengthFormat lengthFormat)
+    internal static int WriteLength(this Span<byte> buffer, int length, LengthFormat lengthFormat)
     {
         var writer = new SpanWriter<byte>(buffer);
         return writer.WriteLength(length, lengthFormat);
@@ -118,12 +118,13 @@ public static class BufferWriter
             result = 0;
             var encoder = context.GetEncoder();
             byteCount = context.Encoding.GetMaxByteCount(1);
-            for (int charsUsed, bytesWritten; !chars.IsEmpty; chars = chars.Slice(charsUsed), result += bytesWritten)
+
+            // the encoder can keep the bytes produced by the fallback if the buffer is full, even if all chars are used
+            int charsUsed, bytesWritten;
+            for (var completed = chars.IsEmpty; !completed; chars = chars.Slice(charsUsed), result += bytesWritten)
             {
                 buffer = writer.GetSpan(byteCount);
-                var maxChars = buffer.Length / byteCount;
-
-                encoder.Convert(chars, buffer, chars.Length <= maxChars, out charsUsed, out bytesWritten, out _);
+                encoder.Convert(chars, buffer, flush: true, out charsUsed, out bytesWritten, out completed);
                 writer.Advance(bytesWritten);
             }
         }
@@ -151,14 +152,20 @@ public static class BufferWriter
     /// <param name="context">The encoding context.</param>
     /// <param name="lengthFormat">String length encoding format; or <see langword="null"/> to prevent encoding of string length.</param>
     /// <returns>The number of written bytes.</returns>
-    public static int Encode(this ref SpanWriter<byte> writer, scoped ReadOnlySpan<char> chars, in EncodingContext context, LengthFormat? lengthFormat = null)
+    public static int Encode(this ref SpanWriter<byte> writer, scoped ReadOnlySpan<char> chars, in EncodingContext context,
+        LengthFormat? lengthFormat = null)
     {
+        var expectedLength = context.Encoding.GetByteCount(chars);
         var result = lengthFormat.HasValue
-            ? writer.WriteLength(context.Encoding.GetByteCount(chars), lengthFormat.GetValueOrDefault())
+            ? writer.WriteLength(expectedLength, lengthFormat.GetValueOrDefault())
             : 0;
 
         var bytesWritten = context.TryGetEncoder()?.GetBytes(chars, writer.RemainingSpan, flush: true)
                            ?? context.Encoding.GetBytes(chars, writer.RemainingSpan);
+
+        if (bytesWritten != expectedLength)
+            throw new InsufficientMemoryException();
+
         result += bytesWritten;
         writer.Advance(bytesWritten);
 
@@ -175,8 +182,12 @@ public static class BufferWriter
     public static int Write(this ref SpanWriter<byte> writer, scoped ReadOnlySpan<byte> value, LengthFormat lengthFormat)
     {
         var result = writer.WriteLength(value.Length, lengthFormat);
-        result += writer.Write(value);
-        
+        checked
+        {
+            writer += value;
+        }
+
+        result += value.Length;
         return result;
     }
 
@@ -290,7 +301,7 @@ public static class BufferWriter
             }
 
             var actualLengthSize = lengthFormat.HasValue
-                ? WriteLength(buffer.Slice(0, expectedLengthSize), bytesWritten, lengthFormat.GetValueOrDefault())
+                ? buffer.Slice(0, expectedLengthSize).WriteLength(bytesWritten, lengthFormat.GetValueOrDefault())
                 : 0;
 
             if (actualLengthSize < expectedLengthSize)

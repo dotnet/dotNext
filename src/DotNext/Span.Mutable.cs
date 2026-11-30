@@ -1,4 +1,3 @@
-using System.Buffers;
 using System.Diagnostics;
 using System.Numerics;
 using System.Runtime.CompilerServices;
@@ -107,7 +106,8 @@ partial class Span
             var (start1, length1) = range1.GetOffsetAndLength(span.Length);
             var (start2, length2) = range2.GetOffsetAndLength(span.Length);
 
-            if (start1 > start2)
+            // if both ranges start at the same index, the empty one goes first
+            if (start1 > start2 || (start1 == start2 && length1 > length2))
             {
                 RuntimeHelpers.Swap(ref start1, ref start2);
                 RuntimeHelpers.Swap(ref length1, ref length2);
@@ -119,67 +119,59 @@ partial class Span
 
             if (length1 == length2)
             {
-                // handle trivial case that allows to avoid allocation of a large buffer
-                Span.SwapCore(span.Slice(start1, length1), span.Slice(start2, length2));
+                // the gap between the ranges remains untouched
+                SwapCore(span.Slice(start1, length1), span.Slice(start2, length2));
             }
             else
             {
-                SwapCore(span, start1, length1, start2, length2, endOfLeftSegment);
+                RotateCore(span[start1..(start2 + length2)], length1, start2 - endOfLeftSegment);
             }
 
-            static void SwapCore(Span<T> span, int start1, int length1, int start2, int length2, int endOfLeftSegment)
+            // rotates A G B to B G A in place
+            static void RotateCore(Span<T> span, int length1, int gapLength)
             {
-                Span<T> sourceLarge,
-                    sourceSmall,
-                    destLarge,
-                    destSmall;
+                var length2 = span.Length - length1 - gapLength;
+                var largeLength = int.Max(length1, length2);
 
-                // prepare buffers
-                var shift = length1 - length2;
-                if (shift < 0)
+                if (RuntimeHelpers.IsReferenceOrContainsReferences<T>() || largeLength > SpanOwner<T>.StackallocThreshold)
                 {
-                    // length1 < length2
-                    sourceLarge = span.Slice(start2, length2);
-                    destLarge = span.Slice(start1, length2);
-
-                    sourceSmall = span.Slice(start1, length1);
-                    destSmall = span.Slice(start2 - shift, length1); // -shift = start2 + -shift, shift is negative here
+                    // no allocation, but the gap is copied twice
+                    span.Reverse(); // B' G' A'
+                    span.Slice(0, length2).Reverse();
+                    span.Slice(length2, gapLength).Reverse();
+                    span.Slice(length2 + gapLength).Reverse();
                 }
                 else
                 {
-                    // length1 > length2
-                    sourceLarge = span.Slice(start1, length1);
-                    destLarge = span.Slice(start2 - shift, length1);
-
-                    sourceSmall = span.Slice(start2, length2);
-                    destSmall = span.Slice(start1, length2);
-                }
-
-                Debug.Assert(sourceLarge.Length == destLarge.Length);
-                Debug.Assert(sourceSmall.Length == destSmall.Length);
-
-                // prepare buffer
-                SpanOwner<T> buffer;
-                if (RuntimeHelpers.IsReferenceOrContainsReferences<T>() || sourceLarge.Length > SpanOwner<T>.StackallocThreshold)
-                {
-                    buffer = new(sourceLarge.Length);
-                }
-                else
-                {
+                    // the gap is copied only once
                     unsafe
                     {
-                        void* bufferPtr = stackalloc byte[checked(Unsafe.SizeOf<T>() * sourceLarge.Length)];
-                        buffer = new Span<T>(bufferPtr, sourceLarge.Length);
+                        void* buffer = stackalloc byte[Unsafe.SizeOf<T>() * largeLength];
+                        RotateBuffered(span, length1, gapLength, length2, new(buffer, largeLength));
                     }
                 }
+            }
 
-                // rearrange elements
-                sourceLarge.CopyTo(buffer.Span);
-                span[endOfLeftSegment..start2].CopyTo(span.Slice(start1 + length2));
-                sourceSmall.CopyTo(destSmall);
-                buffer.Span.CopyTo(destLarge);
+            static void RotateBuffered(Span<T> span, int length1, int gapLength, int length2, Span<T> buffer)
+            {
+                Span<T> range1 = span.Slice(0, length1),
+                    gap = span.Slice(length1, gapLength),
+                    range2 = span.Slice(length1 + gapLength);
 
-                buffer.Dispose();
+                if (length1 > length2)
+                {
+                    range1.CopyTo(buffer);
+                    gap.CopyTo(span.Slice(length2));
+                    range2.CopyTo(span);
+                    buffer.CopyTo(span.Slice(length2 + gapLength));
+                }
+                else
+                {
+                    range2.CopyTo(buffer);
+                    gap.CopyTo(span.Slice(length2));
+                    range1.CopyTo(span.Slice(length2 + gapLength));
+                    buffer.CopyTo(span);
+                }
             }
         }
 
@@ -187,97 +179,50 @@ partial class Span
         /// Moves the range within the span to the specified index.
         /// </summary>
         /// <param name="range">The range of elements within the source span to move.</param>
-        /// <param name="destinationIndex">The index of the element before which <paramref name="range"/> of elements will be placed.</param>
-        /// <exception cref="ArgumentOutOfRangeException"><paramref name="destinationIndex"/> is not a valid index within the source span.</exception>
+        /// <param name="destinationIndex">The index of the element before which <paramref name="range"/> of elements will be placed. It can be equal to the length of the span.</param>
+        /// <exception cref="ArgumentOutOfRangeException">
+        /// <paramref name="range"/> is out of the span's bounds;
+        /// or <paramref name="destinationIndex"/> is greater than the length of the span or points inside of <paramref name="range"/>.
+        /// </exception>
         public void Move(Range range, Index destinationIndex)
         {
             var (sourceIndex, length) = range.GetOffsetAndLength(span.Length);
+            var destination = destinationIndex.GetOffset(span.Length);
+            ArgumentOutOfRangeException.ThrowIfGreaterThan((uint)destination, (uint)span.Length, nameof(destinationIndex));
 
-            if (length is not 0)
-                MoveCore(span, sourceIndex, destinationIndex.GetOffset(span.Length), length);
-
-            static void MoveCore(Span<T> span, int sourceIndex, int destinationIndex, int length)
+            var endOfRange = sourceIndex + length;
+            if (length is 0 || destination == sourceIndex || destination == endOfRange)
             {
-                // prepare buffers
-                Span<T> source = span.Slice(sourceIndex, length),
-                    destination,
-                    sourceGap,
-                    destinationGap;
-                if (sourceIndex > destinationIndex)
-                {
-                    sourceGap = span[destinationIndex..sourceIndex];
-                    destinationGap = span.Slice(destinationIndex + length);
-
-                    destination = span.Slice(destinationIndex, length);
-                }
-                else
-                {
-                    var endOfLeftSegment = sourceIndex + length;
-                    switch (endOfLeftSegment.CompareTo(destinationIndex))
-                    {
-                        case 0:
-                            return;
-                        case > 0:
-                            throw new ArgumentOutOfRangeException(nameof(destinationIndex));
-                        case < 0:
-                            sourceGap = span[endOfLeftSegment..destinationIndex];
-                            destinationGap = span.Slice(sourceIndex);
-
-                            destination = span.Slice(destinationIndex - length, length);
-                            break;
-                    }
-                }
-
-                // Perf: allocate buffer for smallest part of the span
-                if (source.Length > sourceGap.Length)
-                {
-                    length = sourceGap.Length;
-
-                    var temp = source;
-                    source = sourceGap;
-                    sourceGap = temp;
-
-                    temp = destination;
-                    destination = destinationGap;
-                    destinationGap = temp;
-                }
-                else
-                {
-                    Debug.Assert(length == source.Length);
-                }
-
-                // prepare buffer
-                SpanOwner<T> buffer;
-                if (RuntimeHelpers.IsReferenceOrContainsReferences<T>() || length > SpanOwner<T>.StackallocThreshold)
-                {
-                    buffer = new(length);
-                }
-                else
-                {
-                    unsafe
-                    {
-                        void* bufferPtr = stackalloc byte[checked(Unsafe.SizeOf<T>() * length)];
-                        buffer = new Span<T>(bufferPtr, length);
-                    }
-                }
-
-                // rearrange buffers
-                source.CopyTo(buffer.Span);
-                sourceGap.CopyTo(destinationGap);
-                buffer.Span.CopyTo(destination);
-
-                buffer.Dispose();
+                // nothing to move
+            }
+            else if (destination < sourceIndex)
+            {
+                // G A => A G
+                RotateLeft(span[destination..endOfRange], sourceIndex - destination);
+            }
+            else if (destination > endOfRange)
+            {
+                // A G => G A
+                RotateLeft(span[sourceIndex..destination], length);
+            }
+            else
+            {
+                throw new ArgumentOutOfRangeException(nameof(destinationIndex));
             }
         }
-        
+
         /// <summary>
         /// Swaps contents of the two spans.
         /// </summary>
         /// <param name="other">The second span.</param>
         /// <exception cref="ArgumentOutOfRangeException">The length of <paramref name="other"/> is not of the same length as the source span.</exception>
+        /// <exception cref="ArgumentException"><paramref name="other"/> is overlapped with the source span.</exception>
         public void Swap(Span<T> other)
         {
             ArgumentOutOfRangeException.ThrowIfNotEqual(span.Length, other.Length, nameof(other));
+
+            if (span.Overlaps(other))
+                throw new ArgumentException(ExceptionMessages.OverlappedRange, nameof(other));
 
             SwapCore(span, other);
         }
@@ -353,20 +298,60 @@ partial class Span
         return span;
     }
     
+    // rotates the span to the left by the specified number of elements
+    private static void RotateLeft<T>(Span<T> span, int count)
+    {
+        Debug.Assert((uint)count <= (uint)span.Length);
+
+        var smallLength = int.Min(count, span.Length - count);
+        if (RuntimeHelpers.IsReferenceOrContainsReferences<T>() || smallLength > SpanOwner<T>.StackallocThreshold)
+        {
+            // no allocation, but each element is copied twice
+            span.Reverse();
+            span.Slice(0, span.Length - count).Reverse();
+            span.Slice(span.Length - count).Reverse();
+        }
+        else
+        {
+            // the larger part is copied only once
+            unsafe
+            {
+                void* buffer = stackalloc byte[Unsafe.SizeOf<T>() * smallLength];
+                RotateBuffered(span, count, new Span<T>(buffer, smallLength));
+            }
+        }
+
+        static void RotateBuffered(Span<T> span, int count, scoped Span<T> buffer)
+        {
+            if (count == buffer.Length)
+            {
+                // buffer the left part
+                span.Slice(0, count).CopyTo(buffer);
+                span.Slice(count).CopyTo(span);
+                buffer.CopyTo(span.Slice(span.Length - count));
+            }
+            else
+            {
+                // buffer the right part
+                span.Slice(count).CopyTo(buffer);
+                span.Slice(0, count).CopyTo(span.Slice(buffer.Length));
+                buffer.CopyTo(span);
+            }
+        }
+    }
+
     private static void SwapCore<T>(Span<T> x, Span<T> y)
     {
+        const int inlineBufferLength = 16; // must match the length of InlineArray16<T>
         Debug.Assert(x.Length == y.Length);
-
-        var bufferSize = int.Min(SpanOwner<T>.StackallocThreshold, x.Length);
-        if (bufferSize is 0)
+        
+        if (x.IsEmpty)
         {
             return;
         }
         else if (RuntimeHelpers.IsReferenceOrContainsReferences<T>())
         {
-            var buffer = ArrayPool<T>.Shared.Rent(bufferSize);
-            Swap(x, y, buffer);
-            ArrayPool<T>.Shared.Return(buffer, clearArray: true);
+            SwapReferences(x, y);
         }
         else if (Vector.IsHardwareAccelerated)
         {
@@ -374,31 +359,52 @@ partial class Span
         }
         else
         {
+            var bufferSize = int.Min(SpanOwner<T>.StackallocThreshold, x.Length);
             unsafe
             {
                 // Only T without references inside can be allocated on the stack.
                 // GC cannot track references placed on the stack using `localloc` IL instruction.
                 void* buffer = stackalloc byte[Unsafe.SizeOf<T>() * bufferSize];
-                Swap(x, y, new(buffer, bufferSize));
+                SwapBuffered(x, y, new(buffer, bufferSize));
             }
+        }
+
+        static void SwapReferences(Span<T> x, Span<T> y)
+        {
+            if (SpanOwner<T>.StackallocThreshold >= inlineBufferLength)
+            {
+                SwapInlineBuffered(x, y);
+            }
+            else
+            {
+                // T is too large to be buffered on the stack, swap element by element
+                SwapMemory(x, y);
+            }
+        }
+
+        // the buffer is declared in a separate method to avoid zeroing of the stack frame on other paths
+        static void SwapInlineBuffered(Span<T> x, Span<T> y)
+        {
+            var buffer = new InlineArray16<T>();
+            SwapBuffered(x, y, buffer);
         }
 
         static void SwapVectorized(ref T x, ref T y, ulong length)
         {
             Debug.Assert(Vector.IsHardwareAccelerated);
-            
+
             length *= (uint)Unsafe.SizeOf<T>();
             ref var ptrX = ref Unsafe.As<T, byte>(ref x);
             ref var ptrY = ref Unsafe.As<T, byte>(ref y);
-        
+
             for (Vector<byte> vecX, vecY; length >= (uint)Vector<byte>.Count; length -= (uint)Vector<byte>.Count)
             {
                 vecX = Vector.LoadUnsafe(in ptrX);
                 vecY = Vector.LoadUnsafe(in ptrY);
-            
+
                 vecY.StoreUnsafe(ref ptrX);
                 vecX.StoreUnsafe(ref ptrY);
-            
+
                 ptrX = ref Unsafe.Add(ref ptrX, Vector<byte>.Count);
                 ptrY = ref Unsafe.Add(ref ptrY, Vector<byte>.Count);
             }
@@ -406,7 +412,7 @@ partial class Span
             if (length > 0L)
             {
                 Debug.Assert(length <= (uint)Vector<byte>.Count);
-                
+
                 Span<byte> buffer = stackalloc byte[(int)length];
                 SwapMemory(MemoryMarshal.CreateSpan(ref ptrX, buffer.Length),
                     MemoryMarshal.CreateSpan(ref ptrY, buffer.Length),
@@ -414,7 +420,7 @@ partial class Span
             }
         }
 
-        static void Swap(Span<T> x, Span<T> y, Span<T> buffer)
+        static void SwapBuffered(Span<T> x, Span<T> y, scoped Span<T> buffer)
         {
             Debug.Assert(x.Length == y.Length);
             Debug.Assert(buffer is not []);
@@ -433,10 +439,19 @@ partial class Span
         }
     }
     
-    private static void SwapMemory<T>(Span<T> x, Span<T> y, Span<T> buffer)
+    private static void SwapMemory<T>(Span<T> x, Span<T> y, scoped Span<T> buffer)
     {
         x.CopyTo(buffer);
         y.CopyTo(x);
         buffer.CopyTo(y);
+    }
+
+    private static void SwapMemory<T>(Span<T> x, Span<T> y)
+    {
+        y = y.Slice(0, x.Length); // helps JIT to eliminate bounds check
+        for (var i = 0; i < x.Length; i++)
+        {
+            RuntimeHelpers.Swap(ref x[i], ref y[i]);
+        }
     }
 }

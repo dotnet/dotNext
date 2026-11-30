@@ -59,34 +59,56 @@ npx skills add dotnet/dotNext
 Alternatively, copy the skill folders from [ai/plugins/dotnext-skills/skills](ai/plugins/dotnext-skills/skills) to the skills directory of your agent, e.g. `.claude/skills/` for Claude Code, or `.agents/skills/` for Codex and GitHub Copilot.
 
 # What's new
-Release Date: 11-27-2026
+Release Date: 11-30-2026
 
-<a href="https://www.nuget.org/packages/dotnext/6.14.1">DotNext 6.14.1</a>
-* Performance improvements of `IsVoid` extension property
-* All types implementing `IEnumerator<TSelf, T>` now can override the way how to convert the enumerator to the classic [IEnumerator&lt;T&gt;](https://learn.microsoft.com/en-us/dotnet/api/system.collections.generic.ienumerator-1)
+<a href="https://www.nuget.org/packages/dotnext/6.15.0">DotNext 6.15.0</a>
+* Improved performance of `Span.Move` and `Span.Swap` extensions
+* Fixed `Span.Swap` edge cases
+* `SpanOwner<T>` now respects `DotNext.Buffers.MemoryAllocator.Default.UseArrayPool` feature switch
+* Fixed lost writes in `UserDataStorage` when the storage grows to a new type
+* Fixed stray thread interruption in synchronous `ValueTask` wait
+* Fixed race condition in `BlockingOperations` cancellation via thread interruption
 
-<a href="https://www.nuget.org/packages/dotnext.metaprogramming/6.14.1">DotNext.Metaprogramming 6.14.1</a>
-* Performance improvements of async lambda builder
-* `ValueTupleBuilder` now exposes non-allocating enumerator
-
-<a href="https://www.nuget.org/packages/dotnext.unsafe/6.14.1">DotNext.Unsafe 6.14.1</a>
+<a href="https://www.nuget.org/packages/dotnext.metaprogramming/6.15.0">DotNext.Metaprogramming 6.15.0</a>
 * Updated dependencies
 
-<a href="https://www.nuget.org/packages/dotnext.threading/6.14.1">DotNext.Threading 6.14.1</a>
-* `LeaseProvider<TMetadata>` and `LeaseProvider<TKey, TMetadata>` bumps the lease version when the lease metadata is changed
+<a href="https://www.nuget.org/packages/dotnext.unsafe/6.15.0">DotNext.Unsafe 6.15.0</a>
+* Improved performance of `UnmanagedMemoryPool<T>` when allocation tracking is enabled
 
-<a href="https://www.nuget.org/packages/dotnext.io/6.14.1">DotNext.IO 6.14.1</a>
+<a href="https://www.nuget.org/packages/dotnext.threading/6.15.0">DotNext.Threading 6.15.0</a>
+* Added `LeaseProvider<TKey, TMetadata>.Forget` method to cancel the lease tracking
+
+<a href="https://www.nuget.org/packages/dotnext.io/6.15.0">DotNext.IO 6.15.0</a>
+* Performance and functional fixes in `FileBufferingWriter` class
+* Introduced ReadExactly extension method for [RandomAccess](https://learn.microsoft.com/en-us/dotnet/api/system.io.randomaccess) class
+* Fixed incorrect chars decoding + detect incorrect length in the stream
+* Optimized `PipeExtensions.ReadAtLeastAsync` method
+* Fixed decoding of UTF-8 sequences when a small buffer is supplied
+* Don't allocate memory for length-prefixed data before it arrives
+* Stop copying from a stream when the pipe reader has completed
+* Fixed loss of encoder state when encoding strings without a length prefix
+* Report too small buffer consistently in `StreamExtensions` class
+* Fixed `PoolingBufferedStream` buffer management
+* Fixed `StreamSegment` length management and disposal
+* Fixed `IAsyncBinaryWriter` implementation in `FileWriter` class
+* Fixed buffer leak in `SequenceReader`, `PipeExtensions`, and `FileReader` classes
+* Fix lost cancellation in [PipeReader](https://learn.microsoft.com/en-us/dotnet/api/system.io.pipelines.pipereader) decoding helpers
+
+<a href="https://www.nuget.org/packages/dotnext.net.cluster/6.15.0">DotNext.Net.Cluster 6.15.0</a>
+* `WriteAheadLog` recovers correctly from crash if partition file wasn't flushed, so the file on disk is empty
+* Fix flow control, stream rejection and connection handling in multiplexing protocol. The change bumps the protocol version:
+  *  Window updates (`AdjustWindow`) are sent and applied after one side has
+     finished sending
+  * `PauseWriterThreshold = 0` is rejected by `MultiplexingOptions.BufferOptions`
+  * Full backlog actually rejects the stream on the server side
+  * A rejected client stream stops sending its outbound data
+  * The protocol drops frames for an unknown or rejected stream correctly
+
+<a href="https://www.nuget.org/packages/dotnext.aspnetcore.cluster/6.15.0">DotNext.AspNetCore.Cluster 6.15.0</a>
 * Updated dependencies
 
-<a href="https://www.nuget.org/packages/dotnext.net.cluster/6.14.1">DotNext.Net.Cluster 6.14.1</a>
-* HyParView fix [317](https://github.com/dotnet/dotNext/pull/317)
-
-<a href="https://www.nuget.org/packages/dotnext.aspnetcore.cluster/6.14.1">DotNext.AspNetCore.Cluster 6.14.1</a>
-* HyParView fix [317](https://github.com/dotnet/dotNext/pull/317)
-
-<a href="https://www.nuget.org/packages/dotnext.maintenanceservices/1.14.1">DotNext.MaintenanceServices 1.14.1</a>
-* Added `process` group of commands
-* Migration to System.CommandLine version 3.0
+<a href="https://www.nuget.org/packages/dotnext.maintenanceservices/1.15.0">DotNext.MaintenanceServices 1.15.0</a>
+* Updated dependencies
 
 Changelog for previous versions located [here](./CHANGELOG.md).
 
@@ -100,7 +122,7 @@ The libraries are versioned according to [Semantic Versioning 2.0](https://semve
 | 2.x | .NET Standard 2.1 | :x: |
 | 3.x | .NET Standard 2.1, .NET 5 | :x: |
 | 4.x | .NET 6 | :x: |
-| 5.x | .NET 8 | :white_check_mark: |
+| 5.x | .NET 8 | :x: |
 | 6.x | .NET 10 | :heavy_check_mark: |
 
 :x: - unsupported, :white_check_mark: - bug and security fixes only, :heavy_check_mark: - active development

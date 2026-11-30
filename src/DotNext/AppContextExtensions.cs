@@ -24,11 +24,12 @@ public static class AppContextExtensions
         /// attribute.
         /// </remarks>
         /// <param name="featureName">The name of the feature.</param>
+        /// <param name="defaultValue">The default value if the feature is not configured explicitly in the runtime configuration.</param>
         /// <returns><see langword="true"/> if feature is enabled; otherwise, <see langword="false"/>.</returns>
         /// <seealso cref="FeatureSwitchDefinitionAttribute"/>
         [EditorBrowsable(EditorBrowsableState.Advanced)]
-        public static bool IsFeatureSupported([ConstantExpected] string featureName)
-            => !AppContext.TryGetSwitch(featureName, out var isEnabled) || isEnabled;
+        public static bool IsFeatureSupported([ConstantExpected] string featureName, bool defaultValue = true)
+            => AppContext.TryGetSwitch(featureName, out var isEnabled) ? isEnabled : defaultValue;
 
         internal static bool IsJit => RuntimeFeature.IsDynamicCodeSupported && IsDynamicCodeAllowed;
     }

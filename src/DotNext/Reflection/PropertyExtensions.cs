@@ -20,6 +20,6 @@ public static class PropertyExtensions
         /// <value><see langword="true"/> if the property has <see langword="init"/> accessor; otherwise, <see langword="false"/>.</value>
         /// <seealso href="https://docs.microsoft.com/en-us/dotnet/csharp/language-reference/keywords/init">init (C# Reference)</seealso>
         public bool IsExternalInit => property.SetMethod?.ReturnParameter.GetRequiredCustomModifiers() is { Length: > 0 } modifiers
-                                      && Array.IndexOf(modifiers, typeof(IsExternalInit)) >= 0;
+                                      && modifiers.Contains(typeof(IsExternalInit));
     }
 }

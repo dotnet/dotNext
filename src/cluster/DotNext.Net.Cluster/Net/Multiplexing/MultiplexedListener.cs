@@ -18,7 +18,7 @@ public abstract partial class MultiplexedListener : Disposable, IAsyncDisposable
     private readonly TimeSpan heartbeatTimeout, timeout;
     private readonly Channel<MultiplexedStream> backlog;
     private readonly MemoryAllocator<byte> allocator;
-    private readonly int flushThreshold;
+    private readonly int flushThreshold, receiveBufferCapacity;
     private readonly TaskCompletionSource readiness;
     private readonly MultiplexedStreamFactory streamFactory;
     private readonly CancellationTokenMultiplexer tokenMultiplexer;
@@ -36,7 +36,7 @@ public abstract partial class MultiplexedListener : Disposable, IAsyncDisposable
         backlog = Channel.CreateBounded<MultiplexedStream>(new BoundedChannelOptions(configuration.Backlog)
         {
             AllowSynchronousContinuations = false,
-            FullMode = BoundedChannelFullMode.DropWrite,
+            FullMode = BoundedChannelFullMode.Wait, // TryWrite returns false when the backlog is full
             SingleWriter = false,
             SingleReader = false,
         });
@@ -47,6 +47,7 @@ public abstract partial class MultiplexedListener : Disposable, IAsyncDisposable
         streamFactory = new MultiplexedStreamFactoryImpl(configuration.BufferOptions, backlog.Writer);
         measurementTags = configuration.MeasurementTags;
         flushThreshold = configuration.BufferCapacity;
+        receiveBufferCapacity = configuration.ReceiveBufferCapacity;
         readiness = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         lifetimeToken = (lifetimeTokenSource = new()).Token;
         heartbeatTimeout = configuration.HeartbeatTimeout;
@@ -197,7 +198,7 @@ public abstract partial class MultiplexedListener : Disposable, IAsyncDisposable
     {
         private MultiplexedStream? CreateStream(AsyncAutoResetEvent writeSignal, ref readonly TagList measurementTags)
         {
-            var stream = new MultiplexedStream(options, writeSignal);
+            var stream = new MultiplexedStream(options, initiator: false, writeSignal);
             if (backlog.TryWrite(stream))
             {
                 PendingStreamCount.Add(1L, measurementTags);

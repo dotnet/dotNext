@@ -10,6 +10,7 @@ namespace DotNext.IO;
 
 using Buffers;
 using Buffers.Binary;
+using Collections.Generic;
 using Pipelines;
 using DecodingContext = Text.DecodingContext;
 
@@ -18,7 +19,7 @@ using DecodingContext = Text.DecodingContext;
 /// from various sources such as streams, pipes, unmanaged memory etc.
 /// </summary>
 /// <seealso cref="IAsyncBinaryWriter"/>
-public interface IAsyncBinaryReader
+public partial interface IAsyncBinaryReader
 {
     /// <summary>
     /// Represents empty reader.
@@ -38,7 +39,7 @@ public interface IAsyncBinaryReader
     {
         return BinaryFormattable256Reader<T>.IsApplicable
             ? ReadAsync<T, BinaryFormattable256Reader<T>>(new(), token)
-            : ReadAsync<T, BinaryFormattableReader<T>>(new(), token);
+            : ReadFormattableAsync<T, BinaryBlockReader>(new(this), token);
     }
 
     /// <summary>
@@ -54,7 +55,7 @@ public interface IAsyncBinaryReader
     {
         return WellKnownIntegerReader<T>.IsApplicable
             ? ReadAsync<T, WellKnownIntegerReader<T>>(WellKnownIntegerReader<T>.LittleEndian, token)
-            : ReadAsync<T, IntegerReader<T>>(IntegerReader<T>.LittleEndian, token);
+            : ReadIntegerAsync<T, BinaryBlockReader>(new(this), littleEndian: true, token);
     }
 
     /// <summary>
@@ -70,7 +71,7 @@ public interface IAsyncBinaryReader
     {
         return WellKnownIntegerReader<T>.IsApplicable
             ? ReadAsync<T, WellKnownIntegerReader<T>>(WellKnownIntegerReader<T>.BigEndian, token)
-            : ReadAsync<T, IntegerReader<T>>(IntegerReader<T>.BigEndian, token);
+            : ReadIntegerAsync<T, BinaryBlockReader>(new(this), littleEndian: false, token);
     }
 
     /// <summary>
@@ -92,6 +93,10 @@ public interface IAsyncBinaryReader
         reader = await ReadAsync(reader, token).ConfigureAwait(false);
         return reader.Invoke();
     }
+
+    // returns true if the reader has the specified number of bytes; false if the number of bytes is unknown
+    private bool IsAvailable(int length)
+        => TryGetRemainingBytesCount(out var remaining) && (remaining >= length ? true : throw new EndOfStreamException());
 
     private ValueTask<int> ReadLengthAsync(LengthFormat lengthFormat, CancellationToken token) => lengthFormat switch
     {
@@ -138,18 +143,37 @@ public interface IAsyncBinaryReader
     /// <exception cref="OperationCanceledException">The operation has been canceled.</exception>
     /// <exception cref="EndOfStreamException">The underlying source doesn't contain necessary amount of bytes to decode the value.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="lengthFormat"/> is invalid.</exception>
-    async ValueTask<MemoryOwner<byte>> ReadAsync(LengthFormat lengthFormat, MemoryAllocator<byte>? allocator = null, CancellationToken token = default)
+    /// <exception cref="InvalidDataException">The encoded length is negative.</exception>
+    async ValueTask<MemoryOwner<byte>> ReadAsync(LengthFormat lengthFormat, MemoryAllocator<byte>? allocator = null,
+        CancellationToken token = default)
     {
         MemoryOwner<byte> result;
         var length = await ReadLengthAsync(lengthFormat, token).ConfigureAwait(false);
-        if (length > 0)
+        switch (length)
         {
-            result = allocator.DefaultIfNull.AllocateExactly(length);
-            await ReadAsync(result.Memory, token).ConfigureAwait(false);
-        }
-        else
-        {
-            result = default;
+            case < 0:
+                throw new InvalidDataException(ExceptionMessages.NegativeLength);
+            case > MaxPreallocationSize when !IsAvailable(length):
+                // the length is untrusted, allocate the memory as the data arrives
+                result = await ReadAsync(new BinaryBlockReader(this), length, allocator.DefaultIfNull, token).ConfigureAwait(false);
+                break;
+            case > 0:
+                result = allocator.DefaultIfNull.AllocateExactly(length);
+                try
+                {
+                    await ReadAsync(result.Memory, token).ConfigureAwait(false);
+                }
+                catch
+                {
+                    // avoid memory leak in case of exception
+                    result.Dispose();
+                    throw;
+                }
+
+                break;
+            default:
+                result = default;
+                break;
         }
 
         return result;
@@ -166,20 +190,43 @@ public interface IAsyncBinaryReader
     /// <exception cref="OperationCanceledException">The operation has been canceled.</exception>
     /// <exception cref="EndOfStreamException">The underlying source doesn't contain necessary amount of bytes to decode the value.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="lengthFormat"/> is invalid.</exception>
-    async ValueTask<MemoryOwner<char>> DecodeAsync(DecodingContext context, LengthFormat lengthFormat, MemoryAllocator<char>? allocator = null, CancellationToken token = default)
+    /// <exception cref="InvalidDataException">The encoded length is negative.</exception>
+    async ValueTask<MemoryOwner<char>> DecodeAsync(DecodingContext context, LengthFormat lengthFormat, MemoryAllocator<char>? allocator = null,
+        CancellationToken token = default)
     {
         MemoryOwner<char> result;
         var lengthInBytes = await ReadLengthAsync(lengthFormat, token).ConfigureAwait(false);
-
-        if (lengthInBytes > 0)
+        switch (lengthInBytes)
         {
-            result = allocator.DefaultIfNull.AllocateExactly(context.Encoding.GetMaxCharCount(lengthInBytes));
+            case < 0:
+                throw new InvalidDataException(ExceptionMessages.NegativeLength);
+            case > MaxPreallocationSize when !IsAvailable(lengthInBytes):
+                // the length is untrusted, decode the bytes when they arrive
+                using (var bytes = await ReadAsync(new BinaryBlockReader(this), lengthInBytes, MemoryAllocator<byte>.Default, token).ConfigureAwait(false))
+                {
+                    result = context.Decode(bytes.Span, allocator.DefaultIfNull);
+                }
 
-            result.TryResize(await ReadAsync<int, CharBufferDecodingReader>(new(in context, lengthInBytes, result.Memory), token).ConfigureAwait(false));
-        }
-        else
-        {
-            result = default;
+                break;
+            case > 0:
+                result = allocator.DefaultIfNull.AllocateExactly(context.Encoding.GetMaxCharCount(lengthInBytes));
+                try
+                {
+                    result.TryResize(await ReadAsync<int, CharBufferDecodingReader>(
+                            new(in context, lengthInBytes, result.Memory), token)
+                        .ConfigureAwait(false));
+                }
+                catch
+                {
+                    // avoid memory leak in case of exception
+                    result.Dispose();
+                    throw;
+                }
+
+                break;
+            default:
+                result = default;
+                break;
         }
 
         return result;
@@ -196,16 +243,25 @@ public interface IAsyncBinaryReader
     /// <exception cref="OperationCanceledException">The operation has been canceled.</exception>
     /// <exception cref="EndOfStreamException">The underlying source doesn't contain necessary amount of bytes to decode the value.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="lengthFormat"/> is invalid.</exception>
+    /// <exception cref="InvalidDataException">The encoded length is negative.</exception>
+    /// <exception cref="ArgumentException"><paramref name="buffer"/> is too small to decode at least one character.</exception>
     IAsyncEnumerable<ReadOnlyMemory<char>> DecodeAsync(DecodingContext context, LengthFormat lengthFormat, Memory<char> buffer, CancellationToken token = default)
-        => DecodeAsync(context.GetDecoder(), lengthFormat, buffer, token);
+    {
+        var chunkSize = context.GetMaxChunkSize(buffer.Length);
+        return chunkSize > 0
+            ? DecodeAsync(context.GetDecoder(), lengthFormat, buffer, chunkSize, token)
+            : IAsyncEnumerable<ReadOnlyMemory<char>>.Throw(ArgumentException.BufferTooSmall(nameof(buffer)));
+    }
 
-    private async IAsyncEnumerable<ReadOnlyMemory<char>> DecodeAsync(Decoder decoder, LengthFormat lengthFormat, Memory<char> buffer, [EnumeratorCancellation] CancellationToken token = default)
+    private async IAsyncEnumerable<ReadOnlyMemory<char>> DecodeAsync(Decoder decoder, LengthFormat lengthFormat, Memory<char> buffer, int chunkSize, [EnumeratorCancellation] CancellationToken token = default)
     {
         var lengthInBytes = await ReadLengthAsync(lengthFormat, token).ConfigureAwait(false);
+        if (lengthInBytes < 0)
+            throw new InvalidDataException(ExceptionMessages.NegativeLength);
 
         for (DecodingReader state; lengthInBytes > 0; lengthInBytes -= state.RemainingBytes)
         {
-            state = new(decoder, lengthInBytes, buffer);
+            state = new(decoder, lengthInBytes, chunkSize, buffer);
             var writtenChars = await ReadAsync<int, DecodingReader>(state, token).ConfigureAwait(false);
             yield return buffer.Slice(0, writtenChars);
         }
