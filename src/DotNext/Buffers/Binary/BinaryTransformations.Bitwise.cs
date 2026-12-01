@@ -22,7 +22,7 @@ public static partial class BinaryTransformations
     }
 
     /// <summary>
-    /// Performs bitwise AND-NOT operation between two vectors in-place.
+    /// Performs bitwise AND-NOT operation (<c>x &amp; ~y</c>) between two vectors in-place.
     /// </summary>
     /// <typeparam name="T">The type of elements in vector.</typeparam>
     /// <param name="x">The first vector.</param>
@@ -37,11 +37,11 @@ public static partial class BinaryTransformations
     }
 
     /// <summary>
-    /// Performs bitwise AND-NOT operation between two vectors in-place.
+    /// Performs bitwise AND-NOT operation (<c>x &amp; ~y</c>) between two vectors in-place.
     /// </summary>
     /// <typeparam name="T">The type of elements in vector.</typeparam>
-    /// <param name="x">The first vector.</param>
-    /// <param name="y">The second vector. It will be replaced with a result of operation.</param>
+    /// <param name="x">The first vector. It will be replaced with a result of operation.</param>
+    /// <param name="y">The second vector.</param>
     /// <exception cref="ArgumentOutOfRangeException">The length of <paramref name="x"/> is not equal to <paramref name="y"/>.</exception>
     public static void AndNot<T>(this Span<T> x, ReadOnlySpan<T> y)
         where T : unmanaged
