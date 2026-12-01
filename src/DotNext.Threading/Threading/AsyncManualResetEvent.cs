@@ -18,6 +18,12 @@ public class AsyncManualResetEvent : QueuedSynchronizer, IAsyncResetEvent
     public AsyncManualResetEvent(bool initialState)
         => signaled = initialState;
 
+    private protected sealed override void DrainWaitQueue(ref WaitQueueScope queue)
+    {
+        if (signaled)
+            queue.SignalAll();
+    }
+
     /// <inheritdoc/>
     EventResetMode IAsyncResetEvent.ResetMode => EventResetMode.ManualReset;
 

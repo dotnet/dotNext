@@ -192,4 +192,24 @@ public sealed class AsyncResetEventTests : Test
         await waiter.WaitAsync(DefaultTimeout, TestToken);
         False(are.IsSet);
     }
+
+    [Fact]
+    public static async Task ManualResetCanceledNodeDoesNotBlockWaiter()
+    {
+        using var mre = new AsyncManualResetEvent(false);
+        using var cts = new CancellationTokenSource();
+
+        var canceled = mre.WaitAsync(cts.Token);
+        await cts.CancelAsync();
+        True(canceled.IsCanceled);
+
+        True(mre.Set());
+
+        var waiter = mre.WaitAsync(TestToken).AsTask();
+        False(waiter.IsCompleted);
+
+        await ThrowsAnyAsync<OperationCanceledException>(canceled.AsTask);
+        await waiter.WaitAsync(DefaultTimeout, TestToken);
+        True(mre.IsSet);
+    }
 }

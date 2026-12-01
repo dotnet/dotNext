@@ -34,12 +34,12 @@ public partial class AsyncEventHub : QueuedSynchronizer, IResettable
         state = new(count);
     }
 
-    private new void DrainWaitQueue(ref WaitQueueScope queue)
+    private protected sealed override void DrainWaitQueue(ref WaitQueueScope queue)
     {
         for (; !queue.IsEndOfQueue<WaitNode, WaitNode>(out var node); queue.Advance())
         {
-            if (node.Matches(in state))
-                queue.SignalCurrent();
+            if (node.TryMatch(in state, out var matchedEvents) && queue.SignalCurrent())
+                node.CommitOutput(in matchedEvents);
         }
     }
 
@@ -312,20 +312,28 @@ public partial class AsyncEventHub : QueuedSynchronizer, IResettable
         where T : struct, IEquatable<T>
         where TBuilder : struct, ITaskBuilder<T>, allows ref struct
     {
-        var events = state.Clone();
-        events &= mask;
-        switch (builder.IsCompleted)
+        try
         {
-            case true:
-                goto default;
-            case false when Acquire<T, TBuilder, WaitNode>(ref builder, !events.IsZeroed) is { } node:
-                node.WaitAny(mask, output);
-                goto default;
-            case false when output is not null:
-                output.AddAll(in events);
-                goto default;
-            default:
-                return builder.Build();
+            if (!builder.IsCompleted)
+            {
+                var events = state.Clone();
+                events &= mask;
+                var acquired = !events.IsZeroed;
+                if (Acquire<T, TBuilder, WaitNode>(ref builder, acquired) is { } node)
+                {
+                    node.WaitAny(mask, output);
+                }
+                else if (acquired && !IsDisposingOrDisposed && output is not null)
+                {
+                    output.AddAll(in events);
+                }
+            }
+
+            return builder.Build();
+        }
+        finally
+        {
+            builder.Dispose();
         }
     }
 
@@ -334,7 +342,7 @@ public partial class AsyncEventHub : QueuedSynchronizer, IResettable
     /// </summary>
     /// <param name="timeout">The time to wait for an event.</param>
     /// <param name="token">The token that can be used to cancel the operation.</param>
-    /// <returns>The index of the first signaled event.</returns>
+    /// <returns>A task that represents the completion of any of the specified events.</returns>
     /// <exception cref="TimeoutException">The operation has timed out.</exception>
     /// <exception cref="OperationCanceledException">The operation has been canceled.</exception>
     /// <exception cref="ObjectDisposedException">The object is disposed.</exception>
@@ -345,7 +353,7 @@ public partial class AsyncEventHub : QueuedSynchronizer, IResettable
     /// Waits for any of the specified events.
     /// </summary>
     /// <param name="token">The token that can be used to cancel the operation.</param>
-    /// <returns>The index of the first signaled event.</returns>
+    /// <returns>A task that represents the completion of any of the specified events.</returns>
     /// <exception cref="OperationCanceledException">The operation has been canceled.</exception>
     /// <exception cref="ObjectDisposedException">The object is disposed.</exception>
     public ValueTask WaitAnyAsync(CancellationToken token = default)
@@ -357,7 +365,7 @@ public partial class AsyncEventHub : QueuedSynchronizer, IResettable
     /// <param name="output">A collection of signaled events set by the method when returned successfully.</param>
     /// <param name="timeout">The time to wait for an event.</param>
     /// <param name="token">The token that can be used to cancel the operation.</param>
-    /// <returns>The index of the first signaled event.</returns>
+    /// <returns>A task that represents the completion of any of the specified events.</returns>
     /// <exception cref="TimeoutException">The operation has timed out.</exception>
     /// <exception cref="OperationCanceledException">The operation has been canceled.</exception>
     /// <exception cref="ObjectDisposedException">The object is disposed.</exception>
@@ -369,7 +377,7 @@ public partial class AsyncEventHub : QueuedSynchronizer, IResettable
     /// </summary>
     /// <param name="output">A collection of signaled events set by the method when returned successfully.</param>
     /// <param name="token">The token that can be used to cancel the operation.</param>
-    /// <returns>The index of the first signaled event.</returns>
+    /// <returns>A task that represents the completion of any of the specified events.</returns>
     /// <exception cref="OperationCanceledException">The operation has been canceled.</exception>
     /// <exception cref="ObjectDisposedException">The object is disposed.</exception>
     public ValueTask WaitAnyAsync(ICollection<int> output, CancellationToken token = default)
@@ -443,15 +451,18 @@ public partial class AsyncEventHub : QueuedSynchronizer, IResettable
         where T : struct, IEquatable<T>
         where TBuilder : struct, ITaskBuilder<T>, allows ref struct
     {
-        switch (builder.IsCompleted)
+        try
         {
-            case true:
-                goto default;
-            case false when Acquire<T, TBuilder, WaitNode>(ref builder, state.CheckMask(in mask)) is { } node:
+            if (!builder.IsCompleted && Acquire<T, TBuilder, WaitNode>(ref builder, state.CheckMask(in mask)) is { } node)
+            {
                 node.WaitAll(in mask);
-                goto default;
-            default:
-                return builder.Build();
+            }
+
+            return builder.Build();
+        }
+        finally
+        {
+            builder.Dispose();
         }
     }
 
@@ -561,19 +572,23 @@ public partial class AsyncEventHub : QueuedSynchronizer, IResettable
             base.CleanUp();
         }
 
-        internal bool Matches(in State state)
+        internal bool TryMatch(in State state, out State matchedEvents)
         {
             if (waitAll)
+            {
+                matchedEvents = default;
                 return state.CheckMask(in mask);
+            }
 
-            var result = state.Clone();
-            result &= mask;
+            matchedEvents = state.Clone();
+            matchedEvents &= mask;
+            return !matchedEvents.IsZeroed;
+        }
 
-            if (result.IsZeroed)
-                return false;
-
-            indices?.AddAll(in result);
-            return true;
+        internal void CommitOutput(in State matchedEvents)
+        {
+            if (!waitAll)
+                indices?.AddAll(in matchedEvents);
         }
 
         WaitNode IWaitNodeFeature<WaitNode>.Feature => this;

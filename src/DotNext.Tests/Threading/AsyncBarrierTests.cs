@@ -109,4 +109,26 @@ public sealed class AsyncBarrierTests : Test
 
         await Task.WhenAll(task1, task2);
     }
+
+    [Fact]
+    public static async Task TimeoutDoesNotAdvancePhase()
+    {
+        using var barrier = new PostPhaseBarrier(2);
+
+        False(await barrier.SignalAndWaitAsync(TimeSpan.Zero, TestToken));
+        Equal(0L, barrier.CurrentPhaseNumber);
+        Equal(0, barrier.PostPhaseCalls);
+        Equal(1L, barrier.ParticipantsRemaining);
+    }
+}
+
+file sealed class PostPhaseBarrier(long participantCount) : AsyncBarrier(participantCount)
+{
+    public int PostPhaseCalls;
+
+    protected override ValueTask PostPhase(long phase)
+    {
+        Interlocked.Increment(ref PostPhaseCalls);
+        return ValueTask.CompletedTask;
+    }
 }

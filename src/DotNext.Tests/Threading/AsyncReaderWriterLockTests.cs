@@ -1,4 +1,4 @@
-﻿using static System.Threading.Timeout;
+using static System.Threading.Timeout;
 
 namespace DotNext.Threading;
 
@@ -348,5 +348,38 @@ public sealed partial class AsyncReaderWriterLockTests : Test
             TestToken);
 
         True(l.TryEnterWriteLock(TimeSpan.Zero, TestToken));
+    }
+
+    [Fact]
+    public static void DowngradeFromReadLockThrowsWithoutCorruptingState()
+    {
+        using var l = new AsyncReaderWriterLock();
+        True(l.TryEnterReadLock());
+
+        Throws<SynchronizationLockException>(l.DowngradeFromWriteLock);
+        True(l.IsReadLockHeld);
+        False(l.IsWriteLockHeld);
+        Equal(1L, l.CurrentReadCount);
+
+        l.Release();
+        False(l.IsReadLockHeld);
+    }
+
+    [Fact]
+    public static async Task UpgradeToWriteLockAsyncDuringGracefulDispose()
+    {
+        using var l = new AsyncReaderWriterLock();
+        await l.EnterReadLockAsync(TestToken);
+        await l.EnterReadLockAsync(TestToken);
+
+        var disposeTask = l.DisposeAsync();
+        False(disposeTask.IsCompleted);
+
+        await ThrowsAnyAsync<ObjectDisposedException>(l.UpgradeToWriteLockAsync(TestToken).AsTask);
+        Equal(1L, l.CurrentReadCount);
+        False(disposeTask.IsCompleted);
+
+        l.Release();
+        await disposeTask.AsTask().WaitAsync(DefaultTimeout, TestToken);
     }
 }

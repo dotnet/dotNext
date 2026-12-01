@@ -54,6 +54,9 @@ partial class QueuedSynchronizer
             {
                 scope = new(ref waitQueue);
                 DrainWaitQueue(ref scope);
+
+                if (IsDisposing && IsReadyToDispose)
+                    Dispose(true);
             }
             else
             {

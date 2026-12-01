@@ -142,6 +142,18 @@ public sealed class AsyncTriggerTests : Test
         True(trigger.Signal());
         await waiter;
     }
+
+    [Fact]
+    public static async Task SignalAndWaitWithEmptyQueueNoThrow()
+    {
+        using var trigger = new AsyncTrigger();
+
+        var waiter = trigger.SignalAndWaitAsync(resumeAll: false, throwOnEmptyQueue: false, TestToken);
+        False(waiter.IsCompleted);
+
+        True(trigger.Signal());
+        await waiter.AsTask().WaitAsync(DefaultTimeout, TestToken);
+    }
 }
 
 // returns false on the first check only, as if the condition became true right after it
