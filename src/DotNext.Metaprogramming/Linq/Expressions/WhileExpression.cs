@@ -21,7 +21,6 @@ public sealed class WhileExpression : CustomExpression, ILoopLabels
 
     internal WhileExpression(Expression test, LabelTarget? continueLabel, LabelTarget? breakLabel, bool checkConditionFirst)
     {
-        ArgumentNullException.ThrowIfNull(test);
         if (test.Type != typeof(bool))
             throw new ArgumentException(ExceptionMessages.ExpressionTypeExpected<bool>(), nameof(test));
         Test = test;
@@ -45,6 +44,7 @@ public sealed class WhileExpression : CustomExpression, ILoopLabels
     /// <returns>The constructed loop expression.</returns>
     public static WhileExpression Create(Expression test, Statement body, bool checkConditionFirst)
     {
+        ArgumentNullException.ThrowIfNull(body);
         var result = new WhileExpression(test, checkConditionFirst);
         result.Body = body(result.ContinueLabel, result.BreakLabel);
         return result;
@@ -94,7 +94,14 @@ public sealed class WhileExpression : CustomExpression, ILoopLabels
     /// </summary>
     /// <param name="body">The body of the loop.</param>
     /// <returns>Updated loop expression.</returns>
-    public WhileExpression Update(Expression body) => new(Test, conditionFirst) { Body = body };
+    public WhileExpression Update(Expression body)
+    {
+        ArgumentNullException.ThrowIfNull(body);
+
+        return ReferenceEquals(body, Body)
+            ? this
+            : new(Test, ContinueLabel, BreakLabel, conditionFirst) { Body = body };
+    }
 
     /// <summary>
     /// Translates this expression into predefined set of expressions
