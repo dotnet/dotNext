@@ -276,6 +276,7 @@ public partial struct MemoryOwner<T> : IMemoryOwner<T>, ISupplier<Memory<T>>, IS
         }
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal void EnsureAtLeastLength(int value)
     {
         if (length < value)
