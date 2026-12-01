@@ -1,4 +1,4 @@
-using System.Collections;
+﻿using System.Collections;
 
 namespace DotNext.Reflection;
 
@@ -8,6 +8,8 @@ public sealed class CollectionTypeTests : Test
     public static void GetItemTypeTest()
     {
         Equal(typeof(long), typeof(long[]).ItemType);
+        Equal(typeof(int*), typeof(int*[]).ItemType);
+        Equal(typeof(int), typeof(int[,]).ItemType);
         Equal(typeof(bool), typeof(IList<bool>).ItemType);
         Equal(typeof(object), typeof(IEnumerable).ItemType);
         Equal(typeof(int), typeof(IAsyncEnumerable<int>).ItemType);
