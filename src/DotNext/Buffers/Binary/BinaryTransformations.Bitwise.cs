@@ -90,13 +90,13 @@ public static partial class BinaryTransformations
         where T : unmanaged
         => Transform<T, OnesComplementTransformation>(values);
 
-    private static void Transform<TTransformation>(ref byte x, int length)
+    private static void Transform<TTransformation>(ref byte x, nuint length)
         where TTransformation : struct, IUnaryTransformation<nuint>, IUnaryTransformation<Vector<byte>>
     {
         // iterate by Vector
         if (Vector.IsHardwareAccelerated)
         {
-            for (; length >= Vector<byte>.Count; length -= Vector<byte>.Count)
+            for (; length >= (uint)Vector<byte>.Count; length -= (uint)Vector<byte>.Count)
             {
                 TTransformation.Transform(Vector.LoadUnsafe(ref x)).StoreUnsafe(ref x);
 
@@ -105,41 +105,36 @@ public static partial class BinaryTransformations
         }
 
         // iterate by nuint.Size
-        for (; length >= UIntPtr.Size; length -= UIntPtr.Size)
+        for (; length >= (uint)nuint.Size; length -= (uint)nuint.Size)
         {
             Unsafe.WriteUnaligned(ref x, TTransformation.Transform(Unsafe.ReadUnaligned<nuint>(ref x)));
-            x = ref Unsafe.Add(ref x, UIntPtr.Size);
+            x = ref Unsafe.Add(ref x, nuint.Size);
         }
 
         // iterate by byte
-        for (; length > 0; length -= 1)
+        for (; length > 0; length--)
         {
             x = (byte)TTransformation.Transform(x);
             x = ref Unsafe.Add(ref x, 1);
         }
     }
 
-    private static unsafe void Transform<T, TTransformation>(Span<T> values)
+    private static void Transform<T, TTransformation>(Span<T> values)
         where T : unmanaged
         where TTransformation : struct, IUnaryTransformation<nuint>, IUnaryTransformation<Vector<byte>>
     {
-        for (int maxLength = Array.MaxLength / sizeof(T), count; !values.IsEmpty; values = values.Slice(count))
-        {
-            count = int.Min(maxLength, values.Length);
-
-            Transform<TTransformation>(
-                ref Unsafe.As<T, byte>(ref MemoryMarshal.GetReference(values)),
-                count * sizeof(T));
-        }
+        Transform<TTransformation>(
+            ref Unsafe.As<T, byte>(ref MemoryMarshal.GetReference(values)),
+            (nuint)(uint)values.Length * (uint)Unsafe.SizeOf<T>());
     }
 
-    private static void Transform<TTransformation>([In] ref byte x, ref byte y, int length)
+    private static void Transform<TTransformation>([In] ref byte x, ref byte y, nuint length)
         where TTransformation : struct, IBinaryTransformation<nuint>, IBinaryTransformation<Vector<byte>>
     {
         // iterate by Vector
         if (Vector.IsHardwareAccelerated)
         {
-            for (; length >= Vector<byte>.Count; length -= Vector<byte>.Count)
+            for (; length >= (uint)Vector<byte>.Count; length -= (uint)Vector<byte>.Count)
             {
                 TTransformation.Transform(Vector.LoadUnsafe(ref x), Vector.LoadUnsafe(ref y)).StoreUnsafe(ref y);
 
@@ -149,18 +144,18 @@ public static partial class BinaryTransformations
         }
 
         // iterate by nuint.Size
-        for (; length >= UIntPtr.Size; length -= UIntPtr.Size)
+        for (; length >= (uint)nuint.Size; length -= (uint)nuint.Size)
         {
             Unsafe.WriteUnaligned(
                 ref y,
                 TTransformation.Transform(Unsafe.ReadUnaligned<nuint>(ref x), Unsafe.ReadUnaligned<nuint>(ref y)));
 
-            x = ref Unsafe.Add(ref x, UIntPtr.Size);
-            y = ref Unsafe.Add(ref y, UIntPtr.Size);
+            x = ref Unsafe.Add(ref x, nuint.Size);
+            y = ref Unsafe.Add(ref y, nuint.Size);
         }
 
         // iterate by byte
-        for (; length > 0; length -= 1)
+        for (; length > 0; length--)
         {
             y = (byte)TTransformation.Transform(x, y);
             x = ref Unsafe.Add(ref x, 1);
@@ -168,19 +163,14 @@ public static partial class BinaryTransformations
         }
     }
 
-    private static unsafe void Transform<T, TTransformation>(ReadOnlySpan<T> x, Span<T> y)
+    private static void Transform<T, TTransformation>(ReadOnlySpan<T> x, Span<T> y)
         where T : unmanaged
         where TTransformation : struct, IBinaryTransformation<nuint>, IBinaryTransformation<Vector<byte>>
     {
-        for (int maxLength = Array.MaxLength / sizeof(T), count; !x.IsEmpty; x = x.Slice(count), y = y.Slice(count))
-        {
-            count = int.Min(maxLength, x.Length);
-
-            Transform<TTransformation>(
-                ref Unsafe.As<T, byte>(ref MemoryMarshal.GetReference(x)),
-                ref Unsafe.As<T, byte>(ref MemoryMarshal.GetReference(y)),
-                count * sizeof(T));
-        }
+        Transform<TTransformation>(
+            ref Unsafe.As<T, byte>(ref MemoryMarshal.GetReference(x)),
+            ref Unsafe.As<T, byte>(ref MemoryMarshal.GetReference(y)),
+            (nuint)(uint)x.Length * (uint)Unsafe.SizeOf<T>());
     }
 
     private readonly struct BitwiseAndTransformation : IBinaryTransformation<nuint>, IBinaryTransformation<Vector<byte>>
