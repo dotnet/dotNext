@@ -273,7 +273,7 @@ internal sealed class PersistentChannelReader<T> : ChannelReader<T>, IChannelInf
                 // commit previous read
                 if (offset >= 0L)
                 {
-                    await reader.EndReadAsync(offset).ConfigureAwait(false);
+                    await reader.EndReadAsync(offset, CancellationToken.None).ConfigureAwait(false);
                     IChannel.ReadRateMeter.Add(1, reader.reader.MeasurementTags);
                     offset = long.MinValue;
                 }
