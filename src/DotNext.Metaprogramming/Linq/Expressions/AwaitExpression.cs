@@ -21,6 +21,7 @@ public sealed class AwaitExpression : CustomExpression
     /// </summary>
     /// <param name="expression">An expression providing asynchronous result in the form or <see cref="Task"/> or any other TAP pattern.</param>
     /// <param name="configureAwait"><see langword="true"/> to call <see cref="Task.ConfigureAwait(bool)"/> with <see langword="false"/> argument.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="expression"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException">Passed expression doesn't implement TAP pattern.</exception>
     [DynamicDependency(DynamicallyAccessedMemberTypes.PublicMethods, typeof(Task))]
     [DynamicDependency(DynamicallyAccessedMemberTypes.PublicMethods, typeof(Task<>))]
@@ -32,19 +33,21 @@ public sealed class AwaitExpression : CustomExpression
     [DynamicDependency(DynamicallyAccessedMemberTypes.PublicMethods, typeof(ValueTaskAwaiter<>))]
     public AwaitExpression(Expression expression, bool configureAwait = false)
     {
+        ArgumentNullException.ThrowIfNull(expression);
+
         const BindingFlags publicInstanceMethod = BindingFlags.Public | BindingFlags.Instance;
         if (configureAwait)
         {
-            MethodInfo? configureMethod = expression.Type.GetMethod(nameof(Task.ConfigureAwait), publicInstanceMethod, Type.DefaultBinder, [typeof(bool)], modifiers: null);
+            MethodInfo? configureMethod = expression.Type.GetMethod(nameof(Task.ConfigureAwait), 0, publicInstanceMethod, Type.DefaultBinder, [typeof(bool)], modifiers: null);
             if (configureMethod is not null)
                 expression = expression.Call(configureMethod, false.Quoted);
         }
 
         // expression type must have type with GetAwaiter() method
-        MethodInfo? getAwaiter = expression.Type.GetMethod(nameof(Task.GetAwaiter), publicInstanceMethod, Type.DefaultBinder, [], modifiers: null);
-        GetAwaiter = expression.Call(getAwaiter ?? throw new ArgumentException(ExceptionMessages.MissingGetAwaiterMethod(expression.Type)));
-        getAwaiter = GetAwaiter.Type.GetMethod(nameof(TaskAwaiter.GetResult), publicInstanceMethod, Type.DefaultBinder, [], modifiers: null);
-        GetResultMethod = getAwaiter ?? throw new ArgumentException(ExceptionMessages.MissingGetResultMethod(GetAwaiter.Type));
+        MethodInfo? getAwaiter = expression.Type.GetMethod(nameof(Task.GetAwaiter), 0, publicInstanceMethod, Type.DefaultBinder, [], modifiers: null);
+        GetAwaiter = expression.Call(getAwaiter ?? throw new ArgumentException(ExceptionMessages.MissingGetAwaiterMethod(expression.Type), nameof(expression)));
+        getAwaiter = GetAwaiter.Type.GetMethod(nameof(TaskAwaiter.GetResult), 0, publicInstanceMethod, Type.DefaultBinder, [], modifiers: null);
+        GetResultMethod = getAwaiter ?? throw new ArgumentException(ExceptionMessages.MissingGetResultMethod(GetAwaiter.Type), nameof(expression));
     }
 
     internal ParameterExpression NewAwaiterHolder()
