@@ -23,6 +23,15 @@ public sealed class UsingExpression : CustomExpression
     private readonly BinaryExpression? assignment;
     private readonly bool? configureAwait;  // null for synchronous expression
 
+    private UsingExpression(ParameterExpression resource, BinaryExpression? assignment, MethodInfo disposeMethod, bool? configureAwait, Expression body)
+    {
+        Resource = resource;
+        this.assignment = assignment;
+        this.disposeMethod = disposeMethod;
+        this.configureAwait = configureAwait;
+        Body = body;
+    }
+
     internal UsingExpression(Expression resource)
     {
         disposeMethod = resource.Type.DisposeMethod ?? throw new ArgumentException(ExceptionMessages.DisposePatternExpected(resource.Type), nameof(resource));
@@ -61,6 +70,9 @@ public sealed class UsingExpression : CustomExpression
     /// <returns>The constructed expression.</returns>
     public static UsingExpression Create(Expression resource, Statement body)
     {
+        ArgumentNullException.ThrowIfNull(resource);
+        ArgumentNullException.ThrowIfNull(body);
+
         var result = new UsingExpression(resource);
         result.Body = body(result.Resource);
         return result;
@@ -76,6 +88,9 @@ public sealed class UsingExpression : CustomExpression
     /// <seealso cref="IsAwaitable"/>
     public static UsingExpression Create(Expression resource, bool configureAwait, Statement body)
     {
+        ArgumentNullException.ThrowIfNull(resource);
+        ArgumentNullException.ThrowIfNull(body);
+
         var result = new UsingExpression(resource, configureAwait);
         result.Body = body(result.Resource);
         return result;
@@ -88,7 +103,12 @@ public sealed class UsingExpression : CustomExpression
     /// <param name="body">The body of the statement.</param>
     /// <returns>The constructed expression.</returns>
     public static UsingExpression Create(Expression resource, Expression body)
-        => new(resource) { Body = body };
+    {
+        ArgumentNullException.ThrowIfNull(resource);
+        ArgumentNullException.ThrowIfNull(body);
+
+        return new(resource) { Body = body };
+    }
 
     /// <summary>
     /// Creates a block of code associated with asynchronously disposable resource.
@@ -99,7 +119,12 @@ public sealed class UsingExpression : CustomExpression
     /// <returns>The constructed expression.</returns>
     /// <seealso cref="IsAwaitable"/>
     public static UsingExpression Create(Expression resource, bool configureAwait, Expression body)
-        => new(resource, configureAwait) { Body = body };
+    {
+        ArgumentNullException.ThrowIfNull(resource);
+        ArgumentNullException.ThrowIfNull(body);
+
+        return new(resource, configureAwait) { Body = body };
+    }
 
     /// <summary>
     /// Indicates that this <c>using</c> block is asynchronous.
@@ -131,14 +156,7 @@ public sealed class UsingExpression : CustomExpression
     /// <param name="body">The new body of this expression.</param>
     /// <returns>Updated expression.</returns>
     public UsingExpression Update(Expression body)
-    {
-        var resource = assignment?.Right ?? Resource;
-        var result = this.configureAwait is { } configureAwait
-            ? new UsingExpression(resource, configureAwait)
-            : new UsingExpression(resource);
-        result.Body = body;
-        return result;
-    }
+        => ReferenceEquals(body, Body) ? this : new(Resource, assignment, disposeMethod, configureAwait, body);
 
     /// <summary>
     /// Translates this expression into predefined set of expressions
@@ -151,6 +169,11 @@ public sealed class UsingExpression : CustomExpression
         if (this.configureAwait is { } configureAwait)
         {
             disposeCall = disposeCall.Await(configureAwait);
+        }
+
+        if (!Resource.Type.IsValueType)
+        {
+            disposeCall = IfThen(Resource.IsNotNull, disposeCall);
         }
 
         return assignment is null ?
