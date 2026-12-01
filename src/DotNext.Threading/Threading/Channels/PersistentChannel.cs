@@ -11,7 +11,7 @@ using IO;
 /// </summary>
 /// <typeparam name="TInput">Specifies the type of data that may be written to the channel.</typeparam>
 /// <typeparam name="TOutput">Specifies the type of data that may be read from the channel.</typeparam>
-public abstract class PersistentChannel<TInput, TOutput> : Channel<TInput, TOutput>, IChannelWriter<TInput>, IChannelReader<TOutput>, IDisposable
+public abstract class PersistentChannel<TInput, TOutput> : Channel<TInput, TOutput>, IChannelWriter<TInput>, IChannelReader<TOutput>
     where TInput : notnull
     where TOutput : notnull
 {
@@ -146,9 +146,8 @@ public abstract class PersistentChannel<TInput, TOutput> : Channel<TInput, TOutp
     void IChannel.GetOrCreatePartition(ChannelCursor state, [NotNull] ref Partition? partition, in FileStreamFactory factory, bool deleteOnDispose)
     {
         var partitionNumber = state.Position / maxCount;
-        var p = partition;
 
-        if (p is null)
+        if (partition is not { } p)
         {
             if (deleteOnDispose && partitionNumber > 0L)
             {
