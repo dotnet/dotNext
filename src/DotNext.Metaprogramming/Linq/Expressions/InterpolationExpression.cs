@@ -51,8 +51,12 @@ public sealed partial class InterpolationExpression : CustomExpression
     /// </summary>
     /// <param name="str">Formatting pattern and actual arguments.</param>
     /// <returns>String interpolation expression.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="str"/> is <see langword="null"/>.</exception>
     public static InterpolationExpression FormattableString(FormattableString str)
-        => new(str, Kind.FormattableString);
+    {
+        ArgumentNullException.ThrowIfNull(str);
+        return new(str, Kind.FormattableString);
+    }
 
     /// <summary>
     /// Returns string interpolation expression which produces
@@ -61,8 +65,12 @@ public sealed partial class InterpolationExpression : CustomExpression
     /// <param name="str">Formatting pattern and actual arguments.</param>
     /// <param name="formatProvider">The expression of type <see cref="IFormatProvider"/>.</param>
     /// <returns>String interpolation expression.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="str"/> is <see langword="null"/>.</exception>
     public static InterpolationExpression PlainString(FormattableString str, Expression? formatProvider = null)
-        => new(str, Kind.PlainString, formatProvider);
+    {
+        ArgumentNullException.ThrowIfNull(str);
+        return new(str, Kind.PlainString, formatProvider);
+    }
 
     /// <summary>
     /// Returns a collection that contains one or more objects to format.
@@ -93,6 +101,9 @@ public sealed partial class InterpolationExpression : CustomExpression
         _ => typeof(void),
     };
 
+    private static Expression Box(Expression arg)
+        => arg.Type.IsValueType ? Convert(arg, typeof(object)) : arg;
+
     [DynamicDependency(DynamicallyAccessedMemberTypes.PublicMethods, typeof(string))]
     private Expression MakePlainString()
     {
@@ -100,29 +111,37 @@ public sealed partial class InterpolationExpression : CustomExpression
         switch (arguments.LongLength)
         {
             case 0:
-                return Constant(Format);
-            case 1:
-                var formatMethod = typeof(string).GetMethod(nameof(string.Format), [typeof(IFormatProvider), typeof(string), typeof(object)]);
+                if (Format.IndexOfAny(['{', '}']) < 0)
+                    return Constant(Format);
+
+                var formatMethod = typeof(string).GetMethod(nameof(string.Format), [typeof(IFormatProvider), typeof(string), typeof(object[])]);
                 Debug.Assert(formatMethod is not null);
-                return Call(formatMethod, FormatProvider, Constant(Format), arguments[0]);
+                return Call(formatMethod, FormatProvider, Constant(Format), Constant(Array.Empty<object>()));
+            case 1:
+                formatMethod = typeof(string).GetMethod(nameof(string.Format), [typeof(IFormatProvider), typeof(string), typeof(object)]);
+                Debug.Assert(formatMethod is not null);
+                return Call(formatMethod, FormatProvider, Constant(Format), Box(arguments[0]));
             case 2:
                 formatMethod = typeof(string).GetMethod(nameof(string.Format), [typeof(IFormatProvider), typeof(string), typeof(object), typeof(object)]);
                 Debug.Assert(formatMethod is not null);
-                return Call(formatMethod, FormatProvider, Constant(Format), FormatProvider, arguments[0], arguments[1]);
+                return Call(formatMethod, FormatProvider, Constant(Format), Box(arguments[0]), Box(arguments[1]));
             case 3:
                 formatMethod = typeof(string).GetMethod(nameof(string.Format), [typeof(IFormatProvider), typeof(string), typeof(object), typeof(object), typeof(object)]);
                 Debug.Assert(formatMethod is not null);
-                return Call(formatMethod, FormatProvider, Constant(Format), FormatProvider, arguments[0], arguments[1], arguments[2]);
+                return Call(formatMethod, FormatProvider, Constant(Format), Box(arguments[0]), Box(arguments[1]), Box(arguments[2]));
             default:
                 formatMethod = typeof(string).GetMethod(nameof(string.Format), [typeof(IFormatProvider), typeof(string), typeof(object[])]);
                 Debug.Assert(formatMethod is not null);
-                return Call(formatMethod, FormatProvider, Constant(Format), FormatProvider, NewArrayInit(typeof(object), arguments));
+                return Call(formatMethod, FormatProvider, Constant(Format), NewArrayInit(typeof(object), Array.ConvertAll(arguments, Box)));
         }
     }
 
     [DynamicDependency(DynamicallyAccessedMemberTypes.PublicMethods, typeof(FormattableStringFactory))]
     private MethodCallExpression MakeFormattableString()
-        => typeof(FormattableStringFactory).CallStatic(nameof(FormattableStringFactory.Create), Constant(Format), NewArrayInit(typeof(object), arguments));
+        => typeof(FormattableStringFactory).CallStatic(
+            nameof(FormattableStringFactory.Create),
+            Constant(Format),
+            NewArrayInit(typeof(object), Array.ConvertAll(arguments, Box)));
 
     /// <summary>
     /// Translates this expression into predefined set of expressions
