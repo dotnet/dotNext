@@ -33,8 +33,10 @@ public sealed class AsyncResultExpression : CustomExpression
     /// </summary>
     /// <param name="result">An expression representing result to be returned from asynchronous lambda function.</param>
     /// <param name="valueTask"><see langword="true"/>, to represent the result as <see cref="ValueTask"/> or <see cref="ValueTask{TResult}"/>.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="result"/> is <see langword="null"/>.</exception>
     public AsyncResultExpression(Expression result, bool valueTask)
     {
+        ArgumentNullException.ThrowIfNull(result);
         AsyncResult = result;
         taskType = new TaskType(result.Type, valueTask);
     }
