@@ -1,6 +1,5 @@
 using System.Linq.Expressions;
 using System.Reflection;
-using Debug = System.Diagnostics.Debug;
 
 namespace DotNext.Linq.Expressions;
 
@@ -19,8 +18,12 @@ public sealed class ItemIndexExpression : CustomExpression
     /// </summary>
     public static readonly ItemIndexExpression Last;
 
+    private static readonly ConstructorInfo IndexCtor;
+
     static ItemIndexExpression()
     {
+        IndexCtor = typeof(Index).GetConstructor([typeof(int), typeof(bool)])!;
+
         var zero = Constant(0);
         First = new ItemIndexExpression(zero);
         Last = new ItemIndexExpression(zero, true);
@@ -33,15 +36,20 @@ public sealed class ItemIndexExpression : CustomExpression
     /// </summary>
     /// <param name="value">The index value.</param>
     /// <param name="fromEnd">A boolean indicating if the index is from the start (<see langword="false"/>) or from the end (<see langword="true"/>) of a collection.</param>
-    /// <exception cref="ArgumentException">Type of <paramref name="value"/> should be <see cref="int"/>, <see cref="short"/>, <see cref="byte"/> or <see cref="sbyte"/>.</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="value"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException">Type of <paramref name="value"/> should be <see cref="int"/>, <see cref="short"/>, <see cref="ushort"/>, <see cref="byte"/>, or <see cref="sbyte"/>.</exception>
     public ItemIndexExpression(Expression value, bool fromEnd = false)
     {
-        conversionRequired = Type.GetTypeCode(value.Type) switch
-        {
-            TypeCode.Byte or TypeCode.SByte or TypeCode.Int16 or TypeCode.UInt16 => true,
-            TypeCode.Int32 => false,
-            _ => throw new ArgumentException(ExceptionMessages.ExpressionTypeExpected<int>(), nameof(value))
-        };
+        ArgumentNullException.ThrowIfNull(value);
+
+        conversionRequired = !value.Type.IsEnum
+            ? Type.GetTypeCode(value.Type) switch
+            {
+                TypeCode.Byte or TypeCode.SByte or TypeCode.Int16 or TypeCode.UInt16 => true,
+                TypeCode.Int32 => false,
+                _ => throw new ArgumentException(ExceptionMessages.ExpressionTypeExpected<int>(), nameof(value)),
+            }
+            : throw new ArgumentException(ExceptionMessages.ExpressionTypeExpected<int>(), nameof(value));
 
         IsFromEnd = fromEnd;
         Value = value;
@@ -60,7 +68,7 @@ public sealed class ItemIndexExpression : CustomExpression
     public bool IsFromEnd { get; }
 
     /// <summary>
-    /// Gets result type of asynchronous operation.
+    /// Gets the type of this expression, which is always <see cref="Index"/>.
     /// </summary>
     public override Type Type => typeof(Index);
 
@@ -75,11 +83,7 @@ public sealed class ItemIndexExpression : CustomExpression
     /// </summary>
     /// <returns>Translated expression.</returns>
     public override Expression Reduce()
-    {
-        var ctor = typeof(Index).GetConstructor([typeof(int), typeof(bool)]);
-        Debug.Assert(ctor is not null);
-        return New(ctor, conversionRequired ? Convert(Value, typeof(int)) : Value, Constant(IsFromEnd));
-    }
+        => New(IndexCtor, conversionRequired ? Convert(Value, typeof(int)) : Value, Constant(IsFromEnd));
 
     /// <summary>
     /// Visit children expressions.
@@ -95,6 +99,6 @@ public sealed class ItemIndexExpression : CustomExpression
     internal ItemIndexExpression Visit(ExpressionVisitor visitor)
     {
         var expression = visitor.Visit(this);
-        return expression is ItemIndexExpression index ? index : new(expression);
+        return expression as ItemIndexExpression ?? new(expression);
     }
 }
