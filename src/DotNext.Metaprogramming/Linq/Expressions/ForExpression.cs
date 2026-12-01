@@ -122,8 +122,10 @@ public sealed class ForExpression : CustomExpression, ILoopLabels
         ForExpression ISupplier<ForExpression>.Invoke() => Build();
     }
 
-    internal ForExpression(Expression initialization, LabelTarget continueLabel, LabelTarget breakLabel, LoopBuilder.Condition condition)
+    internal ForExpression(Expression initialization, LabelTarget? continueLabel, LabelTarget? breakLabel, LoopBuilder.Condition condition)
     {
+        ArgumentNullException.ThrowIfNull(initialization);
+        ArgumentNullException.ThrowIfNull(condition);
         Initialization = initialization;
         LoopVar = Variable(initialization.Type, "loop_var");
         Test = condition(LoopVar);
@@ -144,7 +146,12 @@ public sealed class ForExpression : CustomExpression, ILoopLabels
     /// </summary>
     /// <param name="initialization">Loop variable initialization expression.</param>
     /// <returns>A new instance of builder.</returns>
-    public static LoopBuilder Builder(Expression initialization) => new(initialization);
+    public static LoopBuilder Builder(Expression initialization)
+    {
+        ArgumentNullException.ThrowIfNull(initialization);
+
+        return new(initialization);
+    }
 
     /// <summary>
     /// Represents condition of the loop continuation.
