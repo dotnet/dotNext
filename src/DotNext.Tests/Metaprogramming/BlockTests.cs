@@ -197,4 +197,35 @@ public sealed class BlockTests : Test
         Equal(42L, await lambda(disposable));
         True(disposable.IsDisposed);
     }
+
+    [Fact]
+    public static void UsingExpressionUpdateAndNullResourceTest()
+    {
+        var expr = UsingExpression.Create(
+            System.Linq.Expressions.Expression.New(typeof(DisposableClass)),
+            static resource => resource.Property(nameof(DisposableClass.IsDisposed)));
+
+        Same(expr, expr.Update(expr.Body));
+
+        var updated = expr.Update(System.Linq.Expressions.Expression.Not(expr.Resource.Property(nameof(DisposableClass.IsDisposed))));
+        var compiled = System.Linq.Expressions.Expression.Lambda<Func<bool>>(updated).Compile();
+        True(compiled());
+
+        var nullLambda = System.Linq.Expressions.Expression.Lambda<Action>(
+            UsingExpression.Create(
+                System.Linq.Expressions.Expression.Constant(null, typeof(DisposableClass)),
+                System.Linq.Expressions.Expression.Empty())).Compile();
+        nullLambda();
+    }
+
+    [Fact]
+    public static void WithExpressionUpdateTest()
+    {
+        var expr = WithExpression.Create(40.Quoted, static scopeVar => scopeVar + 1.Quoted);
+        Same(expr, expr.Update(expr.Body));
+
+        var updated = expr.Update(expr.Variable + 2.Quoted);
+        var compiled = System.Linq.Expressions.Expression.Lambda<Func<int>>(updated).Compile();
+        Equal(42, compiled());
+    }
 }
