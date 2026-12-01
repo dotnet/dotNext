@@ -1,4 +1,4 @@
-﻿namespace DotNext.IO;
+namespace DotNext.IO;
 
 public sealed class StreamSegmentTests : Test
 {

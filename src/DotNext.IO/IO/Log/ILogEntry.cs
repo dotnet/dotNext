@@ -1,4 +1,4 @@
-﻿namespace DotNext.IO.Log;
+namespace DotNext.IO.Log;
 
 /// <summary>
 /// Represents log entry in the audit trail.

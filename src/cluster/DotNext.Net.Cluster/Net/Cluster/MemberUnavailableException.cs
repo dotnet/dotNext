@@ -1,4 +1,4 @@
-﻿namespace DotNext.Net.Cluster;
+namespace DotNext.Net.Cluster;
 
 /// <summary>
 /// Indicates that remote member cannot be replicated because it is unreachable through the network.

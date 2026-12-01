@@ -1,4 +1,4 @@
-﻿using System.Numerics;
+using System.Numerics;
 using System.Threading.Channels;
 
 namespace DotNext.Threading.Channels;

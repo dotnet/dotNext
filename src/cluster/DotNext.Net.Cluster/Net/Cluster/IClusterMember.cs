@@ -1,4 +1,4 @@
-﻿namespace DotNext.Net.Cluster;
+namespace DotNext.Net.Cluster;
 
 using Collections.Specialized;
 

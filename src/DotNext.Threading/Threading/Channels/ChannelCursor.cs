@@ -1,4 +1,4 @@
-﻿using System.Runtime.CompilerServices;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using BinaryPrimitives = System.Buffers.Binary.BinaryPrimitives;
 using SafeFileHandle = Microsoft.Win32.SafeHandles.SafeFileHandle;

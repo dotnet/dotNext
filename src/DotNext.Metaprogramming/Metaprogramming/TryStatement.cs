@@ -1,4 +1,4 @@
-﻿namespace DotNext.Metaprogramming;
+namespace DotNext.Metaprogramming;
 
 internal sealed class TryStatement : Statement, ILexicalScope<TryBuilder, Action>
 {

@@ -1,4 +1,4 @@
-﻿namespace DotNext.Diagnostics;
+namespace DotNext.Diagnostics;
 
 public sealed class TimestampTests : Test
 {

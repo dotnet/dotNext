@@ -1,4 +1,4 @@
-﻿using Enumerable = System.Linq.Enumerable;
+using Enumerable = System.Linq.Enumerable;
 
 namespace DotNext.Collections.Generic;
 

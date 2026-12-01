@@ -1,4 +1,4 @@
-﻿using System.Buffers;
+using System.Buffers;
 using static System.Runtime.CompilerServices.Unsafe;
 
 namespace DotNext.Buffers;

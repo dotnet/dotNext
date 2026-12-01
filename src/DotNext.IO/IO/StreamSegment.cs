@@ -1,4 +1,4 @@
-﻿namespace DotNext.IO;
+namespace DotNext.IO;
 
 using Buffers;
 

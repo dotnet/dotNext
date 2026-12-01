@@ -1,4 +1,4 @@
-﻿using static System.Globalization.CultureInfo;
+using static System.Globalization.CultureInfo;
 
 namespace DotNext.IO;
 

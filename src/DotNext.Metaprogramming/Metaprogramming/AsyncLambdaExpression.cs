@@ -1,4 +1,4 @@
-﻿using System.Linq.Expressions;
+using System.Linq.Expressions;
 using DotNext.Reflection;
 
 namespace DotNext.Metaprogramming;

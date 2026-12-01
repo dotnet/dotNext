@@ -1,4 +1,4 @@
-﻿namespace DotNext.IO;
+namespace DotNext.IO;
 
 internal sealed class SyncWriterStream<TOutput>(TOutput output) : WriterStream<TOutput>(output)
     where TOutput : IConsumer<ReadOnlySpan<byte>>, IFlushable
