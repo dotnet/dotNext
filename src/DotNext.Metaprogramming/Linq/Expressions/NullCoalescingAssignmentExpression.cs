@@ -12,6 +12,7 @@ public sealed class NullCoalescingAssignmentExpression : CustomExpression
     {
         ArgumentNullException.ThrowIfNull(left);
         ArgumentNullException.ThrowIfNull(right);
+
         if (!left.Type.IsAssignableFrom(right.Type))
             throw new ArgumentException(ExceptionMessages.ExpressionTypeExpected(left.Type), nameof(right));
 
@@ -63,7 +64,7 @@ public sealed class NullCoalescingAssignmentExpression : CustomExpression
     public Expression Right { get; }
 
     /// <summary>
-    /// Gets result type of asynchronous operation.
+    /// Gets the type of this expression.
     /// </summary>
     public override Type Type => Left.Type;
 
@@ -78,19 +79,43 @@ public sealed class NullCoalescingAssignmentExpression : CustomExpression
             return Left;
 
         if (Left is ParameterExpression localVar)
-            return Build(localVar, Right);
+            return Coalesce(localVar, Assign(localVar, Right));
+
+        var temps = new List<ParameterExpression>();
+        var statements = new List<Expression>();
+        var target = Left switch
+        {
+            MemberExpression { Expression: { } expr } member => member.Update(Spill(expr, temps, statements)),
+            IndexExpression index => SpillIndex(index, temps, statements),
+            _ => Left,
+        };
 
         localVar = Variable(Left.Type);
+        temps.Add(localVar);
+        statements.Add(Assign(localVar, target));
+        statements.Add(Coalesce(localVar, Assign(target, Right)));
+        return Block(Left.Type, temps, statements);
 
-        return Block(
-            Left.Type,
-            [localVar],
-            Assign(localVar, Left),
-            Assign(Left, Build(localVar, Right)),
-            localVar);
+        static Expression Spill(Expression expr, List<ParameterExpression> temps, List<Expression> statements)
+        {
+            if (expr is ParameterExpression or ConstantExpression)
+                return expr;
 
-        static Expression Build(ParameterExpression left, Expression right)
-            => Coalesce(left, Assign(left, right));
+            var temp = Variable(expr.Type);
+            temps.Add(temp);
+            statements.Add(Assign(temp, expr));
+            return temp;
+        }
+
+        static IndexExpression SpillIndex(IndexExpression index, List<ParameterExpression> temps, List<Expression> statements)
+        {
+            var obj = index.Object is null ? null! : Spill(index.Object, temps, statements);
+            var args = new Expression[index.Arguments.Count];
+            for (var i = 0; i < args.Length; i++)
+                args[i] = Spill(index.Arguments[i], temps, statements);
+
+            return index.Update(obj, args);
+        }
     }
 
     /// <summary>
