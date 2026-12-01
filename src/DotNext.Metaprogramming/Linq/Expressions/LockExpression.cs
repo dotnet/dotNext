@@ -1,5 +1,3 @@
-using System.Diagnostics;
-using System.Diagnostics.CodeAnalysis;
 using System.Linq.Expressions;
 using System.Reflection;
 
@@ -10,9 +8,24 @@ using Collections.Generic;
 /// <summary>
 /// Represents synchronized block of code.
 /// </summary>
-/// <see href="https://docs.microsoft.com/en-us/dotnet/csharp/language-reference/keywords/lock-statement">lock Statement.</see>
+/// <seealso href="https://docs.microsoft.com/en-us/dotnet/csharp/language-reference/keywords/lock-statement">lock Statement.</seealso>
 public sealed class LockExpression : CustomExpression
 {
+    private static readonly MethodInfo MonitorEnterMethod;
+    private static readonly MethodInfo MonitorExitMethod;
+    private static readonly MethodInfo LockEnterMethod;
+    private static readonly MethodInfo LockExitMethod;
+
+    static LockExpression()
+    {
+        MonitorEnterMethod = new Action<object>(Monitor.Enter).Method;
+        MonitorExitMethod = new Action<object>(Monitor.Exit).Method;
+
+        var tinyLock = new Lock();
+        LockEnterMethod = new Action(tinyLock.Enter).Method;
+        LockExitMethod = new Action(tinyLock.Exit).Method;
+    }
+
     /// <summary>
     /// Represents constructor of synchronized block of code.
     /// </summary>
@@ -24,15 +37,26 @@ public sealed class LockExpression : CustomExpression
 
     internal LockExpression(Expression syncRoot)
     {
+        ArgumentNullException.ThrowIfNull(syncRoot);
+        if (syncRoot.Type is { IsClass: false, IsInterface: false })
+            throw new ArgumentException(ExceptionMessages.ReferenceTypeExpected(syncRoot.Type), nameof(syncRoot));
+
         if (syncRoot is ParameterExpression syncVar)
         {
             SyncRoot = syncVar;
         }
         else
         {
-            SyncRoot = Variable(typeof(object), "syncRoot");
+            SyncRoot = Variable(syncRoot.Type, "syncRoot");
             assignment = Assign(SyncRoot, syncRoot);
         }
+    }
+
+    private LockExpression(ParameterExpression syncRoot, BinaryExpression? assignment, Expression body)
+    {
+        SyncRoot = syncRoot;
+        this.assignment = assignment;
+        Body = body;
     }
 
     /// <summary>
@@ -43,6 +67,7 @@ public sealed class LockExpression : CustomExpression
     /// <returns>The synchronized block of code.</returns>
     public static LockExpression Create(Expression syncRoot, Statement body)
     {
+        ArgumentNullException.ThrowIfNull(body);
         var result = new LockExpression(syncRoot);
         result.Body = body(result.SyncRoot);
         return result;
@@ -67,7 +92,7 @@ public sealed class LockExpression : CustomExpression
     /// </summary>
     public Expression Body
     {
-        get => field ?? Empty();
+        get => field ??= Empty();
         internal set;
     }
 
@@ -81,44 +106,28 @@ public sealed class LockExpression : CustomExpression
     /// </summary>
     /// <param name="body">The new body of the synchronized block of code.</param>
     /// <returns>Updated expression.</returns>
-    public LockExpression Update(Expression body) => new(assignment is null ? SyncRoot : assignment.Right)
-    {
-        Body = body,
-    };
+    public LockExpression Update(Expression body)
+        => ReferenceEquals(body, Body) ? this : new(SyncRoot, assignment, body);
 
     /// <summary>
     /// Translates this expression into predefined set of expressions
     /// using Lowering technique.
     /// </summary>
     /// <returns>Translated expression.</returns>
-    [DynamicDependency(DynamicallyAccessedMemberTypes.PublicMethods, typeof(Monitor))]
     public override Expression Reduce()
     {
-        MethodInfo? monitorEnter, monitorExit;
         MethodCallExpression monitorEnterCall, monitorExitCall;
         if (SyncRoot.Type == typeof(Lock))
         {
-            const BindingFlags flags = BindingFlags.Instance | BindingFlags.DeclaredOnly | BindingFlags.Public;
-            monitorEnter = typeof(Lock).GetMethod(nameof(Lock.Enter), flags, []);
-            monitorExit = typeof(Lock).GetMethod(nameof(Lock.Exit), flags, []);
-            Debug.Assert(monitorEnter is not null);
-            Debug.Assert(monitorExit is not null);
-
-            monitorEnterCall = Call(SyncRoot, monitorEnter);
-            monitorExitCall = Call(SyncRoot, monitorExit);
+            monitorEnterCall = Call(SyncRoot, LockEnterMethod);
+            monitorExitCall = Call(SyncRoot, LockExitMethod);
         }
         else
         {
-            const BindingFlags flags = BindingFlags.Static | BindingFlags.DeclaredOnly | BindingFlags.Public;
-            monitorEnter = typeof(Monitor).GetMethod(nameof(Monitor.Enter), flags, [typeof(object)]);
-            monitorExit = typeof(Monitor).GetMethod(nameof(Monitor.Exit), flags, [typeof(object)]);
-            Debug.Assert(monitorEnter is not null);
-            Debug.Assert(monitorExit is not null);
-
-            monitorEnterCall = Call(monitorEnter, SyncRoot);
-            monitorExitCall = Call(monitorExit, SyncRoot);
+            monitorEnterCall = Call(MonitorEnterMethod, SyncRoot);
+            monitorExitCall = Call(MonitorExitMethod, SyncRoot);
         }
-        
+
         var body = TryFinally(Body, monitorExitCall);
         return assignment is null ?
                 Block(monitorEnterCall, body) :

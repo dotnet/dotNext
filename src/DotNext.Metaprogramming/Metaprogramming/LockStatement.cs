@@ -12,8 +12,10 @@ internal sealed class LockStatement : Statement, ILexicalScope<LockExpression, A
 
     LockExpression ILexicalScope<LockExpression, Action>.Build(Action scope)
     {
+        var result = new LockExpression(syncRoot);
         scope();
-        return new LockExpression(syncRoot) { Body = Build() };
+        result.Body = Build();
+        return result;
     }
 
     LockExpression ILexicalScope<LockExpression, Action<ParameterExpression>>.Build(Action<ParameterExpression> scope)

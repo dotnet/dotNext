@@ -71,4 +71,6 @@ internal static class ExceptionMessages
     internal static string VariableNameIsNullOrEmpty => (string)Resources.Get();
 
     internal static string RecordTypeExpected(Type type) => Resources.Get().Format(type);
+
+    internal static string ReferenceTypeExpected(Type type) => Resources.Get().Format(type.FullName);
 }
