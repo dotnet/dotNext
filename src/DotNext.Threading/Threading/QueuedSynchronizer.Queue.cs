@@ -223,6 +223,8 @@ partial class QueuedSynchronizer
 
         public void SignalAll() => SignalAllCore(Result.True);
 
+        public void SignalAll(bool result) => SignalAllCore(result ? Result.True : Result.False);
+
         private void SignalAllCore<TValue>(TValue result, out bool signaled)
             where TValue : struct, IResultMonad<bool>
         {

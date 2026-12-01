@@ -35,10 +35,16 @@ public sealed class PersistentChannelOptions : ChannelOptions
     /// <summary>
     /// Gets or sets path used to store queue files.
     /// </summary>
+    /// <exception cref="ArgumentNullException"><paramref name="value"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException"><paramref name="value"/> is empty or contains only whitespace.</exception>
     public string Location
     {
         get => location;
-        set => location = value ?? throw new ArgumentNullException(nameof(value));
+        set
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(value);
+            location = value;
+        }
     }
 
     /// <summary>
@@ -57,10 +63,15 @@ public sealed class PersistentChannelOptions : ChannelOptions
     /// This property may help to avoid fragmentation of partition
     /// file on disk during writing.
     /// </remarks>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="value"/> is negative.</exception>
     public long InitialPartitionSize
     {
         get;
-        set;
+        set
+        {
+            ArgumentOutOfRangeException.ThrowIfNegative(value);
+            field = value;
+        }
     }
 
     /// <summary>

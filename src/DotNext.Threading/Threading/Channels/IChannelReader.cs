@@ -13,7 +13,7 @@ internal interface IChannelReader<T> : IChannel, IDisposable
 
     long WrittenCount { get; }
 
-    Task WaitToReadAsync(CancellationToken token);
+    ValueTask<bool> WaitToReadAsync(CancellationToken token);
 
     void RollbackRead();
 

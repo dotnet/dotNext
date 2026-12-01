@@ -1,8 +1,8 @@
 ﻿using System.Collections.Concurrent;
+using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
 using System.Threading.Channels;
-using Debug = System.Diagnostics.Debug;
 
 namespace DotNext.Threading.Channels;
 
@@ -15,6 +15,8 @@ internal sealed class PersistentChannelReader<T> : ChannelReader<T>, IChannelInf
 
     private interface IReadBuffer
     {
+        bool HasItem { get; }
+
         bool TryRead([MaybeNullWhen(false)] out T result);
 
         void Add(T item);
@@ -27,26 +29,41 @@ internal sealed class PersistentChannelReader<T> : ChannelReader<T>, IChannelInf
         [AllowNull]
         private T value;
 
-        private bool readyToRead;
+        private volatile bool readyToRead;
+
+        bool IReadBuffer.HasItem => readyToRead;
 
         void IReadBuffer.Add(T item)
         {
             value = item;
-            Volatile.Write(ref readyToRead, true);
+            readyToRead = true;
         }
 
         bool IReadBuffer.TryRead([MaybeNullWhen(false)] out T result)
         {
-            var success = Interlocked.TrueToFalse(ref readyToRead);
-            result = success ? value : default;
-            return success;
+            if (readyToRead)
+            {
+                result = value;
+                value = default;
+                readyToRead = false;
+                return true;
+            }
+
+            result = default;
+            return false;
         }
 
-        void IReadBuffer.Clear() => value = default;
+        void IReadBuffer.Clear()
+        {
+            value = default;
+            readyToRead = false;
+        }
     }
 
     private sealed class MultipleReadersBuffer : ConcurrentQueue<T>, IReadBuffer
     {
+        bool IReadBuffer.HasItem => !IsEmpty;
+
         void IReadBuffer.Add(T item) => Enqueue(item);
 
         bool IReadBuffer.TryRead([MaybeNullWhen(false)] out T result) => TryDequeue(out result);
@@ -55,10 +72,10 @@ internal sealed class PersistentChannelReader<T> : ChannelReader<T>, IChannelInf
     private readonly IReadBuffer buffer;
     private readonly FileStreamFactory fileFactory;
     private readonly IChannelReader<T> reader;
+    private readonly ChannelCursor cursor;
     private readonly bool reliableEnumeration;
     private AsyncLock readLock;
     private Partition? readTopic;
-    private ChannelCursor cursor;
 
     internal PersistentChannelReader(IChannelReader<T> reader, bool singleReader, bool reliableEnumeration)
     {
@@ -92,76 +109,99 @@ internal sealed class PersistentChannelReader<T> : ChannelReader<T>, IChannelInf
 
     public override bool CanCount => true;
 
-    public override int Count => checked((int)(reader.WrittenCount - Position));
+    public override int Count
+    {
+        get
+        {
+            var remaining = reader.WrittenCount - Position;
+            return remaining switch
+            {
+                <= 0L => 0,
+                >= int.MaxValue => int.MaxValue,
+                _ => (int)remaining,
+            };
+        }
+    }
 
     [MemberNotNull(nameof(readTopic))]
-    private void GetOrCreatePartition() => reader.GetOrCreatePartition(ref cursor, ref readTopic, fileFactory, true);
+    private void GetOrCreatePartition() => reader.GetOrCreatePartition(cursor, ref readTopic, in fileFactory, true);
 
     public override bool TryRead([MaybeNullWhen(false)] out T item)
     {
         var result = buffer.TryRead(out item);
-        IChannel.ReadRateMeter.Add(1, reader.MeasurementTags);
+        if (result)
+            IChannel.ReadRateMeter.Add(1, reader.MeasurementTags);
+
         return result;
     }
 
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
     public override async ValueTask<T> ReadAsync(CancellationToken token = default)
     {
-        var task = await Task.WhenAny(reader.WaitToReadAsync(token), reader.Completion).ConfigureAwait(false);
+        token.ThrowIfCancellationRequested();
 
-        // propagate exception if needed
-        await task.ConfigureAwait(false);
+        if (buffer.TryRead(out var result))
+        {
+            IChannel.ReadRateMeter.Add(1, reader.MeasurementTags);
+            return result;
+        }
 
-        // throw if completed
-        if (ReferenceEquals(task, reader.Completion))
+        if (!await reader.WaitToReadAsync(token).ConfigureAwait(false))
             throw new ChannelClosedException();
 
-        // lock and deserialize
-        T result;
-        using (await readLock.AcquireAsync(token).ConfigureAwait(false))
+        try
         {
-            GetOrCreatePartition();
-
-            // reset file cache
-            await readTopic.Stream.FlushAsync(token).ConfigureAwait(false);
-            result = await reader.DeserializeAsync(readTopic, token).ConfigureAwait(false);
-            await EndReadAsync(readTopic.Stream.Position, token).ConfigureAwait(false);
-        }
-
-        IChannel.ReadRateMeter.Add(1, reader.MeasurementTags);
-        return result;
-    }
-
-    [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
-    public override async ValueTask<bool> WaitToReadAsync(CancellationToken token = default)
-    {
-        bool result;
-        var task = await Task.WhenAny(reader.WaitToReadAsync(token), reader.Completion).ConfigureAwait(false);
-
-        // propagate exception if needed
-        await task.ConfigureAwait(false);
-
-        if (ReferenceEquals(task, reader.Completion))
-        {
-            result = false;
-        }
-        else
-        {
-            // lock and deserialize
             using (await readLock.AcquireAsync(token).ConfigureAwait(false))
             {
                 GetOrCreatePartition();
 
                 // reset file cache
                 await readTopic.Stream.FlushAsync(token).ConfigureAwait(false);
-                buffer.Add(await reader.DeserializeAsync(readTopic, token).ConfigureAwait(false));
+                result = await reader.DeserializeAsync(readTopic, token).ConfigureAwait(false);
                 await EndReadAsync(readTopic.Stream.Position, token).ConfigureAwait(false);
             }
 
-            result = true;
+            IChannel.ReadRateMeter.Add(1, reader.MeasurementTags);
+            return result;
         }
+        catch
+        {
+            RollbackRead();
+            throw;
+        }
+    }
 
-        return result;
+    [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+    public override async ValueTask<bool> WaitToReadAsync(CancellationToken token = default)
+    {
+        token.ThrowIfCancellationRequested();
+
+        if (buffer.HasItem)
+            return true;
+
+        if (!await reader.WaitToReadAsync(token).ConfigureAwait(false))
+            return false;
+
+        try
+        {
+            using (await readLock.AcquireAsync(token).ConfigureAwait(false))
+            {
+                GetOrCreatePartition();
+
+                // reset file cache
+                await readTopic.Stream.FlushAsync(token).ConfigureAwait(false);
+                var item = await reader.DeserializeAsync(readTopic, token).ConfigureAwait(false);
+                await EndReadAsync(readTopic.Stream.Position, token).ConfigureAwait(false);
+                buffer.Add(item);
+            }
+
+            return true;
+        }
+        catch
+        {
+            RollbackRead();
+            throw;
+        }
     }
 
     private ValueTask EndReadAsync(long offset, CancellationToken token = default)
@@ -172,26 +212,14 @@ internal sealed class PersistentChannelReader<T> : ChannelReader<T>, IChannelInf
     public override IAsyncEnumerable<T> ReadAllAsync(CancellationToken token = default)
         => reliableEnumeration ? new ReliableReader(this) { ProducerToken = token } : base.ReadAllAsync(token);
 
-    private void Dispose(bool disposing)
+    public void Dispose()
     {
-        if (disposing)
-        {
-            readTopic?.Dispose();
-            readTopic = null;
-            cursor.Dispose();
-            buffer.Clear();
-        }
-
+        readTopic?.Dispose();
+        readTopic = null;
+        cursor.Dispose();
+        buffer.Clear();
         readLock.Dispose();
     }
-
-    void IDisposable.Dispose()
-    {
-        Dispose(true);
-        GC.SuppressFinalize(this);
-    }
-
-    ~PersistentChannelReader() => Dispose(false);
 
     private sealed class ReliableReader : IAsyncEnumerable<T>
     {
@@ -243,35 +271,29 @@ internal sealed class PersistentChannelReader<T> : ChannelReader<T>, IChannelInf
                     readLock = await reader.readLock.AcquireAsync(token).ConfigureAwait(false);
 
                 // commit previous read
-                bool dryRun;
-                if (offset < 0L)
-                {
-                    dryRun = true;
-                }
-                else
+                if (offset >= 0L)
                 {
                     await reader.EndReadAsync(offset).ConfigureAwait(false);
                     IChannel.ReadRateMeter.Add(1, reader.reader.MeasurementTags);
-                    dryRun = false;
+                    offset = long.MinValue;
                 }
 
-
                 rollbackRead = false;
-                var task = await Task.WhenAny(reader.reader.WaitToReadAsync(token), reader.Completion).ConfigureAwait(false);
-
-                // propagate exception if needed
-                await task.ConfigureAwait(false);
-                if (ReferenceEquals(task, reader.Completion))
+                if (reader.buffer.TryRead(out var buffered))
                 {
+                    IChannel.ReadRateMeter.Add(1, reader.reader.MeasurementTags);
+                    current = buffered;
+                    result = true;
+                }
+                else if (!await reader.reader.WaitToReadAsync(token).ConfigureAwait(false))
+                {
+                    current = Optional<T>.None;
                     result = false;
                 }
                 else
                 {
                     rollbackRead = true;
                     reader.GetOrCreatePartition();
-
-                    if (dryRun)
-                        reader.cursor.Adjust(reader.readTopic.Stream);
 
                     // reset file cache
                     var output = reader.readTopic.Stream;
@@ -283,21 +305,43 @@ internal sealed class PersistentChannelReader<T> : ChannelReader<T>, IChannelInf
             }
             catch (OperationCanceledException e) when (e.CancellationToken == tokenSource?.Token)
             {
+                RollbackIfNeeded();
                 throw new OperationCanceledException(tokenSource.CancellationOrigin);
+            }
+            catch
+            {
+                RollbackIfNeeded();
+                throw;
             }
 
             return result;
+        }
+
+        private void RollbackIfNeeded()
+        {
+            current = Optional<T>.None;
+            if (rollbackRead)
+            {
+                rollbackRead = false;
+                reader.RollbackRead();
+            }
         }
 
         protected override void Dispose(bool disposing)
         {
             if (disposing)
             {
-                readLock.Dispose();
-                tokenSource?.Dispose();
+                try
+                {
+                    readLock.Dispose();
+                }
+                catch (ObjectDisposedException)
+                {
+                    readLock = default;
+                }
 
-                if (rollbackRead)
-                    reader.RollbackRead();
+                tokenSource?.Dispose();
+                RollbackIfNeeded();
             }
 
             base.Dispose(disposing);
