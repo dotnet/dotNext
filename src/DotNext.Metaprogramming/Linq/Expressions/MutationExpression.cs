@@ -115,12 +115,28 @@ public sealed class MutationExpression : CustomExpression
     protected override MutationExpression VisitChildren(ExpressionVisitor visitor)
     {
         var target = visitor.Visit(Expression);
-        var bindings = new List<MemberAssignment>(Bindings.Count);
+        var changed = !ReferenceEquals(target, Expression);
+        List<MemberAssignment>? bindings = null;
 
-        foreach (var binding in Bindings)
-            bindings.Add(binding.Update(visitor.Visit(binding.Expression)));
+        for (var i = 0; i < Bindings.Count; i++)
+        {
+            var binding = Bindings[i];
+            var updated = binding.Update(visitor.Visit(binding.Expression));
+            if (!ReferenceEquals(updated, binding))
+            {
+                if (bindings is null)
+                {
+                    bindings = new(Bindings.Count);
+                    for (var j = 0; j < i; j++)
+                        bindings.Add(Bindings[j]);
+                }
 
-        bindings.TrimExcess();
-        return new(target, bindings);
+                changed = true;
+            }
+
+            bindings?.Add(updated);
+        }
+
+        return changed ? new(target, bindings ?? Bindings) : this;
     }
 }
