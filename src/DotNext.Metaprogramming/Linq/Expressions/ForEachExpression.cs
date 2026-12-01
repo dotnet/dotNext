@@ -68,7 +68,7 @@ public sealed class ForEachExpression : CustomExpression, ILoopLabels
         if (enumerable is null or { IsConstructedGenericType: false } || enumerable.GetGenericTypeDefinition() != typeof(IAsyncEnumerable<>))
             throw new ArgumentException(ExceptionMessages.AsyncEnumerableExpected, nameof(collection));
         if (cancellationToken.Type != typeof(CancellationToken))
-            throw new ArgumentException(ExceptionMessages.TypeExpected<CancellationToken>(), nameof(cancellationToken));
+            throw new ArgumentException(ExceptionMessages.ExpressionTypeExpected<CancellationToken>(), nameof(cancellationToken));
 
         this.configureAwait = configureAwait;
 

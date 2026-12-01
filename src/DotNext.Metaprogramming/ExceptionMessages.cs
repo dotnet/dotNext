@@ -1,4 +1,4 @@
-using System.Diagnostics.CodeAnalysis;
+﻿using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
 using System.Resources;
 
@@ -45,11 +45,11 @@ internal static class ExceptionMessages
 
     internal static string InvalidRethrow => (string)Resources.Get();
 
-    internal static string TypeExpected(Type type)
+    internal static string ExpressionTypeExpected(Type type)
         => Resources.Get().Format(type.FullName);
 
-    internal static string TypeExpected<T>()
-        => TypeExpected(typeof(T));
+    internal static string ExpressionTypeExpected<T>()
+        => ExpressionTypeExpected(typeof(T));
 
     internal static string InvalidFragmentRendering => (string)Resources.Get();
 

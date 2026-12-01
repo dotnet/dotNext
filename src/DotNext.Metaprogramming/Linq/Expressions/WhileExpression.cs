@@ -23,7 +23,7 @@ public sealed class WhileExpression : CustomExpression, ILoopLabels
     {
         ArgumentNullException.ThrowIfNull(test);
         if (test.Type != typeof(bool))
-            throw new ArgumentException(ExceptionMessages.TypeExpected<bool>(), nameof(test));
+            throw new ArgumentException(ExceptionMessages.ExpressionTypeExpected<bool>(), nameof(test));
         Test = test;
         conditionFirst = checkConditionFirst;
 

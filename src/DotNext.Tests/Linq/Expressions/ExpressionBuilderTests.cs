@@ -692,4 +692,138 @@ public sealed class ExpressionBuilderTests : Test
         IsAssignableFrom(expressionType, reduced);
         Same(primitiveType, reduced.Type);
     }
+
+    private class IndexIndexerBase
+    {
+        public int this[Index index] => index.IsFromEnd ? -index.Value : index.Value;
+    }
+
+    private sealed class DerivedIntIndexerOnly : IndexIndexerBase
+    {
+        public int this[int index] => index + 100;
+    }
+
+    private sealed class OverloadedIndexersCollection
+    {
+        public int Count => 10;
+
+        public int this[int index] => index + 100;
+
+        public int this[Index index] => index.GetOffset(Count) + 200;
+
+        public int this[string key] => key.Length;
+    }
+
+    private sealed class StringAndIntIndexerCollection
+    {
+        public int Count => 5;
+
+        public int this[string key] => key.Length;
+
+        public int this[int index] => index * 10;
+    }
+
+    private sealed class WriteOnlyIndexerCollection
+    {
+        public int Count => 5;
+
+        public int this[int index]
+        {
+            set { }
+        }
+    }
+
+    private sealed class WriteOnlyCountCollection
+    {
+        public int Count
+        {
+            set { }
+        }
+
+        public int this[int index] => index;
+    }
+
+    [Fact]
+    public static void CollectionAccessOverloadedAndExplicitIndexers()
+    {
+        var overloadedParam = Expression.Parameter(typeof(OverloadedIndexersCollection));
+        var overloadedLambda = Expression.Lambda<Func<OverloadedIndexersCollection, int>>(
+            overloadedParam.ElementAt(1.Index(true)),
+            overloadedParam).Compile();
+        Equal(209, overloadedLambda(new OverloadedIndexersCollection()));
+
+        var derivedParam = Expression.Parameter(typeof(DerivedIntIndexerOnly));
+        var derivedLambda = Expression.Lambda<Func<DerivedIntIndexerOnly, int>>(
+            derivedParam.ElementAt(3.Index(true)),
+            derivedParam).Compile();
+        Equal(-3, derivedLambda(new DerivedIntIndexerOnly()));
+
+        var stringAndIntParam = Expression.Parameter(typeof(StringAndIntIndexerCollection));
+        var stringAndIntLambda = Expression.Lambda<Func<StringAndIntIndexerCollection, int>>(
+            stringAndIntParam.ElementAt(2.Index(true)),
+            stringAndIntParam).Compile();
+        Equal(30, stringAndIntLambda(new StringAndIntIndexerCollection()));
+    }
+
+    [Fact]
+    public static void CollectionAccessNarrowIntegerIndex()
+    {
+        const short shortIndex = 1;
+        var arrayParam = Expression.Parameter(typeof(long[]));
+        var arrayLambda = Expression.Lambda<Func<long[], long>>(
+            arrayParam.ElementAt(new ItemIndexExpression(shortIndex.Quoted)),
+            arrayParam).Compile();
+        Equal(20L, arrayLambda([10L, 20L, 30L]));
+
+        const byte byteIndex = 2;
+        var listParam = Expression.Parameter(typeof(List<long>));
+        var listLambda = Expression.Lambda<Func<List<long>, long>>(
+            listParam.ElementAt(new ItemIndexExpression(byteIndex.Quoted)),
+            listParam).Compile();
+        Equal(30L, listLambda([10L, 20L, 30L]));
+    }
+
+    [Fact]
+    public static void CollectionAccessSingleEvaluationAndVisit()
+    {
+        var calls = 0;
+        Func<List<int>> factory = () =>
+        {
+            calls++;
+            return [10, 20, 30];
+        };
+
+        var callExpr = Expression.Invoke(Expression.Constant(factory));
+        var accessExpr = callExpr.ElementAt(1.Index(true));
+        var lambda = Expression.Lambda<Func<int>>(accessExpr).Compile();
+        Equal(30, lambda());
+        Equal(1, calls);
+
+        var replacementParam = Expression.Parameter(typeof(List<int>));
+        var visited = new ReplacingVisitor(callExpr, replacementParam).Visit(accessExpr);
+        var visitedAccess = IsType<CollectionAccessExpression>(visited);
+        Same(replacementParam, visitedAccess.Collection);
+        Same(accessExpr.Index, visitedAccess.Index);
+        Same(accessExpr, new ReplacingVisitor(callExpr, callExpr).Visit(accessExpr));
+    }
+
+    [Fact]
+    public static unsafe void CollectionAccessPointerArrayAndInvalidInputs()
+    {
+        var ptrParam = Expression.Parameter(typeof(int*[]));
+        var ptrAccess = ptrParam.ElementAt(0.Index(false));
+        Equal(typeof(int*), ptrAccess.Type);
+        Equal(typeof(int*), ptrAccess.Reduce().Type);
+
+        Throws<ArgumentException>(() => new CollectionAccessExpression(Expression.Parameter(typeof(long[,])), 0.Index(false)));
+        Throws<ArgumentException>(() => new CollectionAccessExpression(Expression.Parameter(typeof(WriteOnlyIndexerCollection)), 0.Index(false)));
+        Throws<ArgumentException>(() => new CollectionAccessExpression(Expression.Parameter(typeof(WriteOnlyCountCollection)), 0.Index(false)));
+        Throws<ArgumentException>(() => new CollectionAccessExpression(Expression.Parameter(typeof(long[])), 0.Quoted));
+    }
+
+    private sealed class ReplacingVisitor(Expression target, Expression replacement) : ExpressionVisitor
+    {
+        public override Expression Visit(Expression node)
+            => ReferenceEquals(node, target) ? replacement : base.Visit(node);
+    }
 }

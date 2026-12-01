@@ -13,7 +13,7 @@ public sealed class NullCoalescingAssignmentExpression : CustomExpression
         ArgumentNullException.ThrowIfNull(left);
         ArgumentNullException.ThrowIfNull(right);
         if (!left.Type.IsAssignableFrom(right.Type))
-            throw new ArgumentException(ExceptionMessages.TypeExpected(left.Type), nameof(right));
+            throw new ArgumentException(ExceptionMessages.ExpressionTypeExpected(left.Type), nameof(right));
 
         Left = left;
         Right = right;

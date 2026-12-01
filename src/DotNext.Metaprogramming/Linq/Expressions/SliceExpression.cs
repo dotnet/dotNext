@@ -1,4 +1,4 @@
-using System.Diagnostics.CodeAnalysis;
+﻿using System.Diagnostics.CodeAnalysis;
 using System.Linq.Expressions;
 using System.Reflection;
 using Debug = System.Diagnostics.Debug;
@@ -27,7 +27,7 @@ public sealed class SliceExpression : CustomExpression
         ArgumentNullException.ThrowIfNull(collection);
         ArgumentNullException.ThrowIfNull(range);
         if (range.Type != typeof(Range))
-            throw new ArgumentException(ExceptionMessages.TypeExpected<Range>(), nameof(range));
+            throw new ArgumentException(ExceptionMessages.ExpressionTypeExpected<Range>(), nameof(range));
         var resolved = false;
         if (collection.Type.IsSZArray)
         {

@@ -40,7 +40,7 @@ public sealed class ItemIndexExpression : CustomExpression
         {
             TypeCode.Byte or TypeCode.SByte or TypeCode.Int16 or TypeCode.UInt16 => true,
             TypeCode.Int32 => false,
-            _ => throw new ArgumentException(ExceptionMessages.TypeExpected<int>(), nameof(value))
+            _ => throw new ArgumentException(ExceptionMessages.ExpressionTypeExpected<int>(), nameof(value))
         };
 
         IsFromEnd = fromEnd;
@@ -65,7 +65,9 @@ public sealed class ItemIndexExpression : CustomExpression
     public override Type Type => typeof(Index);
 
     internal static Expression GetOffset(Expression index, Expression count)
-        => index is ItemIndexExpression { IsFromEnd: false } itemIndex ? itemIndex.Value : Call(index, nameof(Index.GetOffset), null, count);
+        => index is ItemIndexExpression { IsFromEnd: false } itemIndex
+            ? itemIndex.conversionRequired ? Convert(itemIndex.Value, typeof(int)) : itemIndex.Value
+            : Call(index, nameof(Index.GetOffset), null, count);
 
     /// <summary>
     /// Translates this expression into predefined set of expressions
@@ -74,7 +76,7 @@ public sealed class ItemIndexExpression : CustomExpression
     /// <returns>Translated expression.</returns>
     public override Expression Reduce()
     {
-        ConstructorInfo? ctor = typeof(Index).GetConstructor([typeof(int), typeof(bool)]);
+        var ctor = typeof(Index).GetConstructor([typeof(int), typeof(bool)]);
         Debug.Assert(ctor is not null);
         return New(ctor, conversionRequired ? Convert(Value, typeof(int)) : Value, Constant(IsFromEnd));
     }
