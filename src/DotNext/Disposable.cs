@@ -130,28 +130,38 @@ public abstract class Disposable : IDisposable
     /// can be trivially implemented through delegation of the call to this method.
     /// </remarks>
     /// <returns>The task representing asynchronous execution of this method.</returns>
-    [MemoryOrdering(MemoryOrdering.SequentiallyConsistent)]
-    protected ValueTask DisposeAsync() => Interlocked.CompareExchange(ref state, ObjectState.Disposing, ObjectState.NotDisposed) switch
+    [MemoryOrdering(MemoryOrdering.Acquire)]
+    protected ValueTask DisposeAsync()
     {
-        ObjectState.NotDisposed => DisposeAsyncImpl(),
-        ObjectState.Disposing => DisposeAsyncCore(),
-        _ => ValueTask.CompletedTask,
-    };
+        var stateCopy = state;
+        return (stateCopy is ObjectState.NotDisposed
+                ? Interlocked.CompareExchange(ref state, ObjectState.Disposing, stateCopy)
+                : stateCopy) switch
+            {
+                ObjectState.NotDisposed => DisposeAsyncImpl(),
+                ObjectState.Disposing => DisposeAsyncCore(),
+                _ => ValueTask.CompletedTask,
+            };
+    }
 
     /// <summary>
     /// Starts disposing this object.
     /// </summary>
     /// <returns><see langword="true"/> if cleanup operations can be performed; <see langword="false"/> if the object is already disposing.</returns>
     [EditorBrowsable(EditorBrowsableState.Advanced)]
-    [MemoryOrdering(MemoryOrdering.SequentiallyConsistent)]
+    [MemoryOrdering(MemoryOrdering.Acquire)]
     protected bool TryBeginDispose()
-        => Interlocked.CompareExchange(ref state, ObjectState.Disposing, ObjectState.NotDisposed) is ObjectState.NotDisposed;
+    {
+        var stateCopy = state;
+        return stateCopy is ObjectState.NotDisposed
+               && Interlocked.CompareExchange(ref state, ObjectState.Disposing, stateCopy) is ObjectState.NotDisposed;
+    }
 
     /// <summary>
     /// Releases all resources associated with this object.
     /// </summary>
     [SuppressMessage("Design", "CA1063", Justification = "No need to call Dispose(true) multiple times")]
-    [MemoryOrdering(MemoryOrdering.SequentiallyConsistent)]
+    [MemoryOrdering(MemoryOrdering.Acquire)]
     public void Dispose()
     {
         Dispose(TryBeginDispose());
@@ -199,7 +209,7 @@ public abstract class Disposable : IDisposable
     public static void Dispose<TDisposable>(params ReadOnlySpan<TDisposable> objects)
         where TDisposable : IDisposable?
         => Dispose<TDisposable, ReadOnlySpan<TDisposable>.Enumerator>(objects.GetEnumerator());
-    
+
     private enum ObjectState
     {
         NotDisposed = 0,
