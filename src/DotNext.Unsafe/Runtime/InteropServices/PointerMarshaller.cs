@@ -7,8 +7,7 @@ namespace DotNext.Runtime.InteropServices;
 /// Represents marshaller for <see cref="Pointer{T}"/> data type.
 /// </summary>
 /// <typeparam name="T">The pointer type.</typeparam>
-[CustomMarshaller(typeof(Pointer<>), MarshalMode.ManagedToUnmanagedIn, typeof(PointerMarshaller<>))]
-[CustomMarshaller(typeof(Pointer<>), MarshalMode.ManagedToUnmanagedOut, typeof(PointerMarshaller<>))]
+[CustomMarshaller(typeof(Pointer<>), MarshalMode.Default, typeof(PointerMarshaller<>))]
 [EditorBrowsable(EditorBrowsableState.Never)]
 public static class PointerMarshaller<T>
     where T : unmanaged
