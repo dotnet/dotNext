@@ -16,19 +16,19 @@ partial struct Pointer<T>
         return new((T*)address);
     }
 
-    internal static unsafe void Free(Pointer<T> pointer)
+    internal unsafe void Free()
     {
-        if (pointer.IsNull)
+        if (IsNull)
         {
             // nothing to do
         }
         else if (Unsafe.IsNaturallyAligned<T>())
         {
-            NativeMemory.Free(pointer);
+            NativeMemory.Free(value);
         }
         else
         {
-            NativeMemory.AlignedFree(pointer);
+            NativeMemory.AlignedFree(value);
         }
     }
 }
