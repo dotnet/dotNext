@@ -263,10 +263,7 @@ public partial class RaftCluster : RaftCluster<RaftClusterMember>, ILocalMember
     ValueTask<long?> ILocalMember.SynchronizeAsync(long commitIndex, CancellationToken token)
         => SynchronizeAsync(commitIndex, token);
 
-    /// <summary>
-    /// Releases managed and unmanaged resources associated with this object.
-    /// </summary>
-    /// <param name="disposing"><see langword="true"/> if called from <see cref="Disposable.Dispose()"/>; <see langword="false"/> if called from finalizer <see cref="Disposable.Finalize()"/>.</param>
+    /// <inheritdoc/>
     protected override void Dispose(bool disposing)
     {
         if (disposing)

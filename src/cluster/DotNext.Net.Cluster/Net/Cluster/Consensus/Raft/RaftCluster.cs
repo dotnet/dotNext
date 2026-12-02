@@ -1476,22 +1476,6 @@ public abstract partial class RaftCluster<TMember> : Disposable, IUnresponsiveCl
     {
         public new UnreachableException CreateException() => new(innerException.Message, innerException);
     }
-    
-    private interface ILeadershipEvidence<out TResult>
-    {
-        static abstract TResult GetEvidence(LeaderState<TMember> state);
-    }
-
-    private readonly ref struct LeadershipEvidence :
-        ILeadershipEvidence<CancellationToken>,
-        ILeadershipEvidence<long>
-    {
-        static CancellationToken ILeadershipEvidence<CancellationToken>.GetEvidence(LeaderState<TMember> state)
-            => state.Token;
-
-        static long ILeadershipEvidence<long>.GetEvidence(LeaderState<TMember> state)
-            => state.Term;
-    }
 }
 
 file static class LockTypes

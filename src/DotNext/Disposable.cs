@@ -9,6 +9,11 @@ using Diagnostics.CodeAnalysis;
 /// <summary>
 /// Provides implementation of dispose pattern.
 /// </summary>
+/// <remarks>
+/// Derived class with unmanaged resources must override <see cref="object.Finalize()"/>
+/// method and call <see cref="Dispose(bool)"/> with <see langword="false"/> value.
+/// By default, this type has no finalizer.
+/// </remarks>
 /// <seealso cref="IDisposable"/>
 /// <seealso cref="IAsyncDisposable"/>
 /// <seealso href="https://docs.microsoft.com/en-us/dotnet/standard/garbage-collection/implementing-dispose">Implementing Dispose method</seealso>
@@ -88,7 +93,10 @@ public abstract class Disposable : IDisposable
     /// <summary>
     /// Releases managed and unmanaged resources associated with this object.
     /// </summary>
-    /// <param name="disposing"><see langword="true"/> if called from <see cref="Dispose()"/>; <see langword="false"/> if called from finalizer <see cref="Finalize()"/>.</param>
+    /// <param name="disposing">
+    /// <see langword="true"/> if called from <see cref="Dispose()"/>;
+    /// <see langword="false"/> if called from <see cref="object.Finalize()"/> method.
+    /// </param>
     [MemoryOrdering(MemoryOrdering.Release)]
     protected virtual void Dispose(bool disposing)
         => state = ObjectState.Disposed;
@@ -191,11 +199,6 @@ public abstract class Disposable : IDisposable
     public static void Dispose<TDisposable>(params ReadOnlySpan<TDisposable> objects)
         where TDisposable : IDisposable?
         => Dispose<TDisposable, ReadOnlySpan<TDisposable>.Enumerator>(objects.GetEnumerator());
-
-    /// <summary>
-    /// Finalizes this object.
-    /// </summary>
-    ~Disposable() => Dispose(false);
     
     private enum ObjectState
     {

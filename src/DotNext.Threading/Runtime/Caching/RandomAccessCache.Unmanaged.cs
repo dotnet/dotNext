@@ -618,6 +618,8 @@ public sealed partial class RandomAccessCache<TValue> : Disposable, IAsyncDispos
         base.Dispose(disposing);
     }
 
+    ~RandomAccessCache() => Dispose(disposing: false);
+
     private unsafe Bucket* this[int index]
     {
         get
