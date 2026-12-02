@@ -370,4 +370,223 @@ public sealed class BufferWriterTests : Test
             Equal(expected, reader.ReadLeb128<T>());
         }
     }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(LengthFormat.Compressed)]
+    [InlineData(LengthFormat.LittleEndian)]
+    [InlineData(LengthFormat.BigEndian)]
+    public static void EncodeStringWithoutAndWithLengthFormat(LengthFormat? lengthFormat)
+    {
+        const string expected = "Hello, \U0001F600 world! Привет, мир! 1234567890";
+        using var writer = new SparseBufferWriter<byte>(chunkSize: 8);
+        var context = new EncodingContext(Encoding.UTF8, reuseEncoder: true);
+
+        var written = writer.Encode(expected.AsSpan(), in context, lengthFormat);
+        True(written > 0);
+
+        if (lengthFormat.HasValue)
+        {
+            var reader = new SequenceReader(writer.Concat());
+            using var actual = reader.Decode(Encoding.UTF8, lengthFormat.GetValueOrDefault());
+            Equal(expected, actual.ToString());
+        }
+        else
+        {
+            Equal(expected, Encoding.UTF8.GetString(writer.Concat().ToArray()));
+        }
+    }
+
+    [Fact]
+    public static void EncodeEmptyStringOnBoundedWriter()
+    {
+        var backing = new ArrayBufferWriter<byte>();
+        var limitedCompressed = backing.Limit(1);
+        Equal(1, limitedCompressed.Encode(ReadOnlySpan<char>.Empty, Encoding.UTF8, LengthFormat.Compressed));
+        Equal([0], backing.WrittenSpan.ToArray());
+
+        backing.Clear();
+        var limitedFixed = backing.Limit(4);
+        Equal(4, limitedFixed.Encode(ReadOnlySpan<char>.Empty, Encoding.UTF8, LengthFormat.LittleEndian));
+        Equal([0, 0, 0, 0], backing.WrittenSpan.ToArray());
+
+        backing.Clear();
+        var limitedUnprefixed = backing.Limit(0);
+        Equal(0, limitedUnprefixed.Encode(ReadOnlySpan<char>.Empty, Encoding.UTF8));
+        Equal(0, backing.WrittenCount);
+    }
+
+    [Theory]
+    [InlineData(null, false)]
+    [InlineData(null, true)]
+    [InlineData(LengthFormat.Compressed, false)]
+    [InlineData(LengthFormat.Compressed, true)]
+    [InlineData(LengthFormat.LittleEndian, false)]
+    [InlineData(LengthFormat.LittleEndian, true)]
+    [InlineData(LengthFormat.BigEndian, false)]
+    [InlineData(LengthFormat.BigEndian, true)]
+    public static void EncodeSpanWriter(LengthFormat? lengthFormat, bool reuseEncoder)
+    {
+        const string expected = "Hello, \U0001F600!";
+        Span<byte> buffer = stackalloc byte[64];
+        var writer = new SpanWriter<byte>(buffer);
+        var context = new EncodingContext(Encoding.UTF8, reuseEncoder);
+
+        var written = writer.Encode(expected.AsSpan(), in context, lengthFormat);
+        Equal(written, writer.WrittenCount);
+
+        if (lengthFormat.HasValue)
+        {
+            var reader = new SequenceReader(writer.WrittenSpan.ToArray());
+            using var actual = reader.Decode(Encoding.UTF8, lengthFormat.GetValueOrDefault());
+            Equal(expected, actual.ToString());
+        }
+        else
+        {
+            Equal(expected, Encoding.UTF8.GetString(writer.WrittenSpan));
+        }
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(LengthFormat.Compressed)]
+    [InlineData(LengthFormat.LittleEndian)]
+    [InlineData(LengthFormat.BigEndian)]
+    public static void EncodeSpanWriterInsufficientMemoryPreservesState(LengthFormat? lengthFormat)
+    {
+        Span<byte> buffer = stackalloc byte[5];
+        var writer = new SpanWriter<byte>(buffer);
+        writer.Add(0xAA);
+
+        var thrown = false;
+        try
+        {
+            writer.Encode("Hello, world!".AsSpan(), Encoding.UTF8, lengthFormat);
+        }
+        catch (InsufficientMemoryException)
+        {
+            thrown = true;
+        }
+
+        True(thrown);
+        Equal(1, writer.WrittenCount);
+        Equal(0xAA, buffer[0]);
+    }
+
+    [Fact]
+    public static void WriteSpanWriterInsufficientMemoryPreservesState()
+    {
+        Span<byte> buffer = stackalloc byte[5];
+        var writer = new SpanWriter<byte>(buffer);
+        writer.Add(0xAA);
+
+        var thrown = false;
+        try
+        {
+            writer.Write([1, 2, 3, 4, 5], LengthFormat.LittleEndian);
+        }
+        catch (InsufficientMemoryException)
+        {
+            thrown = true;
+        }
+
+        True(thrown);
+        Equal(1, writer.WrittenCount);
+        Equal(0xAA, buffer[0]);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(LengthFormat.Compressed)]
+    [InlineData(LengthFormat.LittleEndian)]
+    [InlineData(LengthFormat.BigEndian)]
+    public static void FormatUtf8SpanFormattableWithLengthFormat(LengthFormat? lengthFormat)
+    {
+        var writer = new ArrayBufferWriter<byte>();
+        var written = writer.Format(42, lengthFormat, provider: InvariantCulture);
+        Equal(written, writer.WrittenCount);
+
+        if (lengthFormat.HasValue)
+        {
+            var reader = new SequenceReader(writer.WrittenMemory);
+            using var actual = reader.Decode(Encoding.UTF8, lengthFormat.GetValueOrDefault());
+            Equal("42", actual.ToString());
+        }
+        else
+        {
+            Equal("42", Encoding.UTF8.GetString(writer.WrittenSpan));
+        }
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(LengthFormat.Compressed)]
+    public static void FormatUtf8WhenFirstGetSpanReturnsEmpty(LengthFormat? lengthFormat)
+    {
+        var writer = new EmptyFirstGetSpanBufferWriter();
+        var written = writer.Format(12345, lengthFormat, provider: InvariantCulture);
+        if (lengthFormat.HasValue)
+        {
+            Equal(6, written);
+            Equal(6, writer.WrittenSpan.Length);
+            Equal(5, writer.WrittenSpan[0]);
+            Equal("12345", Encoding.UTF8.GetString(writer.WrittenSpan.Slice(1)));
+        }
+        else
+        {
+            Equal(5, written);
+            Equal("12345", Encoding.UTF8.GetString(writer.WrittenSpan));
+        }
+    }
+
+    [Fact]
+    public static void FormatUtf8WhenBufferWriterIgnoresSizeHint()
+    {
+        var writer = new UndersizedBufferWriter();
+        Throws<InsufficientMemoryException>(() => writer.Format(12345, LengthFormat.Compressed, provider: InvariantCulture));
+    }
+
+    [Fact]
+    public static void EncodeAndFormatNullChecks()
+    {
+        IBufferWriter<byte> nullWriter = null;
+        Throws<ArgumentNullException>(() => nullWriter.Encode(ReadOnlySpan<char>.Empty, Encoding.UTF8));
+        Throws<ArgumentNullException>(() => nullWriter.Format(42, Encoding.UTF8, null));
+        Throws<ArgumentNullException>(() => nullWriter.Format(42, null));
+        Throws<ArgumentNullException>(() => nullWriter.Write(ReadOnlySequence<byte>.Empty));
+    }
+
+    private sealed class EmptyFirstGetSpanBufferWriter : IBufferWriter<byte>
+    {
+        private byte[] buffer;
+        private int written;
+
+        public ReadOnlySpan<byte> WrittenSpan => buffer.AsSpan(0, written);
+
+        public void Advance(int count) => written += count;
+
+        public Memory<byte> GetMemory(int sizeHint = 0) => throw new NotSupportedException();
+
+        public Span<byte> GetSpan(int sizeHint = 0)
+        {
+            if (sizeHint is 0)
+                return Span<byte>.Empty;
+
+            buffer ??= new byte[Math.Max(sizeHint, 16)];
+            return buffer.AsSpan(written);
+        }
+    }
+
+    private sealed class UndersizedBufferWriter : IBufferWriter<byte>
+    {
+        private readonly byte[] buffer = new byte[2];
+
+        public void Advance(int count)
+        {
+        }
+
+        public Memory<byte> GetMemory(int sizeHint = 0) => buffer;
+
+        public Span<byte> GetSpan(int sizeHint = 0) => buffer;
+    }
 }
