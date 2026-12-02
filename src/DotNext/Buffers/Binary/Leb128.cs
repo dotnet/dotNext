@@ -23,7 +23,7 @@ public struct Leb128<T> : ISupplier<T>, IResettable
     /// Maximum size of encoded <typeparamref name="T"/>, in bytes.
     /// </summary>
     public static int MaxSizeInBytes { get; }
-    
+
     private static readonly int MaxSizeInBits;
     private static readonly int LastOctetShift;
 
@@ -100,7 +100,29 @@ public struct Leb128<T> : ISupplier<T>, IResettable
             this.value = value;
         }
     }
-    
+
+    /// <summary>
+    /// Computes the number of bytes required to encode the specified value in LEB128 format.
+    /// </summary>
+    /// <param name="value">The value to encode.</param>
+    /// <returns>The number of bytes required to encode <paramref name="value"/>.</returns>
+    public static int GetByteCount(T value)
+    {
+        return Number.get_IsSigned<T>() ? Signed(value) : Unsigned(value);
+
+        static int Signed(T value)
+        {
+            var bitCount = (T.IsNegative(value) ? ~value : value).GetShortestBitLength();
+            return bitCount / 7 + 1;
+        }
+
+        static int Unsigned(T value)
+        {
+            var bitCount = value.GetShortestBitLength();
+            return bitCount is 0 ? 1 : (bitCount - 1) / 7 + 1;
+        }
+    }
+
     /// <inheritdoc/>
     readonly T ISupplier<T>.Invoke() => value;
 

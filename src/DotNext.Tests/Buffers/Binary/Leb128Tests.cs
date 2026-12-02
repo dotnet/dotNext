@@ -13,6 +13,7 @@ public sealed class Leb128Tests : Test
         foreach (var expected in values)
         {
             True(expected.TryWriteLeb128(buffer, out var bytesWritten));
+            Equal(bytesWritten, Leb128<T>.GetByteCount(expected));
             True(Leb128.TryReadLeb128<T>(buffer, out var actual, out var bytesConsumed));
             Equal(bytesWritten, bytesConsumed);
             Equal(expected, actual);
@@ -20,16 +21,22 @@ public sealed class Leb128Tests : Test
     }
 
     [Fact]
-    public static void EncodeDecodeInt32() => EncodeDecode([0, int.MaxValue, int.MinValue, 0x80, -1]);
+    public static void EncodeDecodeInt32() => EncodeDecode([0, 63, 64, -64, -65, int.MaxValue, int.MinValue, 0x80, -1]);
     
     [Fact]
-    public static void EncodeDecodeInt64() => EncodeDecode([0L, long.MaxValue, long.MinValue, 0x80L, -1L]);
+    public static void EncodeDecodeInt64() => EncodeDecode([0L, 63L, 64L, -64L, -65L, long.MaxValue, long.MinValue, 0x80L, -1L]);
 
     [Fact]
-    public static void EncodeDecodeInt128() => EncodeDecode([0, Int128.MaxValue, Int128.MinValue, 0x80, Int128.NegativeOne]);
+    public static void EncodeDecodeInt128() => EncodeDecode([0, 63, 64, -64, -65, Int128.MaxValue, Int128.MinValue, 0x80, Int128.NegativeOne]);
 
     [Fact]
-    public static void EncodeDecodeUInt32() => EncodeDecode([uint.MinValue, uint.MaxValue, 0x80U]);
+    public static void EncodeDecodeUInt32() => EncodeDecode([uint.MinValue, 0x7FU, 0x80U, uint.MaxValue]);
+
+    [Fact]
+    public static void EncodeDecodeUInt64() => EncodeDecode([ulong.MinValue, 0x7FUL, 0x80UL, ulong.MaxValue]);
+
+    [Fact]
+    public static void EncodeDecodeUInt128() => EncodeDecode([UInt128.MinValue, (UInt128)0x7F, (UInt128)0x80, UInt128.MaxValue]);
 
     [Fact]
     public static void EncodeDecodeEmptyBuffer()
