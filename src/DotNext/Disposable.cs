@@ -4,6 +4,7 @@ using System.Diagnostics.CodeAnalysis;
 
 namespace DotNext;
 
+using Collections.Generic;
 using Diagnostics.CodeAnalysis;
 
 /// <summary>
@@ -193,14 +194,8 @@ public abstract class Disposable : IDisposable
     /// </summary>
     /// <param name="objects">An array of objects to dispose.</param>
     /// <returns>The task representing asynchronous execution of this method.</returns>
-    public static async ValueTask DisposeAsync(params IEnumerable<IAsyncDisposable?> objects)
-    {
-        foreach (var obj in objects)
-        {
-            if (obj is not null)
-                await obj.DisposeAsync().ConfigureAwait(false);
-        }
-    }
+    public static ValueTask DisposeAsync(params IEnumerable<IAsyncDisposable?> objects)
+        => objects.SkipNulls().ForEachAsync(static (disposable, _) => disposable.DisposeAsync());
 
     /// <summary>
     /// Disposes many objects in safe manner.
