@@ -104,13 +104,15 @@ public partial class WriteAheadLog : Disposable, IAsyncDisposable, IPersistentSt
             {
                 case MemoryManagementStrategy.PrivateMemory when OperatingSystem.IsWindows()
                                                                  && configuration.NoBuffering
-                                                                 && WindowsDirectPageManager.IsAllowed(metadataLocation, Page.MinSize):
+                                                                 && WindowsDirectPageManager.IsAllowed(metadataLocation, Page.MinSize)
+                                                                 && WindowsDirectPageManager.IsAllowed(dataLocation, configuration.ChunkSize):
                     m = new WindowsDirectPageManager(metadataLocation, Page.MinSize);
                     d = new WindowsDirectPageManager(dataLocation, configuration.ChunkSize);
                     break;
                 case MemoryManagementStrategy.PrivateMemory when OperatingSystem.IsLinux()
                                                                  && configuration.NoBuffering
-                                                                 && LinuxDirectPageManager.IsAllowed(metadataLocation, Page.MinSize):
+                                                                 && LinuxDirectPageManager.IsAllowed(metadataLocation, Page.MinSize)
+                                                                 && LinuxDirectPageManager.IsAllowed(dataLocation, configuration.ChunkSize):
                     m = new LinuxDirectPageManager(metadataLocation, Page.MinSize);
                     d = new LinuxDirectPageManager(dataLocation, configuration.ChunkSize);
                     break;
