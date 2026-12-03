@@ -48,7 +48,7 @@ public static class LengthFormatExtensions
         public int MaxByteCount => format switch
         {
             LengthFormat.LittleEndian or LengthFormat.BigEndian => sizeof(int),
-            LengthFormat.Compressed => Leb128<int>.MaxSizeInBytes,
+            LengthFormat.Compressed => Leb128<int>.MaxByteCount,
             _ => throw new ArgumentOutOfRangeException(nameof(format)),
         };
 

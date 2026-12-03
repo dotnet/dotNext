@@ -473,7 +473,7 @@ public sealed class SpanReaderTests : Test
     private static void EncodeDecodeLeb128<T>(ReadOnlySpan<T> values)
         where T : struct, IBinaryInteger<T>
     {
-        Span<byte> buffer = stackalloc byte[Leb128<T>.MaxSizeInBytes];
+        Span<byte> buffer = stackalloc byte[Leb128<T>.MaxByteCount];
         var writer = new SpanWriter<byte>(buffer);
         var reader = new SpanReader<byte>(buffer);
 

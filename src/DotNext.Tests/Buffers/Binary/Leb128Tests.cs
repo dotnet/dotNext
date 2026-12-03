@@ -8,7 +8,7 @@ public sealed class Leb128Tests : Test
     private static void EncodeDecode<T>(ReadOnlySpan<T> values)
         where T : struct, IBinaryInteger<T>
     {
-        Span<byte> buffer = stackalloc byte[Leb128<T>.MaxSizeInBytes];
+        Span<byte> buffer = stackalloc byte[Leb128<T>.MaxByteCount];
 
         foreach (var expected in values)
         {
@@ -22,7 +22,7 @@ public sealed class Leb128Tests : Test
 
     [Fact]
     public static void EncodeDecodeInt32() => EncodeDecode([0, 63, 64, -64, -65, int.MaxValue, int.MinValue, 0x80, -1]);
-    
+
     [Fact]
     public static void EncodeDecodeInt64() => EncodeDecode([0L, 63L, 64L, -64L, -65L, long.MaxValue, long.MinValue, 0x80L, -1L]);
 
@@ -56,7 +56,7 @@ public sealed class Leb128Tests : Test
     [InlineData(int.MinValue)]
     public static void CompatibilityWithBinaryReader(int expected)
     {
-        var buffer = new byte[Leb128<int>.MaxSizeInBytes];
+        var buffer = new byte[Leb128<int>.MaxByteCount];
         using var reader = new BinaryReader(Stream.Create(new ReadOnlyMemory<byte>(buffer)));
         True(((uint)expected).TryWriteLeb128(buffer, out _));
         Equal(expected, reader.Read7BitEncodedInt());
@@ -73,10 +73,10 @@ public sealed class Leb128Tests : Test
     [InlineData(int.MinValue)]
     public static void CompatibilityWithBinaryWriter(int expected)
     {
-        using var stream = new MemoryStream(Leb128<int>.MaxSizeInBytes);
+        using var stream = new MemoryStream(Leb128<int>.MaxByteCount);
         using var writer = new BinaryWriter(stream);
         writer.Write7BitEncodedInt(expected);
-        
+
         True(uint.TryReadLeb128(stream.GetBuffer(), out var actual, out _));
         Equal((uint)expected, actual);
     }
@@ -84,22 +84,22 @@ public sealed class Leb128Tests : Test
     [Fact]
     public static void DifferenceBetweenSignedAndUnsignedEncoding()
     {
-        Equal(Leb128<int>.MaxSizeInBytes, Leb128<uint>.MaxSizeInBytes);
-        
-        Span<byte> buffer = stackalloc byte[Leb128<int>.MaxSizeInBytes];
+        Equal(Leb128<int>.MaxByteCount, Leb128<uint>.MaxByteCount);
+
+        Span<byte> buffer = stackalloc byte[Leb128<int>.MaxByteCount];
         True(0x7Fu.TryWriteLeb128(buffer, out var bytesWritten));
         Equal(1, bytesWritten);
-        
+
         True(0x7F.TryWriteLeb128(buffer, out bytesWritten));
         Equal(2, bytesWritten);
     }
-    
+
     [Fact]
     public static void MaxSizeInBytes()
     {
-        Equal(sizeof(uint) + 1, Leb128<uint>.MaxSizeInBytes);
-        Equal(sizeof(ulong) + 2, Leb128<ulong>.MaxSizeInBytes);
-        Equal(16 + 3, Leb128<UInt128>.MaxSizeInBytes);
+        Equal(sizeof(uint) + 1, Leb128<uint>.MaxByteCount);
+        Equal(sizeof(ulong) + 2, Leb128<ulong>.MaxByteCount);
+        Equal(16 + 3, Leb128<UInt128>.MaxByteCount);
     }
 
     [Fact]

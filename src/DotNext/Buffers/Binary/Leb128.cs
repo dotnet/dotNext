@@ -22,9 +22,9 @@ public struct Leb128<T> : ISupplier<T>, IResettable
     /// <summary>
     /// Maximum size of encoded <typeparamref name="T"/>, in bytes.
     /// </summary>
-    public static int MaxSizeInBytes { get; }
+    public static int MaxByteCount { get; }
 
-    private static readonly int MaxSizeInBits;
+    private static readonly int MaxBitCount;
     private static readonly int LastOctetShift;
 
     // bits of the last octet that don't fit into T, including the sign bit for signed types
@@ -37,10 +37,10 @@ public struct Leb128<T> : ISupplier<T>, IResettable
         var bitCount = Number.get_MaxByteCount<T>() * 8;
         var octetCount = Math.DivRem(bitCount, 7, out var remainder);
         octetCount += Unsafe.BitCast<bool, byte>(remainder is not 0);
-        
-        MaxSizeInBytes = octetCount;
-        MaxSizeInBits = octetCount * 7;
-        LastOctetShift = MaxSizeInBits - 7;
+
+        MaxByteCount = octetCount;
+        MaxBitCount = octetCount * 7;
+        LastOctetShift = MaxBitCount - 7;
 
         var payloadBits = bitCount - LastOctetShift;
         LastOctetMask = (byte)(byte.MaxValue << (Number.get_IsSigned<T>() ? payloadBits - 1 : payloadBits));
@@ -59,9 +59,9 @@ public struct Leb128<T> : ISupplier<T>, IResettable
     /// </exception>
     public bool Append(byte b)
     {
-        if (shift >= LastOctetShift && (shift == MaxSizeInBits || !IsValidLastOctet(b)))
+        if (shift >= LastOctetShift && (shift == MaxBitCount || !IsValidLastOctet(b)))
             InvalidDataException.Throw();
-        
+
         value |= (T.CreateTruncating(b) & T.CreateTruncating(BitMask)) << shift;
         shift += 7;
 
@@ -69,11 +69,11 @@ public struct Leb128<T> : ISupplier<T>, IResettable
         const byte signBit = 0x40;
 
         // return back sign bit for signed integers
-        if (Number.get_IsSigned<T>() && !nextOctetExpected && shift < MaxSizeInBits && (b & signBit) is not 0)
+        if (Number.get_IsSigned<T>() && !nextOctetExpected && shift < MaxBitCount && (b & signBit) is not 0)
             value |= T.AllBitsSet << shift;
 
         return nextOctetExpected;
-        
+
         // The last octet must not have the carry bit, and the bits beyond the size of T
         // must be zero (unsigned) or equal to the sign bit (signed)
         static bool IsValidLastOctet(byte b)
@@ -230,7 +230,7 @@ public static class Leb128
         /// <see langword="false"/> if <paramref name="buffer"/> ends before the last octet of the encoded value.
         /// </returns>
         /// <exception cref="InvalidDataException">
-        /// The encoded value is longer than <see cref="Leb128{T}.MaxSizeInBytes"/>, or it doesn't fit into <typeparamref name="T"/>.
+        /// The encoded value is longer than <see cref="Leb128{T}.MaxByteCount"/>, or it doesn't fit into <typeparamref name="T"/>.
         /// </exception>
         public static bool TryReadLeb128(ReadOnlySpan<byte> buffer, out T result, out int bytesConsumed)
         {
@@ -248,7 +248,7 @@ public static class Leb128
             result = decoder.Value;
             return successful;
         }
-        
+
         /// <summary>
         /// Tries to encode the value by using LEB128 binary format.
         /// </summary>

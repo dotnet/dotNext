@@ -388,7 +388,7 @@ public sealed class BufferWriterSlimTests : Test
     private static void EncodeDecode<T>(ReadOnlySpan<T> values)
         where T : struct, IBinaryInteger<T>
     {
-        Span<byte> buffer = stackalloc byte[Leb128<T>.MaxSizeInBytes];
+        Span<byte> buffer = stackalloc byte[Leb128<T>.MaxByteCount];
         var writer = new BufferWriterSlim<byte>(buffer);
         var reader = new SpanReader<byte>(buffer);
 
