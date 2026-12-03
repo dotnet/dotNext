@@ -387,7 +387,7 @@ public static partial class StreamExtensions
         if (stream is null)
             return ValueTask.FromException<int>(new ArgumentNullException(nameof(stream)));
 
-        var expectedLengthSize = lengthFormat?.MinLengthSize ?? 0;
+        var expectedLengthSize = lengthFormat?.MinByteCount ?? 0;
         if (buffer.Length < expectedLengthSize || !value.TryFormat(buffer.Span.Slice(expectedLengthSize), out var dataSize, format, provider))
             return ValueTask.FromException<int>(ArgumentException.BufferTooSmall(nameof(buffer)));
 

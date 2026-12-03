@@ -328,7 +328,7 @@ public static class BufferWriter
         where T : IUtf8SpanFormattable
     {
         ArgumentNullException.ThrowIfNull(writer);
-        var expectedLengthSize = lengthFormat?.MinLengthSize ?? 0;
+        var expectedLengthSize = lengthFormat?.MinByteCount ?? 0;
 
         int bytesWritten;
         for (var bufferSize = expectedLengthSize; ; )

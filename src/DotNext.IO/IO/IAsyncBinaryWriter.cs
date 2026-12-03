@@ -471,7 +471,7 @@ public interface IAsyncBinaryWriter : ISupplier<ReadOnlyMemory<byte>, Cancellati
     private static bool TryFormatUtf8<T>(T value, LengthFormat lengthFormat, ReadOnlySpan<char> format, IFormatProvider? provider, Span<byte> buffer, out int bytesWritten)
         where T : IUtf8SpanFormattable
     {
-        var expectedLengthSize = lengthFormat.MinLengthSize;
+        var expectedLengthSize = lengthFormat.MinByteCount;
         if (buffer.Length < expectedLengthSize || !value.TryFormat(buffer.Slice(expectedLengthSize), out var dataSize, format, provider))
         {
             bytesWritten = 0;

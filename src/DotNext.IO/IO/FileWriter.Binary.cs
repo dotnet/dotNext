@@ -431,7 +431,7 @@ public partial class FileWriter : IAsyncBinaryWriter
     private static bool TryFormatUtf8<T>(T value, LengthFormat? lengthFormat, ReadOnlySpan<char> format, IFormatProvider? provider, Span<byte> buffer, out int bytesWritten)
         where T : IUtf8SpanFormattable
     {
-        var expectedLengthSize = lengthFormat?.MinLengthSize ?? 0;
+        var expectedLengthSize = lengthFormat?.MinByteCount ?? 0;
         if (buffer.Length < expectedLengthSize || !value.TryFormat(buffer.Slice(expectedLengthSize), out var dataSize, format, provider))
         {
             bytesWritten = 0;
