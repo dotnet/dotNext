@@ -209,7 +209,7 @@ public partial class FileWriter : IAsyncBinaryWriter
         Debug.Assert(written == lengthSize);
 
         written = byteCount > 0
-            ? context.GetBytes(chars, buffer.Slice(lengthSize))
+            ? context.Encode(chars, buffer.Slice(lengthSize))
             : 0;
         Debug.Assert(written == byteCount);
 
@@ -239,7 +239,7 @@ public partial class FileWriter : IAsyncBinaryWriter
         if (FreeCapacity >= byteCount)
         {
             var target = BufferSpan;
-            written = context.GetBytes(chars.Span, target);
+            written = context.Encode(chars.Span, target);
             Debug.Assert(written == byteCount);
             Produce(byteCount);
             return (long)lengthSize + byteCount;

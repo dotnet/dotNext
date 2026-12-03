@@ -112,7 +112,7 @@ public static class BufferWriter
             if (byteCount > 0)
             {
                 buffer = writer.GetSpanChecked(byteCount);
-                byteCount = context.GetBytes(chars, buffer);
+                byteCount = context.Encode(chars, buffer);
 
                 result = checked(result + byteCount);
                 writer.Advance(byteCount);
@@ -189,7 +189,7 @@ public static class BufferWriter
 
         if (expectedLength > 0)
         {
-            var bytesWritten = context.GetBytes(chars, writer.RemainingSpan);
+            var bytesWritten = context.Encode(chars, writer.RemainingSpan);
             Debug.Assert(bytesWritten == expectedLength);
 
             writer.Advance(bytesWritten);

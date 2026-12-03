@@ -57,7 +57,7 @@ public readonly struct EncodingContext(Encoding encoding, bool reuseEncoder) : I
         return result;
     }
 
-    internal int GetBytes(ReadOnlySpan<char> chars, Span<byte> bytes)
+    internal int Encode(ReadOnlySpan<char> chars, Span<byte> bytes)
     {
         if (encoder is null)
             return encoding.GetBytes(chars, bytes);

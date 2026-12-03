@@ -216,7 +216,7 @@ public interface IAsyncBinaryWriter : ISupplier<ReadOnlyMemory<byte>, Cancellati
         Debug.Assert(written == lengthSize);
 
         written = byteCount > 0
-            ? context.GetBytes(chars, buffer.Slice(lengthSize))
+            ? context.Encode(chars, buffer.Slice(lengthSize))
             : 0;
         Debug.Assert(written == byteCount);
 

@@ -79,13 +79,22 @@ public readonly struct DecodingContext(Encoding encoding, bool reuseDecoder) : I
         return result;
     }
 
+    private int Decode(ReadOnlySpan<byte> bytes, Span<char> chars)
+    {
+        if (decoder is null)
+            return encoding.GetChars(bytes, chars);
+
+        decoder.Reset();
+        return decoder.GetChars(bytes, chars, flush: true);
+    }
+
     // decodes the bytes that are already received
     internal MemoryOwner<char> Decode(ReadOnlySpan<byte> bytes, MemoryAllocator<char> allocator)
     {
         var result = allocator.AllocateExactly(Encoding.GetMaxCharCount(bytes.Length));
         try
         {
-            result.TryResize(GetDecoder().GetChars(bytes, result.Span, flush: true));
+            result.TryResize(Decode(bytes, result.Span));
         }
         catch
         {

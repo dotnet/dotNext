@@ -208,7 +208,7 @@ public static partial class StreamExtensions
 
             if (byteCount <= buffer.Length)
             {
-                written = context.GetBytes(chars.Span, buffer.Span);
+                written = context.Encode(chars.Span, buffer.Span);
                 Debug.Assert(written == byteCount);
                 await stream.WriteAsync(buffer.Slice(0, byteCount), token).ConfigureAwait(false);
                 return (long)lengthSize + byteCount;
@@ -235,7 +235,7 @@ public static partial class StreamExtensions
         Debug.Assert(written == lengthSize);
 
         written = byteCount > 0
-            ? context.GetBytes(chars, bufferSpan.Slice(lengthSize))
+            ? context.Encode(chars, bufferSpan.Slice(lengthSize))
             : 0;
         Debug.Assert(written == byteCount);
 
