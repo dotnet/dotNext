@@ -618,6 +618,9 @@ public sealed partial class RandomAccessCache<TValue> : Disposable, IAsyncDispos
         base.Dispose(disposing);
     }
 
+    /// <summary>
+    /// Releases the unmanaged memory allocated for the cache entries.
+    /// </summary>
     ~RandomAccessCache() => Dispose(disposing: false);
 
     private unsafe Bucket* this[int index]
