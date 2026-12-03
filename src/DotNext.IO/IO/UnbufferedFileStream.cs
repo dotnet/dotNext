@@ -35,7 +35,7 @@ internal sealed class UnbufferedFileStream(SafeFileHandle handle, FileAccess acc
 
     public override unsafe Task FlushAsync(CancellationToken token)
         => Task.Run(Action.FromPointer(&RandomAccess.FlushToDisk, handle), token);
-    
+
     public override void SetLength(long value)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(value);
