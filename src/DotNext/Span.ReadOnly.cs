@@ -205,11 +205,17 @@ partial class Span
         /// <returns>The copy of the elements from the source span.</returns>
         public MemoryOwner<T> Copy(MemoryAllocator<T>? allocator = null)
         {
+            MemoryOwner<T> result;
             if (span.IsEmpty)
-                return default;
+            {
+                result = default;
+            }
+            else
+            {
+                result = allocator.DefaultIfNull.AllocateExactly(span.Length);
+                span.CopyTo(result.Span);
+            }
 
-            var result = allocator.DefaultIfNull.AllocateExactly(span.Length);
-            span.CopyTo(result.Span);
             return result;
         }
 
