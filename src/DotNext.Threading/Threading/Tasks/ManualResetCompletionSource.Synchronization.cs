@@ -143,30 +143,29 @@ partial class ManualResetCompletionSource
 
     private bool BeginSubscription(short expectedToken)
     {
-        for (uint stateCopy = syncState, tmp;; stateCopy = tmp)
+        for (uint stateCopy = Volatile.Read(in syncState), tmp;; stateCopy = tmp)
         {
-            var expectedState = stateCopy & (VersionMask | ActivatedState);
-
-            tmp = Interlocked.CompareExchange(ref syncState, expectedState | SubscribingState, expectedState);
-            if (tmp == expectedState)
-                break;
-
             string message;
-            if (GetVersion(tmp) != expectedToken)
+            if (GetVersion(stateCopy) != expectedToken)
             {
                 message = ExceptionMessages.InvalidSourceToken;
             }
-            else if ((tmp & (SubscriptionFlag | ConsumedState)) is not 0)
+            else if ((stateCopy & (SubscriptionFlag | ConsumedState)) is not 0)
             {
                 // the continuation is attached already or concurrently, or the task is consumed
                 message = ExceptionMessages.InvalidSourceState;
             }
-            else if ((tmp & CompletedState) is CompletedState)
+            else if ((stateCopy & CompletedState) is CompletedState)
             {
                 return false;
             }
             else
             {
+                var expectedState = stateCopy & (VersionMask | ActivatedState);
+                tmp = Interlocked.CompareExchange(ref syncState, expectedState | SubscribingState, expectedState);
+                if (tmp == expectedState)
+                    break;
+
                 continue;
             }
 

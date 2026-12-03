@@ -393,6 +393,24 @@ public sealed class ValueTaskCompletionSourceTests : Test
     }
 
     [Fact]
+    public static async Task SubscribeWithInvalidToken()
+    {
+        var source = new ValueTaskCompletionSource();
+        var staleTask = source.CreateTask(InfiniteTimeSpan, TestToken);
+        True(source.TrySetResult());
+        await staleTask;
+
+        source.Reset();
+        Throws<InvalidOperationException>(() => staleTask.GetAwaiter().UnsafeOnCompleted(Action.NoOp));
+
+        var freshTask = source.CreateTask(InfiniteTimeSpan, TestToken);
+        Throws<InvalidOperationException>(() => staleTask.GetAwaiter().UnsafeOnCompleted(Action.NoOp));
+
+        True(source.TrySetResult());
+        await freshTask;
+    }
+
+    [Fact]
     public static void RegressionIssue318()
     {
         var source = new TestCompletionSource();
