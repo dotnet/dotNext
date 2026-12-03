@@ -159,12 +159,7 @@ public static partial class Memory
                 Chunk<char>.AddChunk(chunk, ref head, ref tail);
         }
 
-        if (head is null || tail is null)
-            return ReadOnlySequence<char>.Empty;
-
-        return ReferenceEquals(head, tail)
-            ? new(head.Memory)
-            : Chunk<char>.CreateSequence(head, tail);
+        return Chunk<char>.CreateSequence(head, tail);
     }
 
     /// <summary>
@@ -199,7 +194,7 @@ public static partial class Memory
         /// Copies the contents from the source sequence into a destination span.
         /// </summary>
         /// <param name="destination">Destination memory.</param>
-        /// <param name="consumed">The position within the receiver that represents the end of <paramref name="destination"/>.</param>
+        /// <param name="consumed">The position within the receiver after copying elements into <paramref name="destination"/>.</param>
         /// <returns>The number of copied elements.</returns>
         public int CopyTo(Span<T> destination, out SequencePosition consumed)
         {
@@ -238,17 +233,18 @@ public static partial class Memory
         /// <param name="count">The size of contiguous block.</param>
         /// <param name="span">The contiguous block of elements.</param>
         /// <returns><see langword="true"/> if contiguous block of elements is obtained successfully; otherwise, <see langword="false"/>.</returns>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="count"/> is negative.</exception>
         public bool TryGetBlock(int count, out ReadOnlyMemory<T> span)
         {
             ArgumentOutOfRangeException.ThrowIfNegative(count);
 
-            span = source.First;
-            if (span.Length >= count)
+            if (source.First is var first && first.Length >= count)
             {
-                span = span.Slice(0, count);
+                span = first.Slice(0, count);
                 return true;
             }
 
+            span = default;
             return false;
         }
 
@@ -261,9 +257,11 @@ public static partial class Memory
         /// or <see langword="null"/> to use the <see cref="EqualityComparer{T}.Default"/>.</param>
         /// <returns><see langword="true"/> if both sequences have the same elements in the same order; otherwise, <see langword="false"/>.</returns>
         public bool SequenceEqual(ReadOnlySpan<T> other, IEqualityComparer<T>? comparer = null)
-            => source.Compare<T, bool, SpanEqualityComparer<T>>(ref other, new(comparer), out var hasMoreSegments)
-               && other.IsEmpty
-               && !hasMoreSegments;
+            => source.IsSingleSegment
+                ? source.FirstSpan.SequenceEqual(other, comparer)
+                : source.Compare<T, bool, SpanEqualityComparer<T>>(ref other, new(comparer), out var hasMoreSegments)
+                  && other.IsEmpty
+                  && !hasMoreSegments;
 
         /// <summary>
         /// Determines whether two sequences are equal by comparing the elements.
@@ -303,6 +301,9 @@ public static partial class Memory
         /// <returns>A signed integer that indicates the relative order.</returns>
         public int SequenceCompareTo(ReadOnlySpan<T> other, IComparer<T>? comparer = null)
         {
+            if (source.IsSingleSegment)
+                return source.FirstSpan.SequenceCompareTo(other, comparer);
+
             var cmp = source.SequenceCompareTo(other, new SpanComparer<T>(comparer), out var firstNotEmpty, out var secondNotEmpty);
             if (cmp is 0)
                 cmp = firstNotEmpty.CompareTo(secondNotEmpty);
@@ -383,10 +384,15 @@ file static class ComparisonHelpers
         where TComparer : struct, IComparer<T, TResult>, allows ref struct
     {
         var result = TComparer.Same;
-        for (var position = source.Start;
-             (hasMoreSegments = source.TryGet(ref position, out var block)) && block.Length <= other.Length;
-             other = other.Slice(block.Length))
+        for (var position = source.Start; hasMoreSegments = source.TryGet(ref position, out var block); other = other.Slice(block.Length))
         {
+            if (block.Length > other.Length)
+            {
+                result = comparer.Compare(block.Span.Slice(0, other.Length), other);
+                other = default;
+                break;
+            }
+
             result = comparer.Compare(block.Span, other.Slice(0, block.Length));
             if (!result.Equals(TComparer.Same))
                 break;
@@ -401,7 +407,7 @@ file static class ComparisonHelpers
         where TComparer : struct, IComparer<T, TResult>, allows ref struct
     {
         var result = TComparer.Same;
-        do
+        while (segment.HasMoreSegments && other.HasMoreSegments)
         {
             switch (segment.Span.Length.CompareTo(other.Span.Length))
             {
@@ -417,7 +423,7 @@ file static class ComparisonHelpers
             }
 
             break;
-        } while (segment.HasMoreSegments && other.HasMoreSegments);
+        }
 
         return result;
     }
@@ -432,23 +438,18 @@ file static class ComparisonHelpers
         var fragment = other.Span.Slice(0, segment.Span.Length);
         result = comparer.Compare(segment.Span, fragment);
 
-        var equal = result.Equals(TComparer.Same);
-        if (!equal)
-        {
-            // nothing to do
-        }
-        else if (segment.Advance())
+        if (!result.Equals(TComparer.Same))
+            return false;
+
+        if (segment.Advance())
         {
             other.Advance(fragment.Length);
-        }
-        else
-        {
-            // the first segment is empty, while the second one is not, so the result is segment < other
-            result = TComparer.Smaller;
-            equal = false;
+            return true;
         }
 
-        return equal;
+        // the first segment is empty, while the second one is not, so the result is segment < other
+        result = TComparer.Smaller;
+        return false;
     }
 }
 
@@ -522,7 +523,7 @@ file ref struct SequenceReaderSlim<T>
     {
         this.sequence = ref sequence;
         position = sequence.Start;
-        hasMoreSegments = sequence.TryGet(ref position, out block);
+        Advance();
     }
 
     public readonly bool HasMoreSegments => hasMoreSegments;
@@ -536,7 +537,16 @@ file ref struct SequenceReaderSlim<T>
         block = block.Slice(count);
     }
 
-    public bool Advance() => hasMoreSegments = sequence.TryGet(ref position, out block);
+    public bool Advance()
+    {
+        while (sequence.TryGet(ref position, out block))
+        {
+            if (!block.IsEmpty)
+                return hasMoreSegments = true;
+        }
+
+        return hasMoreSegments = false;
+    }
 }
 
 [StructLayout(LayoutKind.Auto)]
