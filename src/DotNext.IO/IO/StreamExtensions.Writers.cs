@@ -1,20 +1,17 @@
 using System.Buffers;
+using System.Diagnostics;
 using System.Numerics;
+using System.Runtime.CompilerServices;
 
 namespace DotNext.IO;
 
 using Buffers;
 using Buffers.Binary;
 using Text;
+using static Runtime.CompilerServices.ConfiguredValueTaskAwaitableExtensions;
 
 public static partial class StreamExtensions
 {
-    private static int WriteLength(Span<byte> buffer, int length, LengthFormat lengthFormat)
-    {
-        var writer = new SpanWriter<byte>(buffer);
-        return writer.WriteLength(length, lengthFormat);
-    }
-
     /// <summary>
     /// Encodes formattable value as a sequence of bytes.
     /// </summary>
@@ -87,13 +84,32 @@ public static partial class StreamExtensions
     /// <exception cref="OperationCanceledException">The operation has been canceled.</exception>
     /// <exception cref="ArgumentException"><paramref name="buffer"/> is too small for encoding minimal portion of <paramref name="value"/>.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="lengthFormat"/> is invalid.</exception>
-    public static async ValueTask WriteAsync(this Stream stream, ReadOnlyMemory<byte> value, LengthFormat lengthFormat, Memory<byte> buffer, CancellationToken token = default)
+    public static ValueTask WriteAsync(this Stream stream, ReadOnlyMemory<byte> value, LengthFormat lengthFormat, Memory<byte> buffer, CancellationToken token = default)
     {
-        if (buffer.Length < lengthFormat.MaxByteCount)
-            throw ArgumentException.BufferTooSmall(nameof(buffer));
+        if (stream is null)
+            return ValueTask.FromException(new ArgumentNullException(nameof(stream)));
 
-        await stream.WriteAsync(buffer.Slice(0, WriteLength(buffer.Span, value.Length, lengthFormat)), token).ConfigureAwait(false);
-        await stream.WriteAsync(value, token).ConfigureAwait(false);
+        var lengthSize = lengthFormat.GetLengthSize(value.Length);
+        if (buffer.Length < lengthSize)
+            return ValueTask.FromException(ArgumentException.BufferTooSmall(nameof(buffer)));
+
+        var written = buffer.Span.WriteLength(value.Length, lengthFormat);
+        Debug.Assert(written == lengthSize);
+
+        if (buffer.Length - lengthSize >= value.Length)
+        {
+            value.Span.CopyTo(buffer.Span.Slice(lengthSize));
+            return stream.WriteAsync(buffer.Slice(0, lengthSize + value.Length), token);
+        }
+
+        return WriteSlowAsync(stream, buffer.Slice(0, lengthSize), value, token);
+
+        [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder))]
+        static async ValueTask WriteSlowAsync(Stream stream, ReadOnlyMemory<byte> lengthBuffer, ReadOnlyMemory<byte> value, CancellationToken token)
+        {
+            await stream.WriteAsync(lengthBuffer, token).ConfigureAwait(false);
+            await stream.WriteAsync(value, token).ConfigureAwait(false);
+        }
     }
 
     /// <summary>
@@ -112,34 +128,122 @@ public static partial class StreamExtensions
     /// <exception cref="OperationCanceledException">The operation has been canceled.</exception>
     /// <exception cref="ArgumentException"><paramref name="buffer"/> is too small for encoding minimal portion of <paramref name="chars"/>.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="lengthFormat"/> is invalid.</exception>
-    public static async ValueTask<long> EncodeAsync(this Stream stream, ReadOnlyMemory<char> chars, EncodingContext context, LengthFormat? lengthFormat, Memory<byte> buffer, CancellationToken token = default)
+    public static ValueTask<long> EncodeAsync(this Stream stream, ReadOnlyMemory<char> chars, EncodingContext context, LengthFormat? lengthFormat, Memory<byte> buffer, CancellationToken token = default)
     {
-        if (buffer.Length < context.Encoding.GetMaxByteCount(1)
-            || (lengthFormat.HasValue && buffer.Length < lengthFormat.GetValueOrDefault().MaxByteCount))
-            throw ArgumentException.BufferTooSmall(nameof(buffer));
+        if (stream is null)
+            return ValueTask.FromException<long>(new ArgumentNullException(nameof(stream)));
 
-        long result;
-        int bytesWritten;
         if (lengthFormat.HasValue)
-        {
-            result = bytesWritten = WriteLength(buffer.Span, context.Encoding.GetByteCount(chars.Span), lengthFormat.GetValueOrDefault());
-            await stream.WriteAsync(buffer.Slice(0, bytesWritten), token).ConfigureAwait(false);
-        }
-        else
-        {
-            result = 0L;
-        }
+            return stream.EncodePrefixedAsync(chars, context, lengthFormat.GetValueOrDefault(), buffer, token);
+
+        if (buffer.Length < context.Encoding.GetMaxByteCount(1))
+            return ValueTask.FromException<long>(ArgumentException.BufferTooSmall(nameof(buffer)));
+
+        return chars.IsEmpty
+            ? ValueTask.FromResult(0L)
+            : stream.EncodeChunksAsync(chars, context, buffer, initialResult: 0L, token);
+    }
+    
+    [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+    private static async ValueTask<long> EncodeChunksAsync(
+        this Stream stream,
+        ReadOnlyMemory<char> chars,
+        EncodingContext context,
+        Memory<byte> buffer,
+        long initialResult,
+        CancellationToken token)
+    {
+        var result = initialResult;
 
         // the encoder can keep the bytes produced by the fallback if the buffer is full, even if all chars are used
         var encoder = context.GetEncoder();
-        int charsUsed;
-        for (var completed = chars.IsEmpty; !completed; chars = chars.Slice(charsUsed), result += bytesWritten)
+        var maxByteCount = context.Encoding.GetMaxByteCount(1);
+        for (int charsUsed, bytesWritten, completed = 0; completed is 0; chars = chars.Slice(charsUsed), result += bytesWritten)
         {
-            encoder.Convert(chars.Span, buffer.Span, flush: true, out charsUsed, out bytesWritten, out completed);
-            await stream.WriteAsync(buffer.Slice(0, bytesWritten), token).ConfigureAwait(false);
+            var flush = chars.Length <= buffer.Length / maxByteCount;
+            encoder.Convert(chars.Span, buffer.Span, flush, out charsUsed, out bytesWritten, out var isCompleted);
+            if (isCompleted && flush)
+                completed = 1;
+
+            if (bytesWritten > 0)
+                await stream.WriteAsync(buffer.Slice(0, bytesWritten), token).ConfigureAwait(false);
         }
 
         return result;
+    }
+
+    private static ValueTask<long> EncodePrefixedAsync(this Stream stream, ReadOnlyMemory<char> chars, EncodingContext context,
+        LengthFormat lengthFormat, Memory<byte> buffer, CancellationToken token)
+    {
+        var byteCount = context.Encoding.GetByteCount(chars.Span);
+        var lengthSize = lengthFormat.GetLengthSize(byteCount);
+        if (buffer.Length < lengthSize)
+            return ValueTask.FromException<long>(ArgumentException.BufferTooSmall(nameof(buffer)));
+
+        if (buffer.Length - lengthSize >= byteCount)
+            return stream.EncodePrefixedFastAsync(chars.Span, in context, lengthFormat, buffer, byteCount, lengthSize, token);
+
+        if (byteCount > buffer.Length && buffer.Length < context.Encoding.GetMaxByteCount(1))
+            return ValueTask.FromException<long>(ArgumentException.BufferTooSmall(nameof(buffer)));
+
+        return EncodePrefixedSlowAsync(stream, chars, context, lengthFormat, byteCount, lengthSize, buffer, token);
+        
+        [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+        static async ValueTask<long> EncodePrefixedSlowAsync(
+            Stream stream,
+            ReadOnlyMemory<char> chars,
+            EncodingContext context,
+            LengthFormat lengthFormat,
+            int byteCount,
+            int lengthSize,
+            Memory<byte> buffer,
+            CancellationToken token)
+        {
+            var written = buffer.Span.WriteLength(byteCount, lengthFormat);
+            Debug.Assert(written == lengthSize);
+            await stream.WriteAsync(buffer.Slice(0, lengthSize), token).ConfigureAwait(false);
+
+            if (byteCount is 0)
+                return lengthSize;
+
+            if (byteCount <= buffer.Length)
+            {
+                written = context.GetBytes(chars.Span, buffer.Span);
+                Debug.Assert(written == byteCount);
+                await stream.WriteAsync(buffer.Slice(0, byteCount), token).ConfigureAwait(false);
+                return (long)lengthSize + byteCount;
+            }
+
+            return await EncodeChunksAsync(stream, chars, context, buffer, lengthSize, token).ConfigureAwait(false);
+        }
+    }
+
+    private static ValueTask<long> EncodePrefixedFastAsync(
+        this Stream stream,
+        ReadOnlySpan<char> chars,
+        in EncodingContext context,
+        LengthFormat lengthFormat,
+        Memory<byte> buffer,
+        int byteCount,
+        int lengthSize,
+        CancellationToken token)
+    {
+        var bufferSpan = buffer.Span;
+        var written = lengthSize > 0
+            ? bufferSpan.WriteLength(byteCount, lengthFormat)
+            : 0;
+        Debug.Assert(written == lengthSize);
+
+        written = byteCount > 0
+            ? context.GetBytes(chars, bufferSpan.Slice(lengthSize))
+            : 0;
+        Debug.Assert(written == byteCount);
+
+        var totalSize = lengthSize + byteCount;
+        var task = stream.WriteAsync(buffer.Slice(0, totalSize), token);
+        return task.IsCompletedSuccessfully
+            ? ValueTask.FromResult<long>(totalSize)
+            : task.ConfigureAwait(false).WaitAsync<long>(totalSize);
     }
 
     /// <summary>
@@ -159,22 +263,106 @@ public static partial class StreamExtensions
     /// <exception cref="OperationCanceledException">The operation has been canceled.</exception>
     /// <exception cref="ArgumentException"><paramref name="buffer"/> is too small for encoding minimal portion of the formatted value.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="lengthFormat"/> is invalid.</exception>
-    public static async ValueTask<long> FormatAsync<T>(this Stream stream, T value, EncodingContext context, LengthFormat? lengthFormat, Memory<byte> buffer, string? format = null, IFormatProvider? provider = null, MemoryAllocator<char>? allocator = null, CancellationToken token = default)
+    public static ValueTask<long> FormatAsync<T>(this Stream stream, T value, EncodingContext context, LengthFormat? lengthFormat, Memory<byte> buffer, string? format = null, IFormatProvider? provider = null, MemoryAllocator<char>? allocator = null, CancellationToken token = default)
         where T : ISpanFormattable
     {
-        ArgumentException.ThrowIfEmpty(buffer);
-
-        const int maxBufferSize = int.MaxValue / 2;
-        allocator ??= MemoryAllocator<char>.Default;
-
-        for (var charBufferSize = SpanOwner<char>.StackallocThreshold; ; charBufferSize = charBufferSize <= maxBufferSize ? charBufferSize * 2 : throw new InsufficientMemoryException())
+        ValueTask<long> task;
+        if (stream is null)
         {
-            using var owner = allocator.AllocateAtLeast(charBufferSize);
+            task = ValueTask.FromException<long>(new ArgumentNullException(nameof(stream)));
+        }
+        else if (buffer.IsEmpty)
+        {
+            task = ValueTask.FromException<long>(ArgumentException.BufferTooSmall(nameof(buffer)));
+        }
+        else if (!TryEncodePrefixed(stream, value, in context, lengthFormat, buffer, format, provider, allocator, out task, token))
+        {
+            task = FormatSlowAsync(stream, value, context, lengthFormat, buffer, format, provider, allocator.DefaultIfNull, token);
+        }
 
-            if (value.TryFormat(owner.Span, out var charsWritten, format, provider))
-                return await EncodeAsync(stream, owner.Memory.Slice(0, charsWritten), context, lengthFormat, buffer, token).ConfigureAwait(false);
+        return task;
 
-            charBufferSize = owner.Length;
+        [SkipLocalsInit]
+        static bool TryEncodePrefixed(Stream stream, T value, in EncodingContext context, LengthFormat? lengthFormat,
+            Memory<byte> buffer,
+            string? format,
+            IFormatProvider? provider,
+            MemoryAllocator<char>? allocator, out ValueTask<long> task, CancellationToken token)
+        {
+            Span<char> charBuffer = stackalloc char[SpanOwner<char>.StackallocThreshold];
+            var result = value.TryFormat(charBuffer, out var charsWritten, format, provider);
+            task = result
+                ? EncodePrefixedAsync(stream,
+                    charBuffer.Slice(0, charsWritten),
+                    in context,
+                    lengthFormat,
+                    buffer,
+                    allocator,
+                    token)
+                : default;
+
+            return result;
+        }
+
+        static ValueTask<long> EncodePrefixedAsync(Stream stream, ReadOnlySpan<char> chars, in EncodingContext context, LengthFormat? lengthFormat,
+            Memory<byte> buffer, MemoryAllocator<char>? allocator, CancellationToken token)
+        {
+            var byteCount = context.Encoding.GetByteCount(chars);
+            var lengthSize = lengthFormat?.GetLengthSize(byteCount) ?? 0;
+
+            if (byteCount is 0 && lengthSize is 0)
+                return ValueTask.FromResult(0L);
+
+            return buffer.Length >= lengthSize && buffer.Length - lengthSize >= byteCount
+                ? stream.EncodePrefixedFastAsync(chars,
+                    in context,
+                    lengthFormat.GetValueOrDefault(),
+                    buffer,
+                    byteCount,
+                    lengthSize,
+                    token)
+                : EncodeAndDisposeAsync(stream,
+                    chars.Copy(allocator),
+                    context,
+                    lengthFormat,
+                    buffer,
+                    token);
+        }
+
+        [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+        static async ValueTask<long> EncodeAndDisposeAsync(
+            Stream stream,
+            MemoryOwner<char> owner,
+            EncodingContext context,
+            LengthFormat? lengthFormat,
+            Memory<byte> buffer,
+            CancellationToken token)
+        {
+            using (owner)
+                return await stream.EncodeAsync(owner.Memory, context, lengthFormat, buffer, token).ConfigureAwait(false);
+        }
+
+        [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+        static async ValueTask<long> FormatSlowAsync(
+            Stream stream,
+            T value,
+            EncodingContext context,
+            LengthFormat? lengthFormat,
+            Memory<byte> buffer,
+            string? format,
+            IFormatProvider? provider,
+            MemoryAllocator<char> allocator,
+            CancellationToken token)
+        {
+            for (var charBufferSize = SpanOwner<char>.StackallocThreshold << 1; ; charBufferSize = BufferWriter.Grow(charBufferSize))
+            {
+                using var owner = allocator.AllocateAtLeast(charBufferSize);
+
+                if (value.TryFormat(owner.Span, out var charsWritten, format, provider))
+                    return await stream.EncodeAsync(owner.Memory.Slice(0, charsWritten), context, lengthFormat, buffer, token).ConfigureAwait(false);
+
+                charBufferSize = int.Max(charBufferSize, owner.Length);
+            }
         }
     }
 
@@ -193,35 +381,43 @@ public static partial class StreamExtensions
     /// <exception cref="OperationCanceledException">The operation has been canceled.</exception>
     /// <exception cref="ArgumentException"><paramref name="buffer"/> is too small for the length and the formatted value.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="lengthFormat"/> is invalid.</exception>
-    public static async ValueTask<int> FormatAsync<T>(this Stream stream, T value, LengthFormat? lengthFormat, Memory<byte> buffer, string? format = null, IFormatProvider? provider = null, CancellationToken token = default)
+    public static ValueTask<int> FormatAsync<T>(this Stream stream, T value, LengthFormat? lengthFormat, Memory<byte> buffer, string? format = null, IFormatProvider? provider = null, CancellationToken token = default)
         where T : IUtf8SpanFormattable
     {
-        Memory<byte> bufferForLength;
-        if (lengthFormat.HasValue)
-        {
-            var maxLengthSize = lengthFormat.GetValueOrDefault().MaxByteCount;
-            if (buffer.Length < maxLengthSize)
-                throw ArgumentException.BufferTooSmall(nameof(buffer));
+        if (stream is null)
+            return ValueTask.FromException<int>(new ArgumentNullException(nameof(stream)));
 
-            bufferForLength = buffer.Slice(0, maxLengthSize);
-            buffer = buffer.Slice(maxLengthSize);
+        var expectedLengthSize = lengthFormat?.MinLengthSize ?? 0;
+        if (buffer.Length < expectedLengthSize || !value.TryFormat(buffer.Span.Slice(expectedLengthSize), out var dataSize, format, provider))
+            return ValueTask.FromException<int>(ArgumentException.BufferTooSmall(nameof(buffer)));
+
+        int actualLengthSize;
+        if (lengthFormat is { } fmt)
+        {
+            actualLengthSize = fmt.GetLengthSize(dataSize);
+            if (actualLengthSize > expectedLengthSize)
+            {
+                Debug.Assert(fmt is LengthFormat.Compressed);
+
+                if (buffer.Length - actualLengthSize < dataSize)
+                    return ValueTask.FromException<int>(ArgumentException.BufferTooSmall(nameof(buffer)));
+
+                buffer.Span.Slice(expectedLengthSize, dataSize).CopyTo(buffer.Span.Slice(actualLengthSize));
+            }
+
+            var written = buffer.Span.WriteLength(dataSize, fmt);
+            Debug.Assert(written == actualLengthSize);
         }
         else
         {
-            bufferForLength = Memory<byte>.Empty;
+            actualLengthSize = 0;
         }
 
-        if (!value.TryFormat(buffer.Span, out var dataSize, format, provider))
-            throw ArgumentException.BufferTooSmall(nameof(buffer));
-
-        if (!bufferForLength.IsEmpty)
-        {
-            bufferForLength = bufferForLength.Slice(0, WriteLength(bufferForLength.Span, dataSize, lengthFormat.GetValueOrDefault()));
-            await stream.WriteAsync(bufferForLength, token).ConfigureAwait(false);
-        }
-
-        await stream.WriteAsync(buffer.Slice(0, dataSize), token).ConfigureAwait(false);
-        return dataSize + bufferForLength.Length;
+        var totalSize = actualLengthSize + dataSize;
+        var task = stream.WriteAsync(buffer.Slice(0, totalSize), token);
+        return task.IsCompletedSuccessfully
+            ? ValueTask.FromResult(totalSize)
+            : task.ConfigureAwait(false).WaitAsync(totalSize);
     }
 
     /// <summary>

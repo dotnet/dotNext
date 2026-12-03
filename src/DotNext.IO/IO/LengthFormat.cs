@@ -52,8 +52,6 @@ public static class LengthFormatExtensions
             _ => throw new ArgumentOutOfRangeException(nameof(format)),
         };
 
-        internal bool HasFixedSize => format is LengthFormat.LittleEndian or LengthFormat.BigEndian;
-
         internal int GetLengthSize(int length)
         {
             Debug.Assert(length >= 0);
@@ -65,5 +63,12 @@ public static class LengthFormatExtensions
                 _ => throw new ArgumentOutOfRangeException(nameof(format)),
             };
         }
+
+        internal int MinLengthSize => format switch
+        {
+            LengthFormat.LittleEndian or LengthFormat.BigEndian => sizeof(int),
+            LengthFormat.Compressed => 1,
+            _ => throw new ArgumentOutOfRangeException(nameof(format)),
+        };
     }
 }

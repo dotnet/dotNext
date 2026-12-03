@@ -557,4 +557,252 @@ public sealed class StreamExtensionsTests : Test
         await stream.WriteAsync(sequence, TestToken);
         Equal(expected, stream.ToArray());
     }
+
+    [Fact]
+    public static async Task WriteBytesWithCompressedLengthMinimalBuffer()
+    {
+        await using var ms = new WriteCountingStream();
+        await ms.WriteAsync(new byte[] { 1, 2, 3 }, LengthFormat.Compressed, new byte[1], TestToken);
+        Equal(2, ms.WriteCount);
+
+        await using var msSingle = new WriteCountingStream();
+        await msSingle.WriteAsync(new byte[] { 1, 2, 3 }, LengthFormat.Compressed, new byte[4], TestToken);
+        Equal(1, msSingle.WriteCount);
+        Equal(new byte[] { 3, 1, 2, 3 }, msSingle.ToArray());
+
+        await ThrowsAsync<ArgumentException>(() => ms.WriteAsync(new byte[128], LengthFormat.Compressed, new byte[1], TestToken).AsTask());
+
+        await using var ms2 = new WriteCountingStream();
+        var payload128 = RandomBytes(128);
+        await ms2.WriteAsync(payload128, LengthFormat.Compressed, new byte[2], TestToken);
+        Equal(2, ms2.WriteCount);
+        ms2.Position = 0L;
+        using var decoded = await ms2.ReadBlockAsync(LengthFormat.Compressed, token: TestToken);
+        Equal(payload128, decoded.Span);
+    }
+
+    [Fact]
+    public static async Task EncodeWithTightCompressedBufferAndSingleWrite()
+    {
+        await using var emptyStream = new WriteCountingStream();
+        Equal(1L, await emptyStream.EncodeAsync(ReadOnlyMemory<char>.Empty, Encoding.UTF8, LengthFormat.Compressed, new byte[1], TestToken));
+        Equal(1, emptyStream.WriteCount);
+        Equal([0], emptyStream.ToArray());
+
+        await using var singleWriteStream = new WriteCountingStream();
+        Equal(3L, await singleWriteStream.EncodeAsync("ab".AsMemory(), Encoding.UTF8, LengthFormat.Compressed, new byte[3], TestToken));
+        Equal(1, singleWriteStream.WriteCount);
+        Equal([2, (byte)'a', (byte)'b'], singleWriteStream.ToArray());
+
+        await using var splitWriteStream = new WriteCountingStream();
+        Equal(4L, await splitWriteStream.EncodeAsync("abc".AsMemory(), Encoding.UTF8, LengthFormat.Compressed, new byte[3], TestToken));
+        Equal(2, splitWriteStream.WriteCount);
+        Equal([3, (byte)'a', (byte)'b', (byte)'c'], splitWriteStream.ToArray());
+    }
+
+    [Fact]
+    public static async Task EncodeMultiChunkDoesNotFlushMidString()
+    {
+        await using var ms = new MemoryStream();
+        var encoding = new StatefulMarkerEncoding();
+        var written = await ms.EncodeAsync("abcdef".AsMemory(), encoding, lengthFormat: null, new byte[2], TestToken);
+        Equal(written, ms.Length);
+        Equal("abcdef!", Encoding.ASCII.GetString(ms.ToArray()));
+    }
+
+    [Fact]
+    public static async Task FormatUtf8WithTightCompressedBufferAndShift()
+    {
+        await using var tightStream = new WriteCountingStream();
+        var written = await tightStream.FormatAsync(42, LengthFormat.Compressed, new byte[3], provider: System.Globalization.CultureInfo.InvariantCulture, token: TestToken);
+        Equal(3, written);
+        Equal(1, tightStream.WriteCount);
+        Equal([2, (byte)'4', (byte)'2'], tightStream.ToArray());
+
+        var largeValue = new RepeatedCharUtf8Formattable('x', 130);
+        await using var shiftedStream = new WriteCountingStream();
+        written = await shiftedStream.FormatAsync(largeValue, LengthFormat.Compressed, new byte[132], token: TestToken);
+        Equal(132, written);
+        Equal(1, shiftedStream.WriteCount);
+        shiftedStream.Position = 0L;
+        using var decoded = await shiftedStream.DecodeAsync(Encoding.UTF8, LengthFormat.Compressed, new byte[16], token: TestToken);
+        Equal(new string('x', 130), decoded.Span.ToString());
+
+        await ThrowsAsync<ArgumentException>(() => shiftedStream.FormatAsync(largeValue, LengthFormat.Compressed, new byte[131], token: TestToken).AsTask());
+    }
+
+    [Fact]
+    public static async Task FormatISpanFormattableUsesStackallocFastPathAndAllocator()
+    {
+        var rented = 0;
+        var returned = 0;
+        MemoryAllocator<char> charAllocator = length => new(len =>
+        {
+            rented++;
+            return new TrackingCharOwner(len, () => returned++);
+        }, length);
+
+        // Fast path with LengthFormat.Compressed -> 0 char allocations, 1 WriteAsync
+        await using var ms1 = new WriteCountingStream();
+        Equal(3L, await ms1.FormatAsync(42, Encoding.UTF8, LengthFormat.Compressed, new byte[64], provider: System.Globalization.CultureInfo.InvariantCulture, allocator: charAllocator, token: TestToken));
+        Equal(0, rented);
+        Equal(1, ms1.WriteCount);
+        Equal([2, (byte)'4', (byte)'2'], ms1.ToArray());
+
+        // Fast path with lengthFormat: null -> 0 char allocations, 1 WriteAsync, no length prefix
+        await using var msNull = new WriteCountingStream();
+        Equal(2L, await msNull.FormatAsync(99, Encoding.UTF8, lengthFormat: null, new byte[64], provider: System.Globalization.CultureInfo.InvariantCulture, allocator: charAllocator, token: TestToken));
+        Equal(0, rented);
+        Equal(1, msNull.WriteCount);
+        Equal([(byte)'9', (byte)'9'], msNull.ToArray());
+
+        // Fits in stackalloc, exceeds 6-byte output buffer -> rents char buffer once and disposes it
+        await using var ms2 = new WriteCountingStream();
+        Equal(9L, await ms2.FormatAsync(12345678, Encoding.UTF8, LengthFormat.Compressed, new byte[6], provider: System.Globalization.CultureInfo.InvariantCulture, allocator: charAllocator, token: TestToken));
+        Equal(1, rented);
+        Equal(1, returned);
+        ms2.Position = 0L;
+        Equal(12345678, await ms2.ParseAsync<int>(LengthFormat.Compressed, new byte[16], System.Globalization.CultureInfo.InvariantCulture, TestToken));
+
+        // Exceeds stackalloc threshold (256 chars) -> FormatSlowAsync path with allocator
+        rented = returned = 0;
+        await using var ms3 = new WriteCountingStream();
+        Equal(402L, await ms3.FormatAsync(new LargeSpanFormattable('z', 400), Encoding.UTF8, LengthFormat.Compressed, new byte[64], allocator: charAllocator, token: TestToken));
+        True(rented > 0);
+        Equal(rented, returned);
+        ms3.Position = 0L;
+        using var decoded = await ms3.DecodeAsync(Encoding.UTF8, LengthFormat.Compressed, new byte[16], token: TestToken);
+        Equal(new string('z', 400), decoded.Span.ToString());
+
+        await ThrowsAsync<ArgumentException>(() => ms3.FormatAsync(42, Encoding.UTF8, LengthFormat.Compressed, Memory<byte>.Empty, token: TestToken).AsTask());
+    }
+
+    private sealed class TrackingCharOwner(int length, Action onDispose) : IMemoryOwner<char>
+    {
+        public Memory<char> Memory { get; } = new char[length];
+
+        public void Dispose() => onDispose();
+    }
+
+    private sealed class LargeSpanFormattable(char ch, int count) : ISpanFormattable
+    {
+        public string ToString(string format, IFormatProvider formatProvider) => new(ch, count);
+
+        public bool TryFormat(Span<char> destination, out int charsWritten, ReadOnlySpan<char> format, IFormatProvider provider)
+        {
+            if (destination.Length < count)
+            {
+                charsWritten = 0;
+                return false;
+            }
+
+            destination.Slice(0, count).Fill(ch);
+            charsWritten = count;
+            return true;
+        }
+    }
+
+    private sealed class WriteCountingStream : MemoryStream
+    {
+        internal int WriteCount;
+
+        public override ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            WriteCount++;
+            return base.WriteAsync(buffer, cancellationToken);
+        }
+    }
+
+    private sealed class RepeatedCharUtf8Formattable(char ch, int count) : IUtf8SpanFormattable
+    {
+        public bool TryFormat(Span<byte> utf8Destination, out int bytesWritten, ReadOnlySpan<char> format, IFormatProvider provider)
+        {
+            if (utf8Destination.Length < count)
+            {
+                bytesWritten = 0;
+                return false;
+            }
+
+            utf8Destination.Slice(0, count).Fill((byte)ch);
+            bytesWritten = count;
+            return true;
+        }
+    }
+
+    private sealed class StatefulMarkerEncoding : Encoding
+    {
+        public override int GetByteCount(char[] chars, int index, int count) => count + 1;
+
+        public override int GetBytes(char[] chars, int charIndex, int charCount, byte[] bytes, int byteIndex)
+            => GetBytes(chars.AsSpan(charIndex, charCount), bytes.AsSpan(byteIndex));
+
+        public override int GetBytes(ReadOnlySpan<char> chars, Span<byte> bytes)
+        {
+            for (var i = 0; i < chars.Length; i++)
+                bytes[i] = (byte)chars[i];
+
+            bytes[chars.Length] = (byte)'!';
+            return chars.Length + 1;
+        }
+
+        public override int GetCharCount(byte[] bytes, int index, int count) => count;
+
+        public override int GetChars(byte[] bytes, int byteIndex, int byteCount, char[] chars, int charIndex) => byteCount;
+
+        public override int GetMaxByteCount(int charCount) => charCount + 1;
+
+        public override int GetMaxCharCount(int byteCount) => byteCount;
+
+        public override Encoder GetEncoder() => new MarkerEncoder();
+
+        private sealed class MarkerEncoder : Encoder
+        {
+            private bool trailerPending;
+
+            public override int GetByteCount(char[] chars, int index, int count, bool flush) => count + (flush ? 1 : 0);
+
+            public override int GetBytes(char[] chars, int charIndex, int charCount, byte[] bytes, int byteIndex, bool flush)
+                => GetBytes(chars.AsSpan(charIndex, charCount), bytes.AsSpan(byteIndex), flush);
+
+            public override void Convert(ReadOnlySpan<char> chars, Span<byte> bytes, bool flush, out int charsUsed, out int bytesUsed, out bool completed)
+            {
+                var toCopy = int.Min(chars.Length, bytes.Length);
+                for (var i = 0; i < toCopy; i++)
+                    bytes[i] = (byte)chars[i];
+
+                charsUsed = toCopy;
+                bytesUsed = toCopy;
+
+                if (flush && toCopy == chars.Length)
+                {
+                    if (bytes.Length > toCopy)
+                    {
+                        bytes[toCopy] = (byte)'!';
+                        bytesUsed++;
+                        trailerPending = false;
+                        completed = true;
+                    }
+                    else
+                    {
+                        trailerPending = true;
+                        completed = false;
+                    }
+                }
+                else
+                {
+                    if (flush && trailerPending && bytes.Length > 0 && toCopy == 0)
+                    {
+                        bytes[0] = (byte)'!';
+                        bytesUsed = 1;
+                        trailerPending = false;
+                        completed = true;
+                    }
+                    else
+                    {
+                        completed = toCopy == chars.Length && !trailerPending;
+                    }
+                }
+            }
+        }
+    }
 }

@@ -43,12 +43,27 @@ public readonly struct EncodingContext(Encoding encoding, bool reuseEncoder) : I
     public Encoding Encoding => encoding ?? Encoding.Default;
 
     // the reused encoder can keep the state of the previous encoding that has failed
-    internal Encoder GetEncoder() => TryGetEncoder() ?? Encoding.GetEncoder();
-
-    internal Encoder? TryGetEncoder()
+    internal Encoder GetEncoder()
     {
-        encoder?.Reset();
-        return encoder;
+        if (encoder is { } result)
+        {
+            result.Reset();
+        }
+        else
+        {
+            result = encoding.GetEncoder();
+        }
+
+        return result;
+    }
+
+    internal int GetBytes(ReadOnlySpan<char> chars, Span<byte> bytes)
+    {
+        if (encoder is null)
+            return encoding.GetBytes(chars, bytes);
+
+        encoder.Reset();
+        return encoder.GetBytes(chars, bytes, flush: true);
     }
 
     /// <summary>

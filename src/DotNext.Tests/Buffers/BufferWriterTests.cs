@@ -556,6 +556,67 @@ public sealed class BufferWriterTests : Test
         Throws<ArgumentNullException>(() => nullWriter.Write(ReadOnlySequence<byte>.Empty));
     }
 
+    [Fact]
+    public static void FormatUtf8CompressedMinimalAndRightShift()
+    {
+        var backing = new ArrayBufferWriter<byte>();
+        var limited3 = backing.Limit(3);
+        Equal(3, limited3.Format(42, LengthFormat.Compressed, provider: InvariantCulture));
+        Equal([2, (byte)'4', (byte)'2'], backing.WrittenSpan.ToArray());
+
+        backing.Clear();
+        var value130 = new RepeatedUtf8Formattable('a', 130);
+        var limited132 = backing.Limit(132);
+        Equal(132, limited132.Format(value130, LengthFormat.Compressed));
+        var reader = new SequenceReader(backing.WrittenMemory);
+        using var actual = reader.Decode(Encoding.UTF8, LengthFormat.Compressed);
+        Equal(new string('a', 130), actual.ToString());
+
+        var exactWriter = new ExactBufferWriter();
+        Equal(132, exactWriter.Format(value130, LengthFormat.Compressed));
+        reader = new SequenceReader(exactWriter.WrittenMemory);
+        using var actual2 = reader.Decode(Encoding.UTF8, LengthFormat.Compressed);
+        Equal(new string('a', 130), actual2.ToString());
+    }
+
+    private sealed class ExactBufferWriter : IBufferWriter<byte>
+    {
+        private byte[] buffer;
+        private int written;
+
+        public ReadOnlyMemory<byte> WrittenMemory => buffer.AsMemory(0, written);
+
+        public void Advance(int count) => written += count;
+
+        public Memory<byte> GetMemory(int sizeHint = 0) => throw new NotSupportedException();
+
+        public Span<byte> GetSpan(int sizeHint = 0)
+        {
+            // Return 131 bytes when requested 128 to force the 1 + 130 -> 2 + 130 retry branch
+            var size = sizeHint is 128 ? 131 : Math.Max(sizeHint, 1);
+            if (buffer is null || buffer.Length - written < size)
+                Array.Resize(ref buffer, written + size);
+
+            return buffer.AsSpan(written, size);
+        }
+    }
+
+    private sealed class RepeatedUtf8Formattable(char ch, int count) : IUtf8SpanFormattable
+    {
+        public bool TryFormat(Span<byte> utf8Destination, out int bytesWritten, ReadOnlySpan<char> format, IFormatProvider provider)
+        {
+            if (utf8Destination.Length < count)
+            {
+                bytesWritten = 0;
+                return false;
+            }
+
+            utf8Destination.Slice(0, count).Fill((byte)ch);
+            bytesWritten = count;
+            return true;
+        }
+    }
+
     private sealed class EmptyFirstGetSpanBufferWriter : IBufferWriter<byte>
     {
         private byte[] buffer;
