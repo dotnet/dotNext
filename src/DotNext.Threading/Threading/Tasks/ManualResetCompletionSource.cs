@@ -103,6 +103,7 @@ public abstract partial class ManualResetCompletionSource
     {
         var continuationCopy = continuation;
         continuation = default;
+        EndNotification();
         continuationCopy.InvokeOnCapturedContext(runContinuationsAsynchronously);
     }
 
@@ -150,7 +151,7 @@ public abstract partial class ManualResetCompletionSource
 
         // CompletedState acts as a barrier for written exception. Thus, we should not access the exception
         // before this check.
-        if ((stateCopy & CompletedState) is not CompletedState)
+        if ((stateCopy & (CompletedState | NotifyingState)) is not CompletedState)
             return ValueTaskSourceStatus.Pending;
 
         return provider.Invoke() switch
@@ -217,7 +218,7 @@ public abstract partial class ManualResetCompletionSource
             if ((stateCopy & ConsumedState) is not 0)
                 return ManualResetCompletionSourceStatus.Consumed;
 
-            return (stateCopy & CompletedState) is CompletedState
+            return (stateCopy & (CompletedState | NotifyingState)) is CompletedState
                 ? ManualResetCompletionSourceStatus.WaitForConsumption
                 : ManualResetCompletionSourceStatus.Activated;
         }
@@ -230,7 +231,7 @@ public abstract partial class ManualResetCompletionSource
     /// This property returns <see langword="true"/> if <see cref="Status"/> is <see cref="ManualResetCompletionSourceStatus.WaitForConsumption"/>
     /// or <see cref="ManualResetCompletionSourceStatus.Consumed"/>.
     /// </remarks>
-    public bool IsCompleted => (Volatile.Read(in syncState) & CompletedState) is CompletedState;
+    public bool IsCompleted => (Volatile.Read(in syncState) & (CompletedState | NotifyingState)) is CompletedState;
 
     private protected short Activate(TimeSpan timeout, CancellationToken token)
         => (timeout.Ticks, token.CanBeCanceled) switch

@@ -404,10 +404,18 @@ public sealed class ValueTaskCompletionSourceTests : Test
             null,
             out var resumable));
         True(resumable);
-        True(awaiter.IsCompleted);
-        awaiter.GetResult(); // resets the source, but the callback is not yet called
+        False(awaiter.IsCompleted);
+        Equal(ManualResetCompletionSourceStatus.Activated, source.Status);
+        Throws<InvalidOperationException>(awaiter.GetResult);
+        False(callbackCalled);
+
         NotifyConsumer(source);
+        True(callbackCalled);
+        True(awaiter.IsCompleted);
+        Equal(ManualResetCompletionSourceStatus.WaitForConsumption, source.Status);
+        awaiter.GetResult();
         Equal(1, source.ConsumedCount);
+        Equal(ManualResetCompletionSourceStatus.Consumed, source.Status);
     }
 
     [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "NotifyConsumer")]

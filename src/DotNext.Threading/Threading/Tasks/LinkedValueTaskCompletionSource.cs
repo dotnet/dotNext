@@ -69,6 +69,13 @@ internal abstract class LinkedValueTaskCompletionSource<T> : ValueTaskCompletion
         [DebuggerBrowsable(DebuggerBrowsableState.Never)]
         internal readonly LinkedValueTaskCompletionSource<T>? First => first;
 
+        internal LinkedValueTaskCompletionSource<T>? Clear()
+        {
+            var result = first;
+            first = last = null;
+            return result;
+        }
+
         internal void Add(LinkedValueTaskCompletionSource<T> node)
         {
             Debug.Assert(node is not null);

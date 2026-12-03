@@ -139,8 +139,8 @@ partial class QueuedSynchronizer
             next = (current = queue.First)?.Next;
         }
 
-        public readonly void ResumeSuspendedCallers()
-            => detachedQueue.First?.Unwind();
+        public void ResumeSuspendedCallers()
+            => detachedQueue.Clear()?.Unwind();
 
         private readonly bool EndOfQueue => current is null;
 
@@ -262,7 +262,7 @@ partial class QueuedSynchronizer
         /// <remarks>
         /// Must not be called if this object wasn't constructed with <see cref="QueuedSynchronizer.CaptureWaitQueue"/>.
         /// </remarks>
-        public readonly void Dispose()
+        public void Dispose()
         {
             queue.SyncRoot.Exit();
             ResumeSuspendedCallers();
