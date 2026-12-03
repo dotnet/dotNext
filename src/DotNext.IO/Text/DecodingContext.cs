@@ -67,11 +67,16 @@ public readonly struct DecodingContext(Encoding encoding, bool reuseDecoder) : I
     // the reused decoder can keep the state of the previous decoding that has failed
     internal Decoder GetDecoder()
     {
-        if (decoder is null)
-            return Encoding.GetDecoder();
+        if (decoder is { } result)
+        {
+            result.Reset();
+        }
+        else
+        {
+            result = encoding.GetDecoder();
+        }
 
-        decoder.Reset();
-        return decoder;
+        return result;
     }
 
     // decodes the bytes that are already received
