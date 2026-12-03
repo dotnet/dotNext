@@ -29,8 +29,7 @@ partial class WriteAheadLog
         }
         catch (Exception e) when (e is not OperationCanceledException canceledEx || canceledEx.CancellationToken != token)
         {
-            backgroundTaskFailure = e;
-            appliedEvent.Interrupt(new InternalException(e));
+            InternalException.Interrupt(appliedEvent, backgroundTaskFailure = e);
         }
         finally
         {

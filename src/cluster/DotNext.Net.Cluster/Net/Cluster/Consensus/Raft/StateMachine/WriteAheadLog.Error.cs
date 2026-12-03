@@ -1,9 +1,11 @@
 using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
+using System.Runtime.ExceptionServices;
 
 namespace DotNext.Net.Cluster.Consensus.Raft.StateMachine;
 
 using IO.Log;
+using Threading;
 
 partial class WriteAheadLog
 {
@@ -20,15 +22,34 @@ partial class WriteAheadLog
     /// </summary>
     public sealed class InternalException : IntegrityException
     {
-        internal InternalException(Exception innerException)
+        private InternalException(Exception innerException)
             : base(innerException.Message, innerException)
         {
         }
+
+        internal static void Interrupt(AsyncTrigger trigger, Exception e)
+            => trigger.Interrupt(new InternalException(e));
 
         [StackTraceHidden]
         [DoesNotReturn]
         internal static void Throw(Exception e)
             => throw new InternalException(e);
+
+        [StackTraceHidden]
+        private static InternalException CreateWithCurrentStackTrace(Exception e)
+        {
+            var result = new InternalException(e);
+            ExceptionDispatchInfo.SetCurrentStackTrace(result);
+            return result;
+        }
+
+        [StackTraceHidden]
+        internal static ValueTask AsTask(Exception e)
+            => ValueTask.FromException(CreateWithCurrentStackTrace(e));
+
+        [StackTraceHidden]
+        internal static ValueTask<T> AsTask<T>(Exception e)
+            => ValueTask.FromException<T>(CreateWithCurrentStackTrace(e));
     }
 
     /// <summary>

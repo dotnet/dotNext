@@ -23,7 +23,7 @@ partial class WriteAheadLog
         else if (endIndex < 0L || endIndex > LastEntryIndex)
             task = ValueTask.FromException<LogEntryReader>(new ArgumentOutOfRangeException(nameof(endIndex)));
         else if (backgroundTaskFailure is { } exception)
-            task = ValueTask.FromException<LogEntryReader>(new InternalException(exception));
+            task = InternalException.AsTask<LogEntryReader>(exception);
         else if (startIndex > endIndex)
             task = new(default(LogEntryReader));
         else

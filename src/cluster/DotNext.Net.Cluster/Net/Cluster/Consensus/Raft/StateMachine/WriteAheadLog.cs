@@ -264,7 +264,7 @@ public partial class WriteAheadLog : Disposable, IAsyncDisposable, IPersistentSt
         }
         else if (backgroundTaskFailure is { } exception)
         {
-            task = ValueTask.FromException<long>(new InternalException(exception));
+            task = InternalException.AsTask<long>(exception);
         }
         else if (typeof(TEntry) == typeof(BinaryLogEntry))
         {
@@ -475,7 +475,7 @@ public partial class WriteAheadLog : Disposable, IAsyncDisposable, IPersistentSt
         }
         else if (backgroundTaskFailure is { } exception)
         {
-            task = ValueTask.FromException<long>(new InternalException(exception));
+            task = InternalException.AsTask<long>(exception);
         }
         else
         {
@@ -535,13 +535,13 @@ public partial class WriteAheadLog : Disposable, IAsyncDisposable, IPersistentSt
     /// <inheritdoc cref="IAuditTrail.WaitForApplyAsync(CancellationToken)"/>
     public ValueTask WaitForApplyAsync(CancellationToken token = default)
         => backgroundTaskFailure is { } exception
-            ? ValueTask.FromException(new InternalException(exception))
+            ? InternalException.AsTask(exception)
             : appliedEvent.WaitAsync(token);
 
     /// <inheritdoc cref="IAuditTrail.WaitForApplyAsync(long, CancellationToken)"/>
     public ValueTask WaitForApplyAsync(long index, CancellationToken token = default)
         => backgroundTaskFailure is { } exception
-            ? ValueTask.FromException(new InternalException(exception))
+            ? InternalException.AsTask(exception)
             : appliedEvent.SpinWaitAsync<CommitChecker>(new(this, index), token);
 
     /// <inheritdoc cref="IAuditTrail{TEntryImpl}.ReadAsync{TResult}(ILogEntryConsumer{TEntryImpl, TResult}, long, long, CancellationToken)"/>
@@ -556,7 +556,7 @@ public partial class WriteAheadLog : Disposable, IAsyncDisposable, IPersistentSt
         else if (endIndex < 0L || endIndex > LastEntryIndex)
             task = ValueTask.FromException<TResult>(new ArgumentOutOfRangeException(nameof(endIndex)));
         else if (backgroundTaskFailure is { } exception)
-            task = ValueTask.FromException<TResult>(new InternalException(exception));
+            task = InternalException.AsTask<TResult>(exception);
         else if (startIndex > endIndex)
             task = reader.ReadAsync<LogEntry, LogEntry[]>([], null, token);
         else
