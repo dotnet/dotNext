@@ -12,13 +12,9 @@ partial class WriteAheadLog
     private void ThrowOnInternalError()
     {
         if (backgroundTaskFailure is { } exception)
-            ThrowInternalException(exception);
-        
-        [DoesNotReturn]
-        [StackTraceHidden]
-        static void ThrowInternalException(Exception e) => throw new InternalException(e);
+            InternalException.Throw(exception);
     }
-    
+
     /// <summary>
     /// Indicates internal WAL exception.
     /// </summary>
@@ -28,8 +24,13 @@ partial class WriteAheadLog
             : base(innerException.Message, innerException)
         {
         }
+
+        [StackTraceHidden]
+        [DoesNotReturn]
+        internal static void Throw(Exception e)
+            => throw new InternalException(e);
     }
-    
+
     /// <summary>
     /// Indicates that the hash of the log entry doesn't match.
     /// </summary>
@@ -38,10 +39,9 @@ partial class WriteAheadLog
         internal HashMismatchException()
             : base(ExceptionMessages.LogEntryHashMismatch)
         {
-            
         }
     }
-    
+
     /// <summary>
     /// Indicates that the log doesn't have a page on the disk.
     /// </summary>
