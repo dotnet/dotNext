@@ -1,10 +1,10 @@
-using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
 namespace DotNext.IO;
 
 using Buffers;
+using Runtime.ExceptionServices;
 
 /// <summary>
 /// Represents multiple streams as a single stream.
@@ -15,7 +15,8 @@ using Buffers;
 internal abstract class SparseStream(bool leaveOpen) : ModernStream
 {
     private int runningIndex;
-    
+    private bool disposed;
+
     protected abstract ReadOnlySpan<Stream> Streams { get; }
 
     private Stream? Current
@@ -28,9 +29,16 @@ internal abstract class SparseStream(bool leaveOpen) : ModernStream
         }
     }
 
+    private void ThrowIfDisposed() => ObjectDisposedException.ThrowIf(disposed, this);
+
     /// <inheritdoc />
     public sealed override int Read(Span<byte> buffer)
     {
+        ThrowIfDisposed();
+
+        if (buffer.IsEmpty)
+            return Current?.Read(buffer) ?? 0;
+
         int count;
         for (count = 0; Current is { } current; runningIndex++)
         {
@@ -44,9 +52,23 @@ internal abstract class SparseStream(bool leaveOpen) : ModernStream
     }
 
     /// <inheritdoc />
-    [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
-    public sealed override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken token = default)
+    public sealed override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken token = default)
     {
+        if (disposed)
+            return ValueTask.FromException<int>(new ObjectDisposedException(GetType().Name));
+
+        if (token.IsCancellationRequested)
+            return ValueTask.FromCanceled<int>(token);
+
+        return ReadCoreAsync(buffer, token);
+    }
+
+    [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+    private async ValueTask<int> ReadCoreAsync(Memory<byte> buffer, CancellationToken token)
+    {
+        if (buffer.IsEmpty)
+            return Current is { } current ? await current.ReadAsync(buffer, token).ConfigureAwait(false) : 0;
+
         int count;
         for (count = 0; Current is { } current; runningIndex++)
         {
@@ -63,6 +85,7 @@ internal abstract class SparseStream(bool leaveOpen) : ModernStream
     public sealed override void CopyTo(Stream destination, int bufferSize)
     {
         ValidateCopyToArguments(destination, bufferSize);
+        ThrowIfDisposed();
 
         for (; Current is { } current; runningIndex++)
             current.CopyTo(destination, bufferSize);
@@ -72,13 +95,15 @@ internal abstract class SparseStream(bool leaveOpen) : ModernStream
     public sealed override async Task CopyToAsync(Stream destination, int bufferSize, CancellationToken token)
     {
         ValidateCopyToArguments(destination, bufferSize);
+        ThrowIfDisposed();
+        token.ThrowIfCancellationRequested();
 
         for (; Current is { } current; runningIndex++)
             await current.CopyToAsync(destination, bufferSize, token).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
-    public sealed override bool CanRead => true;
+    public sealed override bool CanRead => !disposed;
 
     /// <inheritdoc />
     public sealed override bool CanWrite => false;
@@ -94,11 +119,16 @@ internal abstract class SparseStream(bool leaveOpen) : ModernStream
     }
 
     /// <inheritdoc cref="Stream.Flush"/>
-    public sealed override void Flush() => Current?.Flush();
+    public sealed override void Flush() => ThrowIfDisposed();
 
     /// <inheritdoc cref="Stream.FlushAsync(CancellationToken)"/>
     public sealed override Task FlushAsync(CancellationToken token)
-        => Current?.FlushAsync(token) ?? Task.CompletedTask;
+    {
+        if (disposed)
+            return Task.FromException(new ObjectDisposedException(GetType().Name));
+
+        return token.IsCancellationRequested ? Task.FromCanceled(token) : Task.CompletedTask;
+    }
 
     /// <inheritdoc />
     public sealed override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
@@ -108,11 +138,16 @@ internal abstract class SparseStream(bool leaveOpen) : ModernStream
     {
         get
         {
+            ThrowIfDisposed();
+
             var length = 0L;
 
             foreach (var stream in Streams)
             {
-                length += stream.Length;
+                checked
+                {
+                    length += stream.Length;
+                }
             }
 
             return length;
@@ -127,27 +162,73 @@ internal abstract class SparseStream(bool leaveOpen) : ModernStream
 
     /// <inheritdoc/>
     public sealed override ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default)
-        => ValueTask.FromException(new NotSupportedException());
+        => cancellationToken.IsCancellationRequested
+            ? ValueTask.FromCanceled(cancellationToken)
+            : ValueTask.FromException(new NotSupportedException());
 
     protected override void Dispose(bool disposing)
     {
-        if (disposing && !leaveOpen)
+        if (disposing && !disposed)
         {
-            Disposable.Dispose(Streams);
-        }
-    }
+            disposed = true;
 
-    public override async ValueTask DisposeAsync()
-    {
-        if (!leaveOpen)
-        {
-            for (var i = 0; i < Streams.Length; i++)
+            if (!leaveOpen)
             {
-                await Streams[i].DisposeAsync().ConfigureAwait(false);
+                var aggregator = new ExceptionAggregator();
+
+                foreach (var stream in Streams)
+                {
+                    try
+                    {
+                        stream.Dispose();
+                    }
+                    catch (Exception e)
+                    {
+                        aggregator += e;
+                    }
+                }
+
+                aggregator.ThrowIfNeeded();
             }
         }
 
+        base.Dispose(disposing);
+    }
+
+    public override ValueTask DisposeAsync()
+    {
+        ValueTask result;
+        if (disposed)
+        {
+            result = ValueTask.CompletedTask;
+        }
+        else
+        {
+            disposed = true;
+            result = leaveOpen ? ValueTask.CompletedTask : DisposeStreamsAsync();
+        }
+
         GC.SuppressFinalize(this);
+        return result;
+    }
+
+    private async ValueTask DisposeStreamsAsync()
+    {
+        var aggregator = new ExceptionAggregator();
+
+        for (var i = 0; i < Streams.Length; i++)
+        {
+            try
+            {
+                await Streams[i].DisposeAsync().ConfigureAwait(false);
+            }
+            catch (Exception e)
+            {
+                aggregator += e;
+            }
+        }
+
+        aggregator.ThrowIfNeeded();
     }
 
     public static SparseStream Create<T>(T streams, bool leaveOpen)
@@ -171,11 +252,7 @@ file sealed class UnboundedSparseStream : SparseStream
 
     internal UnboundedSparseStream(ReadOnlySpan<Stream> streams, bool leaveOpen)
         : base(leaveOpen)
-    {
-        Debug.Assert(streams.Length < int.MaxValue);
-
-        this.streams = streams.Copy();
-    }
+        => this.streams = streams.Copy();
 
     protected override ReadOnlySpan<Stream> Streams => streams.Span;
 
@@ -187,7 +264,8 @@ file sealed class UnboundedSparseStream : SparseStream
         }
         finally
         {
-            streams.Dispose();
+            if (disposing)
+                streams.Dispose();
         }
     }
 

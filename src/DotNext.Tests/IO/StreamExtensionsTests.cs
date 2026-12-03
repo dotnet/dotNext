@@ -248,6 +248,167 @@ public sealed class StreamExtensionsTests : Test
         await ThrowsAsync<NotSupportedException>(async () => await combined.WriteAsync(ReadOnlyMemory<byte>.Empty, TestToken));
     }
 
+    [Theory]
+    [InlineData(2)]
+    [InlineData(8)]
+    public static async Task ZeroByteReadFromCombinedStreams(int streamCount)
+    {
+        var streams = new MemoryStream[streamCount];
+        for (var i = 0; i < streamCount; i++)
+            streams[i] = new MemoryStream([(byte)i]);
+
+        await using var combined = Stream.Combine(streams, leaveOpen: false);
+
+        Equal(0, combined.Read(Span<byte>.Empty));
+        Equal(0, await combined.ReadAsync(Memory<byte>.Empty, TestToken));
+
+        var actual = new byte[streamCount];
+        combined.ReadExactly(actual);
+
+        for (var i = 0; i < streamCount; i++)
+            Equal((byte)i, actual[i]);
+    }
+
+    [Fact]
+    public static void CombineInvalidStreams()
+    {
+        using var readable = new MemoryStream([1, 2, 3]);
+        using var nonReadable = new TrackingStream { Readable = false };
+
+        Throws<ArgumentNullException>("streams", () => Stream.Combine((IEnumerable<Stream>)null!));
+        Throws<ArgumentNullException>("streams", () => Stream.Combine([null!]));
+        Throws<ArgumentNullException>("streams", () => Stream.Combine([readable, null!]));
+        Throws<ArgumentException>("streams", () => Stream.Combine([nonReadable]));
+        Throws<ArgumentException>("streams", () => Stream.Combine([readable, nonReadable]));
+    }
+
+    [Theory]
+    [InlineData(2)]
+    [InlineData(8)]
+    public static async Task DisposedSparseStreamThrows(int streamCount)
+    {
+        var streams = new MemoryStream[streamCount];
+        for (var i = 0; i < streamCount; i++)
+            streams[i] = new MemoryStream([(byte)i]);
+
+        var combinedSync = Stream.Combine(streams, leaveOpen: true);
+        True(combinedSync.CanRead);
+        combinedSync.Dispose();
+        False(combinedSync.CanRead);
+
+        Throws<ObjectDisposedException>(() => combinedSync.Read(new byte[1]));
+        Throws<ObjectDisposedException>(() => combinedSync.CopyTo(Stream.Null));
+        Throws<ObjectDisposedException>(() => combinedSync.Length);
+        Throws<ObjectDisposedException>(combinedSync.Flush);
+        await ThrowsAsync<ObjectDisposedException>(async () => await combinedSync.ReadAsync(new byte[1], TestToken));
+        await ThrowsAsync<ObjectDisposedException>(() => combinedSync.CopyToAsync(Stream.Null, TestToken));
+        await ThrowsAsync<ObjectDisposedException>(() => combinedSync.FlushAsync(TestToken));
+
+        var combinedAsync = Stream.Combine(streams, leaveOpen: false);
+        await combinedAsync.DisposeAsync();
+        False(combinedAsync.CanRead);
+
+        Throws<ObjectDisposedException>(() => combinedAsync.Read(new byte[1]));
+        await ThrowsAsync<ObjectDisposedException>(async () => await combinedAsync.ReadAsync(new byte[1], TestToken));
+    }
+
+    [Theory]
+    [InlineData(2)]
+    [InlineData(8)]
+    public static async Task DisposeCombinedStreamsIsIdempotent(int streamCount)
+    {
+        var streams = new TrackingStream[streamCount];
+        for (var i = 0; i < streamCount; i++)
+            streams[i] = new();
+
+        var combined = Stream.Combine(streams, leaveOpen: false);
+        combined.Dispose();
+        combined.Dispose();
+        await combined.DisposeAsync();
+
+        foreach (var stream in streams)
+            Equal(1, stream.DisposeCount);
+
+        for (var i = 0; i < streamCount; i++)
+            streams[i] = new();
+
+        combined = Stream.Combine(streams, leaveOpen: false);
+        await combined.DisposeAsync();
+        await combined.DisposeAsync();
+        combined.Dispose();
+
+        foreach (var stream in streams)
+            Equal(1, stream.DisposeAsyncCount);
+    }
+
+    [Theory]
+    [InlineData(2)]
+    [InlineData(8)]
+    public static async Task DisposeCombinedStreamsAggregatesExceptions(int streamCount)
+    {
+        var streams = new TrackingStream[streamCount];
+        for (var i = 0; i < streamCount; i++)
+            streams[i] = new();
+
+        streams[0].ThrowOnDispose = true;
+        var singleSync = Stream.Combine(streams, leaveOpen: false);
+        Throws<InvalidOperationException>(singleSync.Dispose);
+        foreach (var stream in streams)
+            Equal(1, stream.DisposeCount);
+
+        for (var i = 0; i < streamCount; i++)
+            streams[i] = new() { ThrowOnDispose = i < 2 };
+
+        var multiSync = Stream.Combine(streams, leaveOpen: false);
+        var aggregateSync = Throws<AggregateException>(multiSync.Dispose);
+        Equal(2, aggregateSync.InnerExceptions.Count);
+        foreach (var stream in streams)
+            Equal(1, stream.DisposeCount);
+
+        for (var i = 0; i < streamCount; i++)
+            streams[i] = new();
+
+        streams[0].ThrowOnDispose = true;
+        var singleAsync = Stream.Combine(streams, leaveOpen: false);
+        await ThrowsAsync<InvalidOperationException>(singleAsync.DisposeAsync().AsTask);
+        foreach (var stream in streams)
+            Equal(1, stream.DisposeAsyncCount);
+
+        for (var i = 0; i < streamCount; i++)
+            streams[i] = new() { ThrowOnDispose = i < 2 };
+
+        var multiAsync = Stream.Combine(streams, leaveOpen: false);
+        var aggregateAsync = await ThrowsAsync<AggregateException>(multiAsync.DisposeAsync().AsTask);
+        Equal(2, aggregateAsync.InnerExceptions.Count);
+        foreach (var stream in streams)
+            Equal(1, stream.DisposeAsyncCount);
+    }
+
+    [Fact]
+    public static async Task CancelledOperationsOnCombinedStream()
+    {
+        await using var ms1 = new MemoryStream([1]);
+        await using var ms2 = new MemoryStream([2]);
+        await using var combined = Stream.Combine([ms1, ms2]);
+        await combined.CopyToAsync(Stream.Null, TestToken);
+
+        var canceledToken = new CancellationToken(canceled: true);
+        await ThrowsAnyAsync<OperationCanceledException>(combined.ReadAsync(new byte[1], canceledToken).AsTask);
+        await ThrowsAnyAsync<OperationCanceledException>(() => combined.CopyToAsync(Stream.Null, canceledToken));
+        await ThrowsAnyAsync<OperationCanceledException>(() => combined.FlushAsync(canceledToken));
+        await ThrowsAnyAsync<OperationCanceledException>(combined.WriteAsync(ReadOnlyMemory<byte>.Empty, canceledToken).AsTask);
+    }
+
+    [Fact]
+    public static void CombinedStreamLengthOverflow()
+    {
+        using var s1 = new TrackingStream { CustomLength = long.MaxValue };
+        using var s2 = new TrackingStream { CustomLength = 1L };
+        using var combined = Stream.Combine([s1, s2]);
+
+        Throws<OverflowException>(() => combined.Length);
+    }
+
     [Fact]
     public static async Task ReadEmptyStream()
     {
@@ -803,6 +964,58 @@ public sealed class StreamExtensionsTests : Test
                     }
                 }
             }
+        }
+    }
+
+    private sealed class TrackingStream : Stream
+    {
+        public bool Readable { get; init; } = true;
+        public long CustomLength { get; init; }
+        public bool ThrowOnDispose { get; set; }
+        public int DisposeCount { get; private set; }
+        public int DisposeAsyncCount { get; private set; }
+
+        public override bool CanRead => Readable;
+        public override bool CanSeek => false;
+        public override bool CanWrite => false;
+        public override long Length => CustomLength;
+        public override long Position
+        {
+            get => throw new NotSupportedException();
+            set => throw new NotSupportedException();
+        }
+
+        public override void Flush()
+        {
+        }
+
+        public override int Read(byte[] buffer, int offset, int count) => 0;
+
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+
+        public override void SetLength(long value) => throw new NotSupportedException();
+
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+            {
+                DisposeCount++;
+                if (ThrowOnDispose)
+                    throw new InvalidOperationException("Sync dispose failed");
+            }
+
+            base.Dispose(disposing);
+        }
+
+        public override ValueTask DisposeAsync()
+        {
+            DisposeAsyncCount++;
+            GC.SuppressFinalize(this);
+            return ThrowOnDispose
+                ? ValueTask.FromException(new InvalidOperationException("Async dispose failed"))
+                : ValueTask.CompletedTask;
         }
     }
 }

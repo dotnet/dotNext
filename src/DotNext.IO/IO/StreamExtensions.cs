@@ -25,9 +25,16 @@ public static partial class StreamExtensions
         /// <param name="streams">A collection of streams.</param>
         /// <param name="leaveOpen"><see langword="true"/> to keep the wrapped streams alive when combined stream disposed; otherwise, <see langword="false"/>.</param>
         /// <returns>An object that represents multiple streams as one logical stream.</returns>
-        /// <exception cref="ArgumentException"><paramref name="streams"/> is empty.</exception>
+        /// <exception cref="ArgumentNullException"><paramref name="streams"/> contains <see langword="null"/> element.</exception>
+        /// <exception cref="ArgumentException"><paramref name="streams"/> contains non-readable stream.</exception>
         public static Stream Combine(ReadOnlySpan<Stream> streams, bool leaveOpen = true)
         {
+            foreach (var s in streams)
+            {
+                ArgumentNullException.ThrowIfNull(s, nameof(streams));
+                ArgumentException.EnsureReadable(s, nameof(streams));
+            }
+
             return streams switch
             {
                 [] => Stream.Null,
@@ -43,16 +50,19 @@ public static partial class StreamExtensions
                 _ => SparseStream.Create(streams, leaveOpen),
             };
         }
-        
+
         /// <summary>
         /// Combines multiple readable streams.
         /// </summary>
         /// <param name="streams">A collection of streams.</param>
         /// <param name="leaveOpen"><see langword="true"/> to keep the wrapped streams alive when combined stream disposed; otherwise, <see langword="false"/>.</param>
         /// <returns>An object that represents multiple streams as one logical stream.</returns>
-        /// <exception cref="ArgumentException"><paramref name="streams"/> is empty.</exception>
+        /// <exception cref="ArgumentNullException"><paramref name="streams"/> is <see langword="null"/> or contains <see langword="null"/> element.</exception>
+        /// <exception cref="ArgumentException"><paramref name="streams"/> contains non-readable stream.</exception>
         public static Stream Combine(IEnumerable<Stream> streams, bool leaveOpen = true)
         {
+            ArgumentNullException.ThrowIfNull(streams);
+
             // Use buffer to allocate streams on the stack
             var buffer = new StreamBuffer();
             var writer = new BufferWriterSlim<Stream>(buffer);
