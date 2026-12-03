@@ -44,12 +44,19 @@ partial class WriteAheadLog
         }
 
         [StackTraceHidden]
-        internal static ValueTask AsTask(Exception e)
-            => ValueTask.FromException(CreateWithCurrentStackTrace(e));
+        private static Exception CreateWithCurrentStackTrace(Exception e, bool asPending)
+        {
+            e = CreateWithCurrentStackTrace(e);
+            return asPending ? new PendingTaskInterruptedException(e.Message, e) : e;
+        }
 
         [StackTraceHidden]
-        internal static ValueTask<T> AsTask<T>(Exception e)
-            => ValueTask.FromException<T>(CreateWithCurrentStackTrace(e));
+        internal static ValueTask AsTask(Exception e, bool asPending = false)
+            => ValueTask.FromException(CreateWithCurrentStackTrace(e, asPending));
+
+        [StackTraceHidden]
+        internal static ValueTask<T> AsTask<T>(Exception e, bool asPending = false)
+            => ValueTask.FromException<T>(CreateWithCurrentStackTrace(e, asPending));
     }
 
     /// <summary>

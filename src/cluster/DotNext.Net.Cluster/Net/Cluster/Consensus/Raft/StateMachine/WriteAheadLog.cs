@@ -535,13 +535,13 @@ public partial class WriteAheadLog : Disposable, IAsyncDisposable, IPersistentSt
     /// <inheritdoc cref="IAuditTrail.WaitForApplyAsync(CancellationToken)"/>
     public ValueTask WaitForApplyAsync(CancellationToken token = default)
         => backgroundTaskFailure is { } exception
-            ? InternalException.AsTask(exception)
+            ? InternalException.AsTask(exception, asPending: true)
             : appliedEvent.WaitAsync(token);
 
     /// <inheritdoc cref="IAuditTrail.WaitForApplyAsync(long, CancellationToken)"/>
     public ValueTask WaitForApplyAsync(long index, CancellationToken token = default)
         => backgroundTaskFailure is { } exception
-            ? InternalException.AsTask(exception)
+            ? InternalException.AsTask(exception, asPending: true)
             : appliedEvent.SpinWaitAsync<CommitChecker>(new(this, index), token);
 
     /// <inheritdoc cref="IAuditTrail{TEntryImpl}.ReadAsync{TResult}(ILogEntryConsumer{TEntryImpl, TResult}, long, long, CancellationToken)"/>
