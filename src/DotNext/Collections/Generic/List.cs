@@ -37,7 +37,7 @@ public static class List
                 return Return<Func<int, T>>();
             }
         }
-        
+
         /// <summary>
         /// Constructs read-only list with a single item in it.
         /// </summary>
@@ -148,7 +148,7 @@ public static class List
         [CLSCompliant(false)]
         public unsafe int InsertOrdered(T item, delegate*<T?, T?, int> comparer)
             => InsertOrdered<T, ComparerWrapper<T>>(list, item, comparer);
-        
+
         /// <summary>
         /// Inserts an item to the list at the specified index.
         /// </summary>
@@ -277,7 +277,7 @@ public static class List
             list.RemoveRange(start, length);
         }
     }
-    
+
     private static int GetInsertionPosition<T, TList, TComparer>(TList list, T item, TComparer comparer)
         where TList : IReadOnlyList<T>
         where TComparer : IComparer<T>
@@ -341,7 +341,7 @@ file sealed class RepeatList<T>(T item, int count) : IReadOnlyList<T>
     public IEnumerator<T> GetEnumerator()
     {
         return GetEnumerator(item, count);
-        
+
         static IEnumerator<T> GetEnumerator(T item, int count)
         {
             for (; count > 0; count--)
