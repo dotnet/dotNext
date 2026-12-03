@@ -632,8 +632,7 @@ partial class PipeExtensions
                 }
 
                 var bytes = source.Slice(0, length);
-                var result = allocator.AllocateExactly(length);
-                bytes.CopyTo(result.Span);
+                var result = bytes.Copy(allocator);
                 consumed = bytes.End;
                 return result;
             }

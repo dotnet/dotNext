@@ -349,6 +349,33 @@ public static partial class Memory
 
             return cmp;
         }
+
+        /// <summary>
+        /// Copies the whole content of the sequence into a contiguous memory.
+        /// </summary>
+        /// <param name="allocator">The memory allocator which provides a block of contiguous memory.</param>
+        /// <returns>A memory block containing a copy of the sequence.</returns>
+        /// <exception cref="InsufficientMemoryException">The sequence is too large.</exception>
+        public MemoryOwner<T> Copy(MemoryAllocator<T>? allocator = null)
+        {
+            MemoryOwner<T> result;
+            var length = source.Length;
+            if (length is 0L)
+            {
+                result = default;
+            }
+            else if (length > Array.MaxLength)
+            {
+                throw new InsufficientMemoryException();
+            }
+            else
+            {
+                result = allocator.DefaultIfNull.AllocateExactly(int.CreateTruncating(length));
+                source.CopyTo(result.Span);
+            }
+
+            return result;
+        }
     }
 }
 
