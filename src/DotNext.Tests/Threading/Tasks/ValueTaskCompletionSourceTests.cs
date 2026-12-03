@@ -229,16 +229,6 @@ public sealed class ValueTaskCompletionSourceTests : Test
         NotifyConsumer(source);
         await task;
         source.Reset();
-
-        [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "NotifyConsumer")]
-        static extern void NotifyConsumer(ManualResetCompletionSource source);
-
-        [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "TrySetResult")]
-        static extern bool TrySetResult<TOptions>(ValueTaskCompletionSource source,
-            TOptions options,
-            ExceptionDispatchInfo dispatchInfo,
-            out bool resumable)
-            where TOptions : ManualResetCompletionSource.ICompletionOptions, allows ref struct;
     }
 
     [Fact]
@@ -400,6 +390,45 @@ public sealed class ValueTaskCompletionSourceTests : Test
 
         Equal(ManualResetCompletionSourceStatus.Consumed, source.Status);
         Throws<InvalidOperationException>(() => task.GetAwaiter().UnsafeOnCompleted(Action.NoOp));
+    }
+
+    [Fact]
+    public static void RegressionIssue318()
+    {
+        var source = new TestCompletionSource();
+        var callbackCalled = false;
+        var awaiter = source.CreateTask(InfiniteTimeSpan, TestToken).GetAwaiter();
+        awaiter.UnsafeOnCompleted(() => callbackCalled = true);
+
+        True(TrySetResult(source, new ManualResetCompletionSource.CustomCompletionData(string.Empty),
+            null,
+            out var resumable));
+        True(resumable);
+        True(awaiter.IsCompleted);
+        awaiter.GetResult(); // resets the source, but the callback is not yet called
+        NotifyConsumer(source);
+        Equal(1, source.ConsumedCount);
+    }
+
+    [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "NotifyConsumer")]
+    private static extern void NotifyConsumer(ManualResetCompletionSource source);
+    
+    [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "TrySetResult")]
+    private static extern bool TrySetResult<TOptions>(ValueTaskCompletionSource source,
+        TOptions options,
+        ExceptionDispatchInfo dispatchInfo,
+        out bool resumable)
+        where TOptions : ManualResetCompletionSource.ICompletionOptions, allows ref struct;
+}
+
+file sealed class TestCompletionSource() : ValueTaskCompletionSource(runContinuationsAsynchronously: false)
+{
+    public int ConsumedCount;
+
+    protected override void AfterConsumed()
+    {
+        ConsumedCount += 1;
+        base.AfterConsumed();
     }
 }
 
