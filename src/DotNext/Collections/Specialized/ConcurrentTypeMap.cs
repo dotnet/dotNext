@@ -57,7 +57,7 @@ public partial class ConcurrentTypeMap<TValue> : ITypeMap<TValue>
     public bool TryAdd<TKey>(TValue value)
         where TKey : allows ref struct
     {
-        var entry = entries.Get<Initializer>(TypeSlot<TKey>.Index);
+        var entry = entries.Get<Factory>(TypeSlot<TKey>.Index);
         return UseReferenceEntry
             ? Unsafe.As<ReferenceEntry>(entry).TrySet(value)
             : Unsafe.As<GenericEntry>(entry).TrySet(value);
@@ -71,7 +71,7 @@ public partial class ConcurrentTypeMap<TValue> : ITypeMap<TValue>
     public void Set<TKey>(TValue value)
         where TKey : allows ref struct
     {
-        var entry = entries.Get<Initializer>(TypeSlot<TKey>.Index);
+        var entry = entries.Get<Factory>(TypeSlot<TKey>.Index);
         if (UseReferenceEntry)
         {
             Unsafe.As<ReferenceEntry>(entry).Set(value);
@@ -108,7 +108,7 @@ public partial class ConcurrentTypeMap<TValue> : ITypeMap<TValue>
     public TValue GetOrAdd<TKey>(TValue value, out bool added)
         where TKey : allows ref struct
     {
-        var entry = entries.Get<Initializer>(TypeSlot<TKey>.Index);
+        var entry = entries.Get<Factory>(TypeSlot<TKey>.Index);
         return UseReferenceEntry
             ? Unsafe.As<ReferenceEntry>(entry).GetOrSet(value, out added)
             : Unsafe.As<GenericEntry>(entry).GetOrSet(value, out added);
@@ -125,7 +125,7 @@ public partial class ConcurrentTypeMap<TValue> : ITypeMap<TValue>
     public bool AddOrUpdate<TKey>(TValue value)
         where TKey : allows ref struct
     {
-        var entry = entries.Get<Initializer>(TypeSlot<TKey>.Index);
+        var entry = entries.Get<Factory>(TypeSlot<TKey>.Index);
         return UseReferenceEntry
             ? Unsafe.As<ReferenceEntry>(entry).SetOrUpdate(value)
             : Unsafe.As<GenericEntry>(entry).SetOrUpdate(value);
@@ -141,7 +141,7 @@ public partial class ConcurrentTypeMap<TValue> : ITypeMap<TValue>
     public bool Set<TKey>(TValue newValue, [MaybeNullWhen(false)] out TValue oldValue)
         where TKey : allows ref struct
     {
-        var entry = entries.Get<Initializer>(TypeSlot<TKey>.Index);
+        var entry = entries.Get<Factory>(TypeSlot<TKey>.Index);
         return UseReferenceEntry
             ? Unsafe.As<ReferenceEntry>(entry).Set(newValue, out oldValue)
             : Unsafe.As<GenericEntry>(entry).Set(newValue, out oldValue);
@@ -405,9 +405,9 @@ public partial class ConcurrentTypeMap<TValue> : ITypeMap<TValue>
     }
 
     [StructLayout(LayoutKind.Auto)]
-    private readonly ref struct Initializer : ConcurrentGrowableArray<Entry>.IElementInitializer
+    private readonly ref struct Factory : ConcurrentGrowableArray<Entry>.IElementFactory
     {
-        static Entry ConcurrentGrowableArray<Entry>.IElementInitializer.Create() => CreateEntry();
+        static Entry ConcurrentGrowableArray<Entry>.IElementFactory.Create() => CreateEntry();
     }
 }
 

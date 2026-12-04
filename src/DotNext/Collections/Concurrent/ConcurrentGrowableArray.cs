@@ -41,7 +41,7 @@ internal struct ConcurrentGrowableArray<T>()
     }
 
     public T Get<TInitializer>(int index)
-        where TInitializer : IElementInitializer, allows ref struct
+        where TInitializer : IElementFactory, allows ref struct
     {
         Debug.Assert(index >= 0);
 
@@ -53,7 +53,7 @@ internal struct ConcurrentGrowableArray<T>()
     }
 
     private T[] Resize<TInitializer>(int index)
-        where TInitializer : IElementInitializer, allows ref struct
+        where TInitializer : IElementFactory, allows ref struct
     {
         T[] arrayCopy;
         lock (syncRoot)
@@ -83,7 +83,7 @@ internal struct ConcurrentGrowableArray<T>()
     // the element is initialized lazily, so the array may contain null elements
     [return: NotNull]
     public T GetOrAdd<TInitializer>(int index)
-        where TInitializer : IElementInitializer, allows ref struct
+        where TInitializer : IElementFactory, allows ref struct
     {
         Debug.Assert(index >= 0);
 
@@ -96,7 +96,7 @@ internal struct ConcurrentGrowableArray<T>()
 
     [return: NotNull]
     private T Add<TInitializer>(int index)
-        where TInitializer : IElementInitializer, allows ref struct
+        where TInitializer : IElementFactory, allows ref struct
     {
         lock (syncRoot)
         {
@@ -113,7 +113,7 @@ internal struct ConcurrentGrowableArray<T>()
         }
     }
 
-    public interface IElementInitializer
+    public interface IElementFactory
     {
         [return: NotNull]
         public static abstract T Create();
@@ -125,19 +125,19 @@ internal static class ConcurrentGrowableArray
     // TODO: Migrate to extension indexer
     public static T Get<T>(this ref ConcurrentGrowableArray<T> array, int index)
         where T : class?, new()
-        => array.Get<DefaultInitializer<T>>(index);
+        => array.Get<DefaultFactory<T>>(index);
 
     [return: NotNull]
     public static T GetOrAdd<T>(this ref ConcurrentGrowableArray<T> array, int index)
         where T : class?, new()
-        => array.GetOrAdd<DefaultInitializer<T>>(index);
+        => array.GetOrAdd<DefaultFactory<T>>(index);
 }
 
 [StructLayout(LayoutKind.Auto)]
-file readonly ref struct DefaultInitializer<T> : ConcurrentGrowableArray<T>.IElementInitializer
+file readonly ref struct DefaultFactory<T> : ConcurrentGrowableArray<T>.IElementFactory
     where T : class?, new()
 {
     [return: NotNull]
-    static T ConcurrentGrowableArray<T>.IElementInitializer.Create()
+    static T ConcurrentGrowableArray<T>.IElementFactory.Create()
         => new();
 }
