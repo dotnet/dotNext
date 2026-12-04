@@ -32,6 +32,15 @@ partial struct Atomic<T>
         }
 
         /// <summary>
+        /// Gets a value indicating that the write lock is still held by this scope.
+        /// </summary>
+        public bool IsValid
+        {
+            [MemoryOrdering(MemoryOrdering.Acquire)]
+            get => !Unsafe.IsNullRef(in atomic) && atomic.seqLock.IsWriteLockValid(stamp);
+        }
+
+        /// <summary>
         /// Gets a value that can be modified within the scope safely.
         /// </summary>
         public ref T Value => ref atomic.value;

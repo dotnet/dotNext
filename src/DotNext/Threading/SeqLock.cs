@@ -12,6 +12,10 @@ internal struct SeqLock
         => nuint.IsOddInteger(Volatile.Read(in version));
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public readonly bool IsWriteLockValid(nuint stamp)
+        => nuint.IsEvenInteger(stamp) && Volatile.Read(in version) == stamp + 1U;
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public nuint EnterWriteLock()
     {
         var stamp = version;
@@ -40,7 +44,7 @@ internal struct SeqLock
         // Assuming that the write lock was acquired in the same thread.
         // Otherwise, we need to use Interlocked.CompareExchange which is much more
         // expensive that volatile read/write pair.
-        var result = nuint.IsEvenInteger(stamp) && Volatile.Read(in version) == stamp + 1U;
+        var result = IsWriteLockValid(stamp);
         if (result)
             Volatile.Write(ref version, stamp + 2U);
 
