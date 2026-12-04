@@ -11,7 +11,7 @@ using Tasks;
 /// </summary>
 public static partial class AsyncBridge
 {
-    private static volatile int poolSize;
+    private static int poolSize;
     private static int maxPoolSize = Environment.ProcessorCount * 2;
 
     /// <summary>
