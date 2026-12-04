@@ -191,6 +191,30 @@ public sealed class AtomicContainerTests : Test
     }
 
     [Fact]
+    public static void WriteLockScopeDoubleDispose()
+    {
+        var atomic = new Atomic<long>();
+        var scope1 = atomic.EnterLock();
+        var scope1Copy = scope1;
+        scope1.Value = 42L;
+        scope1Copy.Dispose();
+        False(atomic.IsWriteLockHeld);
+
+        using (var scope2 = atomic.EnterLock())
+        {
+            True(atomic.IsWriteLockHeld);
+            scope1.Dispose();
+            True(atomic.IsWriteLockHeld);
+            scope2.Value = 43L;
+        }
+
+        False(atomic.IsWriteLockHeld);
+        Equal(43L, atomic.Value);
+
+        default(Atomic<long>.WriteLockScope).Dispose();
+    }
+
+    [Fact]
     public static void ReadField()
     {
         var atomic = new Atomic<Point> { Value = new() { X = 10L, Y = 20L } };

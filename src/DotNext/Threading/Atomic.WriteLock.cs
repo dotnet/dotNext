@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
 namespace DotNext.Threading;
@@ -14,7 +15,7 @@ partial struct Atomic<T>
     [UnscopedRef]
     [MemoryOrdering(MemoryOrdering.Acquire)]
     public WriteLockScope EnterLock() => new(ref this);
-    
+
     /// <summary>
     /// Represents scope of the write lock.
     /// </summary>
@@ -39,6 +40,10 @@ partial struct Atomic<T>
         /// Releases write lock.
         /// </summary>
         [MemoryOrdering(MemoryOrdering.Release)]
-        public void Dispose() => atomic.seqLock.ExitWriteLock(stamp);
+        public void Dispose()
+        {
+            if (!Unsafe.IsNullRef(in atomic))
+                atomic.seqLock.TryExitWriteLock(stamp);
+        }
     }
 }
