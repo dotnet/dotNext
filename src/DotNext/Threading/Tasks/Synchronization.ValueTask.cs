@@ -341,7 +341,7 @@ public static partial class Synchronization
     {
         if (!SpinWait(ref awaiter))
             BlockingWait(ref awaiter);
-        
+
         static bool SpinWait(ref TAwaiter awaiter)
         {
             bool result;
@@ -425,18 +425,22 @@ public static partial class Synchronization
     [DebuggerBrowsable(DebuggerBrowsableState.Never)]
     [field: ThreadStatic]
     private static Action SignalingCallback
-    {
-        get
-        {
-            return field ??= new Action<object>(Signal).Bind(new());
+        => field ??= MonitorHelpers.CreateSignalingCallback();
+}
 
-            static void Signal(object syncRoot)
-            {
-                lock (syncRoot)
-                {
-                    Monitor.Pulse(syncRoot);
-                }
-            }
+file static class MonitorHelpers
+{
+    // Ensure that Roslyn doesn't convert static local function into an instance method,
+    // so we're using closed delegate over a static method.
+    private static void Signal(this SyncObject syncRoot)
+    {
+        lock (syncRoot)
+        {
+            Monitor.Pulse(syncRoot);
         }
     }
+
+    private sealed class SyncObject;
+
+    public static Action CreateSignalingCallback() => new SyncObject().Signal;
 }
