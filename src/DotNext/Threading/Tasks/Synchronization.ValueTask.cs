@@ -421,7 +421,7 @@ public static partial class Synchronization
             }
         }
     }
-    
+
     [DebuggerBrowsable(DebuggerBrowsableState.Never)]
     [field: ThreadStatic]
     private static Action SignalingCallback
@@ -429,7 +429,7 @@ public static partial class Synchronization
         get
         {
             return field ??= new Action<object>(Signal).Bind(new());
-                
+
             static void Signal(object syncRoot)
             {
                 lock (syncRoot)
