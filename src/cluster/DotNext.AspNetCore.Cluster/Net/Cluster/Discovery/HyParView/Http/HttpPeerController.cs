@@ -3,7 +3,6 @@ using System.Diagnostics.CodeAnalysis;
 using System.Net;
 using System.Net.Http.Headers;
 using Microsoft.AspNetCore.Connections;
-using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -27,15 +26,12 @@ internal sealed partial class HttpPeerController : PeerController, IHostedServic
     private readonly HttpVersionPolicy protocolVersionPolicy;
     private readonly ConcurrentDictionary<EndPoint, HttpPeerClient> clientCache;
     private readonly Uri? resourcePath;
-    private readonly IServer server;
-
     private readonly UriEndPoint localNode;
-    private UriEndPoint? contactNode;
+    private readonly UriEndPoint? contactNode;
 
     public HttpPeerController(
         IOptions<HttpPeerConfiguration> configuration,
         ILoggerFactory loggerFactory,
-        IServer server,
         IHttpMessageHandlerFactory? handlerFactory = null,
         IPeerLifetime? lifetimeService = null,
         MemoryAllocator<byte>? allocator = null)
@@ -51,9 +47,9 @@ internal sealed partial class HttpPeerController : PeerController, IHostedServic
         protocolVersionPolicy = configuration.Value.ProtocolVersionPolicy;
         contactNode = configuration.Value.ContactNode is { IsAbsoluteUri: true } uri ? new(uri) : null;
         localNode = new(configuration.Value.LocalNode ?? throw new HyParViewProtocolException(ExceptionMessages.UnknownLocalNodeAddress));
-        if (localNode.Uri.GetComponents(UriComponents.Path, UriFormat.Unescaped) is { Length: > 0 } rp)
+        if (localNode.Uri.GetComponents(UriComponents.Path, UriFormat.Unescaped).TrimEnd('/') is { Length: > 0 } rp)
         {
-            ResourcePath = new(rp);
+            ResourcePath = new("/" + rp);
         }
         else
         {
@@ -65,7 +61,6 @@ internal sealed partial class HttpPeerController : PeerController, IHostedServic
         this.handlerFactory = handlerFactory;
         this.lifetimeService = lifetimeService;
         Logger = loggerFactory.CreateLogger(GetType());
-        this.server = server;
 
         // various init
         clientCache = new(UriEndPoint.Comparer);
@@ -113,7 +108,7 @@ internal sealed partial class HttpPeerController : PeerController, IHostedServic
     }
 
     HttpPeerClient? IPeerMesh<HttpPeerClient>.TryGetPeer(EndPoint peer)
-        => clientCache.TryGetValue(peer, out var result) ? result : null;
+        => clientCache.GetValueOrDefault(peer);
 
     /// <summary>
     /// Starts serving HyParView messages and announces itself to the entire cluster via contact node.
@@ -124,7 +119,7 @@ internal sealed partial class HttpPeerController : PeerController, IHostedServic
     {
         lifetimeService?.OnStart(this);
 
-        // local node is required parameter
+        // local node is a required parameter
         if (contactNode is null)
             Logger.NoContactNodeProvider();
 

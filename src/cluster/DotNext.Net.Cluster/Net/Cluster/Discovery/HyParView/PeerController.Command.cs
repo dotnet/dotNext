@@ -125,15 +125,15 @@ public partial class PeerController
             peers = (IReadOnlyCollection<EndPoint>)ObjectParam;
         }
 
-        internal static Command Broadcast(Func<PeerController, IRumorSender> senderFactory)
+        internal static Command Broadcast(Func<IRumorSender> senderFactory)
             => new() { Type = CommandType.Broadcast, ObjectParam = senderFactory };
 
-        internal void Broadcast(out Func<PeerController, IRumorSender> senderFactory)
+        internal void Broadcast(out Func<IRumorSender> senderFactory)
         {
             Debug.Assert(Type is CommandType.Broadcast);
-            Debug.Assert(ObjectParam is Func<PeerController, IRumorSender>);
+            Debug.Assert(ObjectParam is Func<IRumorSender>);
 
-            senderFactory = (Func<PeerController, IRumorSender>)ObjectParam;
+            senderFactory = (Func<IRumorSender>)ObjectParam;
         }
     }
 }

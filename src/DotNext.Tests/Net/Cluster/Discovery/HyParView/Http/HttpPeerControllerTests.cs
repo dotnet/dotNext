@@ -58,7 +58,7 @@ public sealed class HttpPeerControllerTests : Test
         using var peer2 = CreateHost<Startup>(3363, config2, listener2);
         await peer2.StartAsync(TestToken);
 
-        await Task.WhenAll(listener1.DiscoveryTask, listener1.DiscoveryTask).WaitAsync(TestToken);
+        await Task.WhenAll(listener1.DiscoveryTask, listener2.DiscoveryTask).WaitAsync(TestToken);
 
         Equal(new UriEndPoint(new("http://localhost:3362/", UriKind.Absolute)), await listener2.DiscoveryTask, UriEndPoint.Comparer);
         Equal(new UriEndPoint(new("http://localhost:3363/", UriKind.Absolute)), await listener1.DiscoveryTask, UriEndPoint.Comparer);
@@ -87,6 +87,45 @@ public sealed class HttpPeerControllerTests : Test
 
         NotNull(peer1.Services.GetService<PeerController>());
         NotNull(peer1.Services.GetService<IPeerMesh<HttpPeerClient>>());
+
+        await peer1.StopAsync(TestToken);
+    }
+
+    [Fact]
+    public static async Task CustomResourcePath()
+    {
+        var config1 = new Dictionary<string, string>
+        {
+            {"lowerShufflePeriod", "10"},
+            {"upperShufflePeriod", "5"},
+            {"requestTimeout", "00:01:00"},
+            {"localNode", "http://localhost:3364/custom/path/"}
+        };
+
+        var config2 = new Dictionary<string, string>
+        {
+            {"lowerShufflePeriod", "10"},
+            {"upperShufflePeriod", "5"},
+            {"requestTimeout", "00:01:00"},
+            {"localNode", "http://localhost:3365/custom/path/"},
+            {"contactNode", "http://localhost:3364/custom/path/"},
+        };
+
+        var listener1 = new MembershipChangeEventListener();
+        using var peer1 = CreateHost<Startup>(3364, config1, listener1);
+        await peer1.StartAsync(TestToken);
+
+        var listener2 = new MembershipChangeEventListener();
+        using var peer2 = CreateHost<Startup>(3365, config2, listener2);
+        await peer2.StartAsync(TestToken);
+
+        await Task.WhenAll(listener1.DiscoveryTask, listener2.DiscoveryTask).WaitAsync(TestToken);
+
+        Equal(new UriEndPoint(new("http://localhost:3364/custom/path/", UriKind.Absolute)), await listener2.DiscoveryTask, UriEndPoint.Comparer);
+        Equal(new UriEndPoint(new("http://localhost:3365/custom/path/", UriKind.Absolute)), await listener1.DiscoveryTask, UriEndPoint.Comparer);
+
+        await peer2.StopAsync(TestToken);
+        Equal(new UriEndPoint(new("http://localhost:3365/custom/path/", UriKind.Absolute)), await listener1.DisconnectionTask.WaitAsync(TestToken), UriEndPoint.Comparer);
 
         await peer1.StopAsync(TestToken);
     }

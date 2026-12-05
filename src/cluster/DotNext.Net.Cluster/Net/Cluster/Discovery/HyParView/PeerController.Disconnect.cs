@@ -48,43 +48,68 @@ public partial class PeerController
         // remove disconnected peer from active view
         var activeViewCopy = activeView.Remove(sender);
         if (ReferenceEquals(activeViewCopy, activeView))
-            goto exit;
-
-        activeView = activeViewCopy;
-        await DisconnectAsync(sender).ConfigureAwait(false);
-        OnPeerGone(sender);
-
-        // move random peer from passive view to active view
-        while (!passiveView.IsEmpty && random.Peek(passiveView) is { } candidate)
         {
-            try
+            if (!isAlive)
             {
-                await AddPeerToActiveViewAsync(candidate, activeView.IsEmpty).ConfigureAwait(false);
-            }
-            catch (OperationCanceledException e) when (e.CancellationToken == LifecycleToken)
-            {
-                // peer controller has stopped, leave the loop without further actions
-                goto exit;
-            }
-            catch (Exception e)
-            {
-                // peer has failed, destroy it and try another one
-                OnError(candidate, e);
-                await DestroyAsync(candidate).ConfigureAwait(false);
-                continue;
+                var passiveViewCopy = passiveView.Remove(sender);
+                if (!ReferenceEquals(passiveViewCopy, passiveView))
+                    passiveView = passiveViewCopy;
+
+                await DestroyAsync(sender).ConfigureAwait(false);
             }
 
-            // the node has added successfully to the active view, abort the loop
-            break;
+            return;
         }
 
-        if (isAlive)
-            passiveView = passiveView.Add(sender);
-        else
-            await DestroyAsync(sender).ConfigureAwait(false);
+        activeView = activeViewCopy;
+        try
+        {
+            await DisconnectAsync(sender).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException e) when (e.CancellationToken == LifecycleToken)
+        {
+            // peer controller is stopping
+        }
+        catch (Exception e)
+        {
+            OnError(sender, e);
+        }
+        finally
+        {
+            OnPeerGone(sender);
+        }
 
-        exit:
-        return;
+        try
+        {
+            // move random peer from passive view to active view
+            while (!passiveView.IsEmpty && random.Peek(passiveView) is { } candidate)
+            {
+                try
+                {
+                    await AddPeerToActiveViewAsync(candidate, activeView.IsEmpty).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException e) when (e.CancellationToken == LifecycleToken)
+                {
+                    // peer controller has stopped, leave the loop without further actions
+                }
+                catch (Exception e)
+                {
+                    // peer has failed, destroy it and try another one
+                    OnError(candidate, e);
+                    await DestroyAsync(candidate).ConfigureAwait(false);
+                    continue;
+                }
+
+                // the node has added successfully to the active view, abort the loop
+                break;
+            }
+        }
+        finally
+        {
+            await (isAlive && !LifecycleToken.IsCancellationRequested
+                ? AddPeerToPassiveViewAsync(sender)
+                : DestroyAsync(sender)).ConfigureAwait(false);
+        }
     }
 
     /// <summary>

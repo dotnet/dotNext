@@ -32,6 +32,31 @@ public partial class PeerController
     protected ValueTask EnqueueNeighborAsync(EndPoint sender, bool highPriority, CancellationToken token = default)
         => IsDisposed ? new(DisposedTask) : EnqueueAsync(Command.Neighbor(sender, highPriority), token);
 
-    private Task ProcessNeighborAsync(EndPoint neighbor, bool highPriority)
-        => highPriority || activeView.Count < activeViewCapacity ? AddPeerToActiveViewAsync(neighbor, highPriority) : Task.CompletedTask;
+    private async Task ProcessNeighborAsync(EndPoint neighbor, bool highPriority)
+    {
+        if (highPriority || activeView.Count < activeViewCapacity)
+        {
+            await AddPeerToActiveViewAsync(neighbor, highPriority, sendNeighbor: false).ConfigureAwait(false);
+        }
+        else if (!activeView.Contains(neighbor) && !IsLocalNode(neighbor))
+        {
+            try
+            {
+                await DisconnectAsync(neighbor, isAlive: true, LifecycleToken).ConfigureAwait(false);
+                await DisconnectAsync(neighbor).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException e) when (e.CancellationToken == LifecycleToken)
+            {
+                return;
+            }
+            catch (Exception e)
+            {
+                OnError(neighbor, e);
+                await DestroyAsync(neighbor).ConfigureAwait(false);
+                return;
+            }
+
+            await AddPeerToPassiveViewAsync(neighbor).ConfigureAwait(false);
+        }
+    }
 }

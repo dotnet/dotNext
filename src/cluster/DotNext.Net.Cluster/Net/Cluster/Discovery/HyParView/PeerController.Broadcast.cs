@@ -2,7 +2,6 @@ using System.Net;
 
 namespace DotNext.Net.Cluster.Discovery.HyParView;
 
-using Buffers;
 using IRumorSender = Messaging.Gossip.IRumorSender;
 
 public partial class PeerController
@@ -15,20 +14,19 @@ public partial class PeerController
     /// <returns>The task representing asynchronous result.</returns>
     /// <exception cref="OperationCanceledException">The operation has been canceled.</exception>
     /// <exception cref="ObjectDisposedException">The controller has been disposed.</exception>
-    public ValueTask EnqueueBroadcastAsync(Func<PeerController, IRumorSender> senderFactory, CancellationToken token = default)
+    public ValueTask EnqueueBroadcastAsync(Func<IRumorSender> senderFactory, CancellationToken token = default)
         => IsDisposed ? new(DisposedTask) : EnqueueAsync(Command.Broadcast(senderFactory ?? throw new ArgumentNullException(nameof(senderFactory))), token);
 
-    private async Task ProcessBroadcastAsync(Func<PeerController, IRumorSender> senderFactory)
+    private async Task ProcessBroadcastAsync(Func<IRumorSender> senderFactory)
     {
-        var sender = senderFactory(this);
-        var failedPeers = new PoolingArrayBufferWriter<EndPoint> { Capacity = activeViewCapacity };
+        var sender = senderFactory();
         try
         {
             int activeViewCount;
 
             do
             {
-                failedPeers.Clear(true);
+                endPointBuffer.Clear(reuseBuffer: true);
 
                 foreach (var peer in activeView)
                 {
@@ -46,14 +44,14 @@ public partial class PeerController
                         OnError(peer, e);
 
                         // remember failed peer and try to select another one later
-                        failedPeers += peer;
+                        endPointBuffer.Add(peer);
                     }
                 }
 
                 activeViewCount = activeView.Count;
 
                 // handle failures
-                foreach (var failedPeer in failedPeers)
+                foreach (var failedPeer in endPointBuffer)
                 {
                     // replace failed peer with another one
                     await ProcessDisconnectAsync(failedPeer, false).ConfigureAwait(false);
@@ -61,11 +59,11 @@ public partial class PeerController
 
                 // all peers from active view has failed, send messages again
             }
-            while (activeViewCount > 0 && failedPeers.WrittenCount == activeViewCount);
+            while (activeViewCount > 0 && endPointBuffer.WrittenCount == activeViewCount);
         }
         finally
         {
-            failedPeers.Dispose();
+            endPointBuffer.Clear(reuseBuffer: true);
             await sender.DisposeAsync().ConfigureAwait(false);
         }
     }

@@ -103,9 +103,12 @@ static Task BroadcastAsync(HttpContext context)
 
     Console.WriteLine($"Spreading rumor from {senderAddress} with sequence number = {senderId}");
 
+    var mesh = context.RequestServices.GetRequiredService<IPeerMesh<HttpPeerClient>>();
+
     return context.RequestServices
         .GetRequiredService<PeerController>()
-        .EnqueueBroadcastAsync(controller => new RumorSender((IPeerMesh<HttpPeerClient>)controller, senderAddress, senderId))
+        .EnqueueBroadcastAsync(() =>
+            new RumorSender(mesh, senderAddress, senderId))
         .AsTask();
 }
 
@@ -113,9 +116,10 @@ static Task SendRumourAsync(HttpContext context)
 {
     var (sender, id) = PrepareMessageId(context.RequestServices);
 
+    var mesh = context.RequestServices.GetRequiredService<IPeerMesh<HttpPeerClient>>();
     return context.RequestServices
         .GetRequiredService<PeerController>()
-        .EnqueueBroadcastAsync(controller => new RumorSender((IPeerMesh<HttpPeerClient>)controller, sender, id))
+        .EnqueueBroadcastAsync(() => new RumorSender(mesh, sender, id))
         .AsTask();
 }
 
@@ -130,7 +134,8 @@ static Task PrintNeighborsAsync(HttpContext context)
     return context.Response.WriteAsync(sb.ToString(), context.RequestAborted);
 }
 
-file sealed class RumorSender : Disposable, IRumorSender
+file sealed class RumorSender(IPeerMesh<HttpPeerClient> mesh, Uri senderAddress, RumorTimestamp senderId)
+    : Disposable, IRumorSender
 {
     private const string SenderAddressHeader = "X-Sender-Address";
     private const string SenderIdHeader = "X-Rumor-ID";
@@ -138,17 +143,6 @@ file sealed class RumorSender : Disposable, IRumorSender
     internal const string RumorResource = "/rumor";
     internal const string BroadcastResource = "/broadcast";
     internal const string NeighborsResource = "/neighbors";
-    
-    private readonly IPeerMesh<HttpPeerClient> mesh;
-    private readonly Uri senderAddress;
-    private readonly RumorTimestamp senderId;
-
-    internal RumorSender(IPeerMesh<HttpPeerClient> mesh, Uri sender, RumorTimestamp id)
-    {
-        this.mesh = mesh;
-        senderAddress = sender;
-        senderId = id;
-    }
 
     private async Task SendAsync(HttpPeerClient client, CancellationToken token)
     {
@@ -179,5 +173,7 @@ file sealed class RumorSender : Disposable, IRumorSender
         => headers.Add(SenderIdHeader, id.ToString());
 
     internal static RumorTimestamp ParseRumorId(HttpRequest request)
-        => RumorTimestamp.TryParse(request.Headers[SenderIdHeader], out var result) ? result : throw new FormatException("Invalid rumor ID");
+        => RumorTimestamp.TryParse(request.Headers[SenderIdHeader], out var result)
+            ? result
+            : throw new FormatException("Invalid rumor ID");
 }
