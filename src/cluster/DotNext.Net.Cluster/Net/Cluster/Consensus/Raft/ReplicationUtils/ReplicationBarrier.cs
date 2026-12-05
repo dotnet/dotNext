@@ -114,7 +114,7 @@ internal partial class ReplicationBarrier
     {
         Span<MemberResult> results = inlineResults;
         Span<MemberResult> extra;
-        if (counters.ClusterSize <= InlineBufferSize)
+        if (ClusterSize <= InlineBufferSize)
         {
             results = results.Slice(0, ClusterSize);
             extra = default;
