@@ -157,6 +157,33 @@ public abstract partial class PeerController : Disposable, IPeerMesh, IAsyncDisp
         }
     }
 
+    /// <summary>
+    /// Waits until all pending membership commands queued before this call have been processed.
+    /// </summary>
+    /// <remarks>
+    /// Invoke this method when a broadcast reaches no peers to ensure that reported peer failures
+    /// and passive-view promotions have been applied to <see cref="Neighbors"/>.
+    /// </remarks>
+    /// <param name="token">The token that can be used to cancel the operation.</param>
+    /// <returns>The task representing asynchronous result of the operation.</returns>
+    /// <exception cref="OperationCanceledException">The operation has been canceled.</exception>
+    /// <exception cref="ObjectDisposedException">The controller has been disposed.</exception>
+    public ValueTask WaitForPendingCommandsAsync(CancellationToken token = default)
+        => IsDisposed ? new(DisposedTask) : WaitForPendingCommandsCoreAsync(token);
+
+    private async ValueTask WaitForPendingCommandsCoreAsync(CancellationToken token)
+    {
+        await YieldAsync(out var task, token).ConfigureAwait(false);
+        await task.WaitAsync(token).ConfigureAwait(false);
+    }
+
+    private ValueTask YieldAsync(out Task task, CancellationToken token)
+    {
+        var source = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        task = source.Task;
+        return EnqueueAsync(Command.Sync(source), token);
+    }
+
     private async Task CommandLoop()
     {
         var reader = queue.Reader;
@@ -190,6 +217,25 @@ public abstract partial class PeerController : Disposable, IPeerMesh, IAsyncDisp
         {
             // expected on disposal
         }
+        finally
+        {
+            DrainPendingBarriers(reader, IsDisposingOrDisposed);
+        }
+    }
+
+    private void DrainPendingBarriers(ChannelReader<Command> reader, bool disposed)
+    {
+        while (reader.TryRead(out var command))
+        {
+            if (command.Type is CommandType.Sync)
+            {
+                var source = command.Sync();
+                if (disposed)
+                    TrySetDisposedException(source);
+                else
+                    source.TrySetCanceled(LifecycleToken);
+            }
+        }
     }
 
     private Task ExecuteCommandAsync(in Command command)
@@ -202,7 +248,7 @@ public abstract partial class PeerController : Disposable, IPeerMesh, IAsyncDisp
                 result = Task.CompletedTask;
                 break;
             case CommandType.Join:
-                command.Join(out var sender);
+                var sender = command.Join();
                 result = ProcessJoinAsync(sender);
                 break;
             case CommandType.ForwardJoin:
@@ -218,7 +264,7 @@ public abstract partial class PeerController : Disposable, IPeerMesh, IAsyncDisp
                 result = ProcessDisconnectAsync(sender, isAlive);
                 break;
             case CommandType.ShuffleReply:
-                command.ShuffleReply(out var peers);
+                var peers = command.ShuffleReply();
                 result = ProcessShuffleReply(peers);
                 break;
             case CommandType.Shuffle:
@@ -227,6 +273,10 @@ public abstract partial class PeerController : Disposable, IPeerMesh, IAsyncDisp
                 break;
             case CommandType.ForceShuffle:
                 result = ProcessShuffleAsync();
+                break;
+            case CommandType.Sync:
+                command.Sync().TrySetResult();
+                result = Task.CompletedTask;
                 break;
         }
 
@@ -495,6 +545,7 @@ public abstract partial class PeerController : Disposable, IPeerMesh, IAsyncDisp
         {
             queue.Writer.TryComplete(CreateException());
             lifecycleTokenSource.Cancel();
+            DrainPendingBarriers(queue.Reader, disposed: true);
 
             // releases all local resources associated with the peer
             foreach (var peer in Interlocked.Exchange(ref activeView, ImmutableHashSet<EndPoint>.Empty))
@@ -521,6 +572,7 @@ public abstract partial class PeerController : Disposable, IPeerMesh, IAsyncDisp
 
         await shuffleTask.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
         await queueLoopTask.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        DrainPendingBarriers(queue.Reader, disposed: true);
 
         // releases all local resources associated with the peer
         foreach (var peer in Interlocked.Exchange(ref activeView, ImmutableHashSet<EndPoint>.Empty))

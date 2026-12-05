@@ -25,6 +25,8 @@ public partial class PeerController
         ShuffleReply,
 
         ForceShuffle,
+
+        Sync,
     }
 
     // we use this struct as a placeholder for all HyParView commands to reduce GC pressure
@@ -46,12 +48,12 @@ public partial class PeerController
 
         internal static Command Join(EndPoint joinedPeer) => new() { Type = CommandType.Join, Address1 = joinedPeer };
 
-        internal void Join(out EndPoint joinedPeer)
+        internal EndPoint Join()
         {
             Debug.Assert(Type is CommandType.Join);
             Debug.Assert(Address1 is not null);
 
-            joinedPeer = Address1;
+            return Address1;
         }
 
         internal static Command ForwardJoin(EndPoint sender, EndPoint joinedPeer, int ttl)
@@ -113,12 +115,23 @@ public partial class PeerController
         internal static Command ShuffleReply(IReadOnlyCollection<EndPoint> peers)
             => new() { Type = CommandType.ShuffleReply, ObjectParam = peers };
 
-        internal void ShuffleReply(out IReadOnlyCollection<EndPoint> peers)
+        internal IReadOnlyCollection<EndPoint> ShuffleReply()
         {
             Debug.Assert(Type is CommandType.ShuffleReply);
             Debug.Assert(ObjectParam is IReadOnlyCollection<EndPoint>);
 
-            peers = (IReadOnlyCollection<EndPoint>)ObjectParam;
+            return (IReadOnlyCollection<EndPoint>)ObjectParam;
+        }
+
+        internal static Command Sync(TaskCompletionSource source)
+            => new() { Type = CommandType.Sync, ObjectParam = source };
+
+        internal TaskCompletionSource Sync()
+        {
+            Debug.Assert(Type is CommandType.Sync);
+            Debug.Assert(ObjectParam is TaskCompletionSource);
+
+            return (TaskCompletionSource)ObjectParam;
         }
     }
 }

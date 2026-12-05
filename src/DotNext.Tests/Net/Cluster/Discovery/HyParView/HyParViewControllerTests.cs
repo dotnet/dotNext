@@ -577,4 +577,51 @@ public sealed class HyParViewControllerTests : Test
                 ContactNode = contactPort is { } value ? new($"http://localhost:{value}") : null,
             }, transport);
     }
+
+    [Fact]
+    public static async Task WaitForPendingCommandsCompletesAfterViewRepair()
+    {
+        var transport = new TransportLayer();
+        using var peer1 = CreatePeer(3332);
+        using var peer2 = CreatePeer(3333, 3332);
+        using var peer3 = CreatePeer(3334);
+
+        try
+        {
+            await peer1.StartAsync(TestToken);
+            await peer2.StartAsync(TestToken);
+            await WaitForPeer(peer1, peer2.Address);
+            await peer3.StartAsync(TestToken);
+
+            // Enqueue passive peer addition and neighbor failure without waiting on discovery events.
+            await peer1.EnqueueShuffleReplyAsync([peer3.Address], TestToken);
+            await peer1.ReportFailedPeerAsync(peer2.Address, TestToken);
+
+            // Once the barrier completes, peer2 must be evicted and peer3 promoted into active view.
+            await peer1.WaitForPendingCommandsAsync(TestToken);
+
+            DoesNotContain(peer2.Address, peer1.Neighbors);
+            Contains(peer3.Address, peer1.Neighbors);
+        }
+        finally
+        {
+            await peer3.StopAsync(TestToken);
+            await peer2.StopAsync(TestToken);
+            await peer1.StopAsync(TestToken);
+        }
+
+        await peer1.DisposeAsync();
+        await ThrowsAsync<ObjectDisposedException>(() => peer1.WaitForPendingCommandsAsync(TestToken).AsTask());
+
+        TestPeerController CreatePeer(int port, int? contactPort = null)
+            => new(new HttpPeerConfiguration
+            {
+                ActiveViewCapacity = 2,
+                PassiveViewCapacity = 4,
+                LowerShufflePeriod = 10,
+                UpperShufflePeriod = 5,
+                LocalNode = new($"http://localhost:{port}"),
+                ContactNode = contactPort is { } value ? new($"http://localhost:{value}") : null,
+            }, transport);
+    }
 }

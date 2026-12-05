@@ -171,6 +171,7 @@ public sealed class HttpPeerControllerTests : Test
 
         await ThrowsAsync<HttpRequestException>(() => client.PostAsync("/broadcast", content: null, TestToken));
 
+        await peer1.Services.GetRequiredService<PeerController>().WaitForPendingCommandsAsync(TestToken);
         Equal(peer2Address, await listener1.DisconnectionTask.WaitAsync(TestToken), UriEndPoint.Comparer);
         Null(mesh.TryGetPeer(peer2Address));
         DoesNotContain(peer2Address, mesh.Peers);
