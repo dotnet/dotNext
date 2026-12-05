@@ -6,8 +6,6 @@ using Debug = System.Diagnostics.Debug;
 
 namespace DotNext.Net.Cluster.Discovery.HyParView;
 
-using IRumorSender = Messaging.Gossip.IRumorSender;
-
 public partial class PeerController
 {
     private enum CommandType
@@ -27,8 +25,6 @@ public partial class PeerController
         ShuffleReply,
 
         ForceShuffle,
-
-        Broadcast,
     }
 
     // we use this struct as a placeholder for all HyParView commands to reduce GC pressure
@@ -123,17 +119,6 @@ public partial class PeerController
             Debug.Assert(ObjectParam is IReadOnlyCollection<EndPoint>);
 
             peers = (IReadOnlyCollection<EndPoint>)ObjectParam;
-        }
-
-        internal static Command Broadcast(Func<IRumorSender> senderFactory)
-            => new() { Type = CommandType.Broadcast, ObjectParam = senderFactory };
-
-        internal void Broadcast(out Func<IRumorSender> senderFactory)
-        {
-            Debug.Assert(Type is CommandType.Broadcast);
-            Debug.Assert(ObjectParam is Func<IRumorSender>);
-
-            senderFactory = (Func<IRumorSender>)ObjectParam;
         }
     }
 }

@@ -1,9 +1,7 @@
-using System.Net;
 using System.Net.Http.Headers;
 using System.Reflection;
 using System.Security.Cryptography.X509Certificates;
 using System.Text;
-using DotNext;
 using DotNext.Net;
 using DotNext.Net.Cluster.Discovery.HyParView;
 using DotNext.Net.Cluster.Discovery.HyParView.Http;
@@ -56,7 +54,7 @@ builder.WebHost.ConfigureKestrel(options =>
 
 // services
 builder.Services
-    .AddSingleton<RumorSpreadingManager>(static sp => new RumorSpreadingManager(UriEndPoint.Comparer))
+    .AddSingleton<RumorSpreadingManager>(static _ => new RumorSpreadingManager(UriEndPoint.Comparer))
     .AddSingleton<IPeerLifetime, HyParViewPeerLifetime>()
     .AddSingleton<IHttpMessageHandlerFactory, HyParViewClientHandlerFactory>();
 
@@ -69,9 +67,9 @@ await using var app = builder.Build();
 // endpoints
 app.UseHyParViewProtocolHandler().UseRouting().UseEndpoints(static endpoints =>
 {
-    endpoints.MapGet(RumorSender.RumorResource, SendRumourAsync);
-    endpoints.MapGet(RumorSender.NeighborsResource, PrintNeighborsAsync);
-    endpoints.MapPost(RumorSender.BroadcastResource, BroadcastAsync);
+    endpoints.MapGet(Rumor.RumorResource, SendRumourAsync);
+    endpoints.MapGet(Rumor.NeighborsResource, PrintNeighborsAsync);
+    endpoints.MapPost(Rumor.BroadcastResource, BroadcastAsync);
 });
 
 await app.RunAsync();
@@ -85,42 +83,35 @@ static X509Certificate2 LoadCertificate()
     return X509CertificateLoader.LoadPkcs12(ms.ToArray(), "1234");
 }
 
-static (Uri, RumorTimestamp) PrepareMessageId(IServiceProvider sp)
+static Rumor PrepareMessageId(IServiceProvider sp)
 {
     var config = sp.GetRequiredService<IOptions<HttpPeerConfiguration>>().Value;
     var manager = sp.GetRequiredService<RumorSpreadingManager>();
-    return (config.LocalNode!, manager.Tick());
+    return new(new(config.LocalNode!), manager.Tick());
 }
 
 static Task BroadcastAsync(HttpContext context)
 {
-    var senderAddress = RumorSender.ParseSenderAddress(context.Request);
-    var senderId = RumorSender.ParseRumorId(context.Request);
+    var rumor = Rumor.Parse(context.Request);
 
     var spreadingManager = context.RequestServices.GetRequiredService<RumorSpreadingManager>();
-    if (!spreadingManager.CheckOrder(new UriEndPoint(senderAddress), senderId))
+    if (!spreadingManager.CheckOrder(rumor.SenderAddress, rumor.Id))
         return Task.CompletedTask;
 
-    Console.WriteLine($"Spreading rumor from {senderAddress} with sequence number = {senderId}");
-
-    var mesh = context.RequestServices.GetRequiredService<IPeerMesh<HttpPeerClient>>();
+    Console.WriteLine($"Spreading rumor from {rumor.SenderAddress.Uri} with sequence number = {rumor.Id}");
 
     return context.RequestServices
-        .GetRequiredService<PeerController>()
-        .EnqueueBroadcastAsync(() =>
-            new RumorSender(mesh, senderAddress, senderId))
-        .AsTask();
+        .GetRequiredService<IPeerMesh<HttpPeerClient>>()
+        .BroadcastAsync(rumor, SendAsync, context.RequestAborted);
 }
 
 static Task SendRumourAsync(HttpContext context)
 {
-    var (sender, id) = PrepareMessageId(context.RequestServices);
+    var rumor = PrepareMessageId(context.RequestServices);
 
-    var mesh = context.RequestServices.GetRequiredService<IPeerMesh<HttpPeerClient>>();
     return context.RequestServices
-        .GetRequiredService<PeerController>()
-        .EnqueueBroadcastAsync(() => new RumorSender(mesh, sender, id))
-        .AsTask();
+        .GetRequiredService<IPeerMesh<HttpPeerClient>>()
+        .BroadcastAsync(rumor, SendAsync, context.RequestAborted);
 }
 
 static Task PrintNeighborsAsync(HttpContext context)
@@ -134,8 +125,10 @@ static Task PrintNeighborsAsync(HttpContext context)
     return context.Response.WriteAsync(sb.ToString(), context.RequestAborted);
 }
 
-file sealed class RumorSender(IPeerMesh<HttpPeerClient> mesh, Uri senderAddress, RumorTimestamp senderId)
-    : Disposable, IRumorSender
+static Task<bool> SendAsync(HttpPeerClient client, Rumor rumor, CancellationToken token)
+    => rumor.SendAsync(client, token);
+
+file readonly record struct Rumor(UriEndPoint SenderAddress, RumorTimestamp Id)
 {
     private const string SenderAddressHeader = "X-Sender-Address";
     private const string SenderIdHeader = "X-Rumor-ID";
@@ -144,36 +137,35 @@ file sealed class RumorSender(IPeerMesh<HttpPeerClient> mesh, Uri senderAddress,
     internal const string BroadcastResource = "/broadcast";
     internal const string NeighborsResource = "/neighbors";
 
-    private async Task SendAsync(HttpPeerClient client, CancellationToken token)
+    internal Task<bool> SendAsync(HttpPeerClient client, CancellationToken token)
+        => Equals(client.BaseAddress, SenderAddress.Uri)
+            ? Task.FromResult(false)
+            : SendCoreAsync(client, token);
+
+    private async Task<bool> SendCoreAsync(HttpPeerClient client, CancellationToken token)
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, BroadcastResource);
-        AddSenderAddress(request.Headers, senderAddress);
-        AddRumorId(request.Headers, senderId);
-        using var response = await client.SendAsync(request, token);
+        AddSenderAddress(request.Headers, SenderAddress.Uri);
+        AddRumorId(request.Headers, Id);
+        using var response = await client.SendAsync(request, token).ConfigureAwait(false);
         response.EnsureSuccessStatusCode();
+        return true;
     }
-
-    Task IRumorSender.SendAsync(EndPoint peer, CancellationToken token)
-    {
-        var client = mesh.TryGetPeer(peer);
-        return client is not null && !UriEndPoint.Comparer.Equals(new UriEndPoint(senderAddress), peer)
-            ? SendAsync(client, token)
-            : Task.CompletedTask;
-    }
-
-    public new ValueTask DisposeAsync() => base.DisposeAsync();
 
     private static void AddSenderAddress(HttpRequestHeaders headers, Uri address)
         => headers.Add(SenderAddressHeader, address.ToString());
 
-    internal static Uri ParseSenderAddress(HttpRequest request)
+    private static Uri ParseSenderAddress(HttpRequest request)
         => new(request.Headers[SenderAddressHeader]!, UriKind.Absolute);
 
     private static void AddRumorId(HttpRequestHeaders headers, in RumorTimestamp id)
         => headers.Add(SenderIdHeader, id.ToString());
 
-    internal static RumorTimestamp ParseRumorId(HttpRequest request)
+    private static RumorTimestamp ParseRumorId(HttpRequest request)
         => RumorTimestamp.TryParse(request.Headers[SenderIdHeader], out var result)
             ? result
             : throw new FormatException("Invalid rumor ID");
+
+    internal static Rumor Parse(HttpRequest request)
+        => new(new(ParseSenderAddress(request)), ParseRumorId(request));
 }

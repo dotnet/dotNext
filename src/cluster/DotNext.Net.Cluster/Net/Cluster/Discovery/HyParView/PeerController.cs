@@ -228,10 +228,6 @@ public abstract partial class PeerController : Disposable, IPeerMesh, IAsyncDisp
             case CommandType.ForceShuffle:
                 result = ProcessShuffleAsync();
                 break;
-            case CommandType.Broadcast:
-                command.Broadcast(out var senderFactory);
-                result = ProcessBroadcastAsync(senderFactory);
-                break;
         }
 
         return result;
@@ -484,6 +480,13 @@ public abstract partial class PeerController : Disposable, IPeerMesh, IAsyncDisp
         foreach (var peer in Interlocked.Exchange(ref passiveView, ImmutableHashSet<EndPoint>.Empty))
             await DestroyAsync(peer).ConfigureAwait(false);
     }
+
+    /// <summary>
+    /// Reports communication error associated with the peer.
+    /// </summary>
+    /// <param name="peer">The unavailable peer.</param>
+    /// <param name="e">The exception describing communication issue.</param>
+    protected virtual void OnError(EndPoint peer, Exception e) => Logger.PeerCommunicationFailed(peer, e);
 
     /// <inheritdoc />
     protected override void Dispose(bool disposing)

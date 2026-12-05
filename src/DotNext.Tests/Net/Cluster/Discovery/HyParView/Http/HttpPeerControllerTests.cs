@@ -7,6 +7,7 @@ using Microsoft.Extensions.Logging;
 
 namespace DotNext.Net.Cluster.Discovery.HyParView.Http;
 
+using Messaging.Gossip;
 using HttpPeerClient = Net.Http.HttpPeerClient;
 
 public sealed class HttpPeerControllerTests : Test
@@ -217,20 +218,28 @@ public sealed class HttpPeerControllerTests : Test
 
         await ThrowsAnyAsync<OperationCanceledException>(() => client.GetAsync("/broadcast", cts.Token));
 
-        // Let any queued commands drain if any were enqueued, then verify peer2 was not evicted.
-        await peer1.Services.GetRequiredService<PeerController>().EnqueueBroadcastAsync(() => new EmptyRumorSender(), TestToken);
+        // Verify returning false from sender excludes the peer from the returned count.
+        var skippedCount = await mesh.BroadcastAsync(
+            peer2Address,
+            static (peer, excluded, _) => Task.FromResult(peer.BaseAddress != excluded.Uri),
+            TestToken);
+        Equal(0, skippedCount);
+
+        // Verify peer2 was not evicted and still accepts requests via BroadcastAsync.
+        var sentCount = await mesh.BroadcastAsync(
+            "/broadcast",
+            static async (peer, path, token) =>
+            {
+                using var response = await peer.GetAsync(path, token).ConfigureAwait(false);
+                return true;
+            },
+            TestToken);
+        Equal(1, sentCount);
         False(listener1.DisconnectionTask.IsCompleted);
         NotNull(mesh.TryGetPeer(peer2Address));
         Contains(peer2Address, mesh.Peers);
 
         await peer2.StopAsync(TestToken);
         await peer1.StopAsync(TestToken);
-    }
-
-    private sealed class EmptyRumorSender : Messaging.Gossip.IRumorSender
-    {
-        public Task SendAsync(System.Net.EndPoint peer, CancellationToken token) => Task.CompletedTask;
-
-        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
     }
 }

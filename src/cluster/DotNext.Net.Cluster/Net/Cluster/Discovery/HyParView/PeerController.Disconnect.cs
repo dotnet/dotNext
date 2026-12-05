@@ -82,7 +82,7 @@ public partial class PeerController
         try
         {
             // move random peer from passive view to active view
-            while (!passiveView.IsEmpty && random.Peek(passiveView) is { } candidate)
+            while (!passiveView.IsEmpty && random.Peek(passiveView) is var candidate)
             {
                 try
                 {
