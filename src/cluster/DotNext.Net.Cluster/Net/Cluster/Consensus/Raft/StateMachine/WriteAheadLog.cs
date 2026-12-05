@@ -27,6 +27,7 @@ public partial class WriteAheadLog : Disposable, IAsyncDisposable, IPersistentSt
     // lifetime management
     [SuppressMessage("Usage", "CA2213", Justification = "False positive")]
     private CancellationTokenSource? lifetimeTokenSource;
+    private long lastTerm;
 
     /// <summary>
     /// Initializes a new WAL.
@@ -134,6 +135,9 @@ public partial class WriteAheadLog : Disposable, IAsyncDisposable, IPersistentSt
                     ? metadata.End
                     : 0UL,
             };
+            lastTerm = LastEntryIndex == snapshotIndex
+                ? stateMachine.Snapshot?.Term ?? 0L
+                : metadata.Term;
         }
         
         applyTrigger = new();
@@ -210,6 +214,7 @@ public partial class WriteAheadLog : Disposable, IAsyncDisposable, IPersistentSt
         await lockManager.AcquireAppendLockAsync(token).ConfigureAwait(false);
         try
         {
+            TermViolationException.ThrowIfNeeded(entry.Term, lastTerm, nameof(entry));
             currentIndex = LastEntryIndex + 1L;
 
             await AppendAsync(entry, out var startAddress, token).ConfigureAwait(false);
@@ -232,6 +237,7 @@ public partial class WriteAheadLog : Disposable, IAsyncDisposable, IPersistentSt
         await lockManager.AcquireAppendLockAsync(token).ConfigureAwait(false);
         try
         {
+            TermViolationException.ThrowIfNeeded(entry.Term, lastTerm, nameof(entry));
             currentIndex = AppendBuffered(entry);
         }
         finally
@@ -332,6 +338,8 @@ public partial class WriteAheadLog : Disposable, IAsyncDisposable, IPersistentSt
                 LastAppliedIndex = await stateMachine.ApplyAsync(new LogEntry(entry, startIndex), token).ConfigureAwait(false);
                 var snapshotIndex = stateMachine.Snapshot?.Index ?? startIndex;
                 LastEntryIndex = long.Max(tailIndex, LastCommittedEntryIndex = snapshotIndex);
+                if (snapshotIndex >= tailIndex)
+                    lastTerm = stateMachine.Snapshot?.Term ?? entry.Term;
             }
             else
             {
@@ -348,10 +356,11 @@ public partial class WriteAheadLog : Disposable, IAsyncDisposable, IPersistentSt
                         adjustFlushStartPosition = true;
                         break;
                     default:
+                        TermViolationException.ThrowIfNeeded(entry.Term, lastTerm, nameof(entry));
                         adjustFlushStartPosition = false;
                         break;
                 }
-                
+
                 await AppendAsync(entry, out var startAddress, token).ConfigureAwait(false);
                 WriteMetadata(entry, startIndex, startAddress);
                 if (adjustFlushStartPosition)
@@ -418,6 +427,9 @@ public partial class WriteAheadLog : Disposable, IAsyncDisposable, IPersistentSt
 
             if (startIndex > commitIndex)
             {
+                if (startIndex > LastEntryIndex)
+                    TermViolationException.ThrowIfNeeded(currentEntry.Term, lastTerm, nameof(entries));
+
                 await AppendAsync(currentEntry, out var startAddress, token).ConfigureAwait(false);
                 WriteMetadata(currentEntry, startIndex, startAddress);
             }
@@ -458,6 +470,7 @@ public partial class WriteAheadLog : Disposable, IAsyncDisposable, IPersistentSt
         }
 
         LastEntryIndex = index;
+        lastTerm = entry.Term;
         Volatile.Write(ref lastWrittenIndex, index);
         AppendRateMeter.Add(1L, measurementTags);
         BytesWrittenMeter.Record(length + LogEntryMetadata.Size, measurementTags);

@@ -475,6 +475,34 @@ public sealed partial class TcpTransportTests : TransportTestSuite
     }
 
     [Fact]
+    public static async Task RejectEntryWithMismatchedTerm()
+    {
+        await using var wal1 = CreateWal();
+        await using var host1 = new RaftCluster(CreateConfiguration(Host1Port, coldStart: true)) { AuditTrail = wal1 };
+        await host1.StartAsync(TestToken);
+
+        await host1.WaitForLeadershipAsync(TestToken);
+        var currentTerm = host1.Term;
+
+        await ThrowsAsync<NotLeaderException>(host1.ReplicateAsync(new EmptyLogEntry { Term = currentTerm + 1L }, TestToken).AsTask);
+        await ThrowsAsync<NotLeaderException>(host1.ReplicateAsync(new EmptyLogEntry { Term = currentTerm - 1L }, TestToken).AsTask);
+        Equal(0L, wal1.LastEntryIndex);
+
+        // Simulate AuditTrail.Term advancing while LeaderState is still on the previous term
+        await ((IPersistentState)wal1).UpdateTermAsync(currentTerm + 1L, resetLastVote: false, TestToken);
+        await ThrowsAsync<NotLeaderException>(host1.ReplicateAsync(ReadOnlyMemory<byte>.Empty, token: TestToken).AsTask);
+        Equal(0L, wal1.LastEntryIndex);
+
+        // Simulate a higher-term entry present in AuditTrail while LeaderState is still on the previous term
+        await ((IPersistentState)wal1).AppendAsync(new EmptyLogEntry { Term = currentTerm + 1L }, TestToken);
+        var ex = await ThrowsAsync<NotLeaderException>(host1.ReplicateAsync(new EmptyLogEntry { Term = currentTerm }, TestToken).AsTask);
+        IsType<TermViolationException>(ex.InnerException);
+        Equal(1L, wal1.LastEntryIndex);
+
+        await host1.StopAsync(TestToken);
+    }
+
+    [Fact]
     public static async Task WalVersioning()
     {
         await using var wal1 = CreateWal(version: 1);

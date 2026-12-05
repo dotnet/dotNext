@@ -83,7 +83,7 @@ public sealed class ConsensusOnlyState : Disposable, IPersistentState
 
     private readonly AsyncReaderWriterLock syncRoot = new();
     private readonly AsyncTrigger commitEvent = new();
-    private long term, commitIndex, lastTerm, index;
+    private long term, commitIndex, snapshotTerm, lastTerm, index;
 
     // boxed ClusterMemberId or null if there is no last vote stored
     private volatile BoxedClusterMemberId? lastVote;
@@ -99,35 +99,33 @@ public sealed class ConsensusOnlyState : Disposable, IPersistentState
     /// <inheritdoc/>
     bool IAuditTrail.IsLogEntryLengthAlwaysPresented => true;
 
-    private void Append(long[] terms, long startIndex)
+    private void Append(ReadOnlySpan<long> terms, long startIndex)
     {
-        log = Concat(log, terms, startIndex - LastCommittedEntryIndex - 1L);
-        LastEntryIndex = startIndex + terms.LongLength - 1L;
+        log = Concat(log, terms, int.CreateTruncating(startIndex - LastCommittedEntryIndex - 1L));
+        LastEntryIndex = startIndex + terms.Length - 1L;
+        lastTerm = terms[^1];
 
-        static long[] Concat(long[] left, long[] right, long startIndex)
+        static long[] Concat(ReadOnlySpan<long> left, ReadOnlySpan<long> right, int startIndex)
         {
-            var result = new long[startIndex + right.LongLength];
-            Array.Copy(left, result, startIndex);
-            Array.Copy(right, 0L, result, startIndex, right.Length);
+            var result = GC.AllocateUninitializedArray<long>(startIndex + right.Length);
+            left[..startIndex].CopyTo(result);
+            right.CopyTo(result.AsSpan(startIndex));
             return result;
         }
     }
 
-    private async ValueTask<long> AppendAsync<TEntryImpl>(ILogEntryProducer<TEntryImpl> entries, long? startIndex, bool skipCommitted, CancellationToken token)
+    private async ValueTask<long> AppendAsync<TEntryImpl>(ILogEntryProducer<TEntryImpl> entries, long startIndex, bool skipCommitted, CancellationToken token)
         where TEntryImpl : IRaftLogEntry
     {
         long skip;
-        if (startIndex is null)
-            startIndex = index + 1L;
-        else if (startIndex.GetValueOrDefault() > index + 1L)
-            throw new ArgumentOutOfRangeException(nameof(startIndex));
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(startIndex, index + 1L);
 
         if (skipCommitted)
         {
-            skip = long.Max(0L, LastCommittedEntryIndex - startIndex.GetValueOrDefault() + 1L);
+            skip = long.Max(0L, LastCommittedEntryIndex - startIndex + 1L);
             startIndex += skip;
         }
-        else if (startIndex.GetValueOrDefault() <= LastCommittedEntryIndex)
+        else if (startIndex <= LastCommittedEntryIndex)
         {
             throw new InvalidOperationException(ExceptionMessages.InvalidAppendIndex);
         }
@@ -145,18 +143,26 @@ public sealed class ConsensusOnlyState : Disposable, IPersistentState
                 await entries.MoveNextAsync().ConfigureAwait(false);
 
             // copy terms
-            for (var i = 0; await entries.MoveNextAsync().ConfigureAwait(false) && i < newEntries.LongLength; i++, token.ThrowIfCancellationRequested())
+            for (var i = 0L; await entries.MoveNextAsync().ConfigureAwait(false) && i < newEntries.LongLength; i++, token.ThrowIfCancellationRequested())
             {
-                newEntries[i] = entries.Current is { IsSnapshot: false } entry
-                    ? entry.Term
-                    : throw new InvalidOperationException(ExceptionMessages.SnapshotDetected);
+                if (entries.Current is not { IsSnapshot: false } entry)
+                    throw new InvalidOperationException(ExceptionMessages.SnapshotDetected);
+
+                var minTerm = i > 0L
+                    ? newEntries[i - 1L]
+                    : startIndex > index
+                        ? lastTerm
+                        : long.MinValue;
+
+                TermViolationException.ThrowIfNeeded(entry.Term, minTerm, nameof(entries));
+                newEntries[i] = entry.Term;
             }
 
             // now concat existing array of terms
-            Append(newEntries, startIndex.GetValueOrDefault());
+            Append(newEntries, startIndex);
         }
 
-        return startIndex.GetValueOrDefault();
+        return startIndex;
     }
 
     /// <inheritdoc/>
@@ -187,7 +193,8 @@ public sealed class ConsensusOnlyState : Disposable, IPersistentState
             }
             else if (entry.IsSnapshot)
             {
-                Volatile.Write(ref lastTerm, entry.Term);
+                Volatile.Write(ref snapshotTerm, entry.Term);
+                lastTerm = entry.Term;
                 LastCommittedEntryIndex = LastEntryIndex = startIndex;
                 log = [];
                 commitEvent.Signal(resumeAll: true);
@@ -196,10 +203,13 @@ public sealed class ConsensusOnlyState : Disposable, IPersistentState
             {
                 throw new ArgumentOutOfRangeException(nameof(startIndex));
             }
+            else if (startIndex > LastEntryIndex && entry.Term < lastTerm)
+            {
+                throw new TermViolationException(entry.Term, lastTerm, nameof(entry));
+            }
             else
             {
-                long[] singleEntryTerm = { entry.Term };
-                Append(singleEntryTerm, startIndex);
+                Append([entry.Term], startIndex);
             }
         }
         finally
@@ -211,10 +221,17 @@ public sealed class ConsensusOnlyState : Disposable, IPersistentState
     /// <inheritdoc/>
     async ValueTask<long> IAuditTrail<IRaftLogEntry>.AppendAsync<TEntry>(TEntry entry, CancellationToken token)
     {
-        await syncRoot.EnterWriteLockAsync(CancellationToken.None).ConfigureAwait(false);
+        await syncRoot.EnterWriteLockAsync(token).ConfigureAwait(false);
         try
         {
-            return await AppendAsync(LogEntryProducer<TEntry>.Of(entry), null, false, CancellationToken.None).ConfigureAwait(false);
+            if (entry.IsSnapshot)
+                throw new InvalidOperationException(ExceptionMessages.SnapshotDetected);
+
+            TermViolationException.ThrowIfNeeded(entry.Term, lastTerm, nameof(entry));
+
+            var result = index + 1L;
+            Append([entry.Term], result);
+            return result;
         }
         finally
         {
@@ -234,7 +251,7 @@ public sealed class ConsensusOnlyState : Disposable, IPersistentState
             if (count > 0)
             {
                 LastCommittedEntryIndex = startIndex + count - 1;
-                Volatile.Write(ref lastTerm, log[count - 1]);
+                Volatile.Write(ref snapshotTerm, log[count - 1]);
 
                 // count indicates how many elements should be removed from log
                 log = log[(int)count..];
@@ -290,7 +307,7 @@ public sealed class ConsensusOnlyState : Disposable, IPersistentState
 
         var commitIndex = LastCommittedEntryIndex;
         var offset = startIndex - commitIndex - 1L;
-        return reader.ReadAsync<EmptyLogEntry, EntryList>(new EntryList(log, endIndex - startIndex + 1, offset, Volatile.Read(in lastTerm)), offset >= 0 ? null : new long?(commitIndex), token);
+        return reader.ReadAsync<EmptyLogEntry, EntryList>(new EntryList(log, endIndex - startIndex + 1, offset, Volatile.Read(in snapshotTerm)), offset >= 0 ? null : new long?(commitIndex), token);
     }
 
     /// <summary>

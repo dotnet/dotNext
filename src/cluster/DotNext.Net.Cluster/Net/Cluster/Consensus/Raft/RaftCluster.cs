@@ -1389,6 +1389,9 @@ public abstract partial class RaftCluster<TMember> : Disposable, IUnresponsiveCl
         ObjectDisposedException.ThrowIf(IsDisposed, this);
 
         var leaderState = LeaderStateOrException;
+        if (entry.Term != leaderState.Term)
+            throw new NotLeaderException();
+
         var tokenSource = CombineTokens(token, leaderState.Token);
         try
         {
@@ -1400,6 +1403,10 @@ public abstract partial class RaftCluster<TMember> : Disposable, IUnresponsiveCl
 
             // 3 - wait for commit
             await AuditTrail.WaitForApplyAsync(index, tokenSource.Token).ConfigureAwait(false);
+        }
+        catch (TermViolationException e)
+        {
+            throw new NotLeaderException(e);
         }
         catch (OperationCanceledException e) when (e.CausedBy(tokenSource, leaderState.Token))
         {
