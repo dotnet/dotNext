@@ -128,9 +128,17 @@ public abstract partial class PeerController : Disposable, IPeerMesh, IAsyncDisp
             shuffleTask = ShuffleLoopAsync(period);
     }
 
+    /// <summary>
+    /// Combines multiple cancellation tokens into a single multiplexed token scope.
+    /// </summary>
+    /// <param name="tokens">The tokens to combine.</param>
+    /// <returns>The scope that controls the lifetime of the multiplexed token.</returns>
+    protected CancellationTokenMultiplexer.Scope CombineTokens(params ReadOnlySpan<CancellationToken> tokens)
+        => cancellationTokens.Combine(tokens);
+
     private async ValueTask EnqueueAsync(Command command, CancellationToken token)
     {
-        var tokenSource = cancellationTokens.Combine([token, LifecycleToken]);
+        var tokenSource = CombineTokens(token, LifecycleToken);
         try
         {
             await queue.Writer.WriteAsync(command, tokenSource.Token).ConfigureAwait(false);

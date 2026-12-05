@@ -34,6 +34,9 @@ public sealed class HyParViewControllerTests : Test
 
         internal new ValueTask EnqueueShuffleReplyAsync(IReadOnlyCollection<EndPoint> peers, CancellationToken token)
             => base.EnqueueShuffleReplyAsync(peers, token);
+
+        internal new ValueTask ReportFailedPeerAsync(EndPoint failedPeer, CancellationToken token)
+            => base.ReportFailedPeerAsync(failedPeer, token);
     }
 
     private sealed class TransportLayer : Dictionary<EndPoint, TestPeerControllerBase>

@@ -129,4 +129,108 @@ public sealed class HttpPeerControllerTests : Test
 
         await peer1.StopAsync(TestToken);
     }
+
+    [Fact]
+    public static async Task TransportFailureReportsFailedPeer()
+    {
+        var config1 = new Dictionary<string, string>
+        {
+            {"lowerShufflePeriod", "10"},
+            {"upperShufflePeriod", "5"},
+            {"requestTimeout", "00:01:00"},
+            {"localNode", "http://localhost:3366/custom/path/"}
+        };
+
+        var config2 = new Dictionary<string, string>
+        {
+            {"lowerShufflePeriod", "10"},
+            {"upperShufflePeriod", "5"},
+            {"requestTimeout", "00:01:00"},
+            {"localNode", "http://localhost:3367/custom/path/"},
+            {"contactNode", "http://localhost:3366/custom/path/"},
+        };
+
+        var listener1 = new MembershipChangeEventListener();
+        using var peer1 = CreateHost<Startup>(3366, config1, listener1);
+        await peer1.StartAsync(TestToken);
+
+        var listener2 = new MembershipChangeEventListener();
+        using var peer2 = CreateHost<Startup>(3367, config2, listener2);
+        await peer2.StartAsync(TestToken);
+
+        await Task.WhenAll(listener1.DiscoveryTask, listener2.DiscoveryTask).WaitAsync(TestToken);
+
+        var peer2Address = new UriEndPoint(new("http://localhost:3367/custom/path/", UriKind.Absolute));
+        var mesh = peer1.Services.GetRequiredService<IPeerMesh<HttpPeerClient>>();
+        var client = mesh.TryGetPeer(peer2Address);
+        NotNull(client);
+
+        // Simulate ungraceful crash of peer2 (no StopAsync)
+        peer2.Dispose();
+
+        await ThrowsAsync<HttpRequestException>(() => client.PostAsync("/broadcast", content: null, TestToken));
+
+        Equal(peer2Address, await listener1.DisconnectionTask.WaitAsync(TestToken), UriEndPoint.Comparer);
+        Null(mesh.TryGetPeer(peer2Address));
+        DoesNotContain(peer2Address, mesh.Peers);
+
+        await peer1.StopAsync(TestToken);
+    }
+
+    [Fact]
+    public static async Task CallerCancellationDoesNotReportFailedPeer()
+    {
+        var config1 = new Dictionary<string, string>
+        {
+            {"lowerShufflePeriod", "10"},
+            {"upperShufflePeriod", "5"},
+            {"requestTimeout", "00:01:00"},
+            {"localNode", "http://localhost:3368/"}
+        };
+
+        var config2 = new Dictionary<string, string>
+        {
+            {"lowerShufflePeriod", "10"},
+            {"upperShufflePeriod", "5"},
+            {"requestTimeout", "00:01:00"},
+            {"localNode", "http://localhost:3369/"},
+            {"contactNode", "http://localhost:3368/"},
+        };
+
+        var listener1 = new MembershipChangeEventListener();
+        using var peer1 = CreateHost<Startup>(3368, config1, listener1);
+        await peer1.StartAsync(TestToken);
+
+        var listener2 = new MembershipChangeEventListener();
+        using var peer2 = CreateHost<Startup>(3369, config2, listener2);
+        await peer2.StartAsync(TestToken);
+
+        await Task.WhenAll(listener1.DiscoveryTask, listener2.DiscoveryTask).WaitAsync(TestToken);
+
+        var peer2Address = new UriEndPoint(new("http://localhost:3369/", UriKind.Absolute));
+        var mesh = peer1.Services.GetRequiredService<IPeerMesh<HttpPeerClient>>();
+        var client = mesh.TryGetPeer(peer2Address);
+        NotNull(client);
+
+        using var cts = new CancellationTokenSource();
+        cts.Cancel();
+
+        await ThrowsAnyAsync<OperationCanceledException>(() => client.GetAsync("/broadcast", cts.Token));
+
+        // Let any queued commands drain if any were enqueued, then verify peer2 was not evicted.
+        await peer1.Services.GetRequiredService<PeerController>().EnqueueBroadcastAsync(() => new EmptyRumorSender(), TestToken);
+        False(listener1.DisconnectionTask.IsCompleted);
+        NotNull(mesh.TryGetPeer(peer2Address));
+        Contains(peer2Address, mesh.Peers);
+
+        await peer2.StopAsync(TestToken);
+        await peer1.StopAsync(TestToken);
+    }
+
+    private sealed class EmptyRumorSender : Messaging.Gossip.IRumorSender
+    {
+        public Task SendAsync(System.Net.EndPoint peer, CancellationToken token) => Task.CompletedTask;
+
+        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+    }
 }

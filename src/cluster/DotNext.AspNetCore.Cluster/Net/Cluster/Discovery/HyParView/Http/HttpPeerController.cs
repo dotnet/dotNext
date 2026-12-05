@@ -75,14 +75,15 @@ internal sealed partial class HttpPeerController : PeerController, IHostedServic
 
     internal PathString ResourcePath { get; }
 
-    private HttpPeerClient CreateClient(UriEndPoint endPoint, bool openConnectionForEachRequest)
+    private HyParViewClient CreateClient(UriEndPoint endPoint, bool openConnectionForEachRequest)
     {
         var client = handlerFactory is null
-            ? new HttpPeerClient(endPoint.Uri, new SocketsHttpHandler { ConnectTimeout = requestTimeout }, true)
-            : new HttpPeerClient(endPoint.Uri, handlerFactory.CreateHandler(clientHandlerName), false);
+            ? new HyParViewClient(endPoint, this, new SocketsHttpHandler { ConnectTimeout = requestTimeout }, disposeHandler: true)
+            : new HyParViewClient(endPoint, this, handlerFactory.CreateHandler(clientHandlerName), disposeHandler: false);
 
         client.DefaultRequestHeaders.ConnectionClose = openConnectionForEachRequest;
-        client.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue(UserAgent, (GetType().Assembly.GetName().Version ?? new Version()).ToString()));
+        client.DefaultRequestHeaders.UserAgent.Add(
+            new ProductInfoHeaderValue(UserAgent, (GetType().Assembly.GetName().Version ?? new Version()).ToString()));
         client.Timeout = requestTimeout;
         client.SetProtocolVersion(protocolVersion);
         client.DefaultVersionPolicy = protocolVersionPolicy;
