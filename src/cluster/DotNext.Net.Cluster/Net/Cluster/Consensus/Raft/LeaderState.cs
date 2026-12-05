@@ -6,7 +6,6 @@ using System.Runtime.CompilerServices;
 
 namespace DotNext.Net.Cluster.Consensus.Raft;
 
-using Buffers;
 using Diagnostics;
 using ReplicationUtils;
 using Runtime.CompilerServices;
@@ -76,11 +75,25 @@ internal sealed partial class LeaderState<TMember> : ConsensusState<TMember>
             using (forced ? default : GCLatencyMode.SustainedLowLatency.Enable())
             {
                 // process responses
-                var (quorum, hasConsensus) = await ReplicateAsync(out var barrier).ConfigureAwait(false);
-                if (GetCommitIndex(barrier, quorum, hasConsensus) is not { } commitIndex)
-                    break;
+                var result = await ReplicateAsync(out var barrier).ConfigureAwait(false);
+                long commitIndex;
+                switch (barrier.Merge(result))
+                {
+                    case { IsCanceled: true }:
+                        throw new OperationCanceledException(Token);
+                    case { Term: { } higherTerm }:
+                        MoveToFollowerState(randomizeTimeout: false, higherTerm);
+                        return;
+                    case { ReplicatedIndex: var commitIdx } when result.HasConsensus:
+                        commitIndex = commitIdx;
+                        break;
+                    default:
+                        // lost quorum responsiveness; randomize so nodes recovering from a correlated stall
+                        // (e.g. shared CPU/network degradation) don't resynchronize on the same fixed timeout
+                        MoveToFollowerState(randomizeTimeout: true);
+                        return;
+                }
 
-                Debug.Assert(hasConsensus);
                 LeaderState.BroadcastTimeMeter.Record(RenewLease(startTime), in MeasurementTags);
                 if (commitIndex > AuditTrail.LastCommittedEntryIndex)
                 {
@@ -92,7 +105,7 @@ internal sealed partial class LeaderState<TMember> : ConsensusState<TMember>
                 }
                 else
                 {
-                    Logger.CommitFailed(quorum, commitIndex);
+                    Logger.CommitFailed(result.Quorum, commitIndex);
                 }
 
                 barrier.Reuse();
@@ -164,7 +177,7 @@ internal sealed partial class LeaderState<TMember> : ConsensusState<TMember>
         StartReplication(barrier);
         return task;
     }
-    
+
     private ReplicationProcess<TMember> StartReplication(TMember member)
     {
         var process = new ReplicationProcess<TMember>(member, barriers.Capacity)
@@ -212,43 +225,6 @@ internal sealed partial class LeaderState<TMember> : ConsensusState<TMember>
             await process.StopAsync().ConfigureAwait(false);
             process.Dispose();
         }
-    }
-
-    private long? GetCommitIndex(ReplicationBarrier barrier, int quorum, bool hasConsensus)
-    {
-        using var indexBuffer = (uint)quorum < (uint)SpanOwner<byte>.StackallocThreshold
-            ? stackalloc long[quorum]
-            : new SpanOwner<long>(quorum);
-        
-        for (var i = 0; i < quorum; i++)
-        {
-            switch (barrier[i])
-            {
-                case { IsCanceled: true }:
-                    throw new OperationCanceledException(Token);
-                case { Term: { } higherTerm }:
-                    MoveToFollowerState(randomizeTimeout: false, higherTerm);
-                    return null;
-                case var result:
-                    indexBuffer[i] = result.ReplicatedIndex;
-                    break;
-            }
-        }
-
-        if (hasConsensus)
-            return GetCommitIndex(indexBuffer.Span);
-
-        // lost quorum responsiveness; randomize so nodes recovering from a correlated stall
-        // (e.g. shared CPU/network degradation) don't resynchronize on the same fixed timeout
-        MoveToFollowerState(randomizeTimeout: true);
-        return null;
-    }
-
-    private static long GetCommitIndex(Span<long> indices)
-    {
-        indices.Sort();
-        var median = (indices.Length - 1) / 2;
-        return indices[median];
     }
 
     /// <summary>

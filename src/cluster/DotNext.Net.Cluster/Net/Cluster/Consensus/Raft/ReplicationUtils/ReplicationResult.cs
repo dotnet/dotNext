@@ -16,11 +16,7 @@ internal readonly record struct ReplicationResult
         replicatedCount = count | Unsafe.BitCast<bool, byte>(hasConsensus) << 31;
     }
 
-    public bool HasConsensus => replicatedCount < 0;
+    public int Quorum => replicatedCount & int.MaxValue;
 
-    public void Deconstruct(out int quorum, out bool consensus)
-    {
-        var count = replicatedCount;
-        consensus = (quorum = count & int.MaxValue) != count;
-    }
+    public bool HasConsensus => replicatedCount < 0;
 }
