@@ -162,7 +162,7 @@ protocol for Gossip-based broadcast.</p>
 </h3>
 
   <span class="small pull-right mobile-hide">
-    <a href="https://github.com/dotnet/dotNext/blob/59740f16d834fa6ed5e019c9abe7447a25f40887/src/cluster/DotNext.Net.Cluster/Net/Cluster/Discovery/HyParView/PeerController.cs">View Source</a>
+    <a href="https://github.com/dotnet/dotNext/blob/d79f1d885071e4cf7c77c923eafc911e455e8855/src/cluster/DotNext.Net.Cluster/Net/Cluster/Discovery/HyParView/PeerController.cs">View Source</a>
   </span>
   <a id="DotNext_Net_Cluster_Discovery_HyParView_PeerController__ctor_" data-uid="DotNext.Net.Cluster.Discovery.HyParView.PeerController.#ctor*"></a>
   <h4 id="DotNext_Net_Cluster_Discovery_HyParView_PeerController__ctor_DotNext_Net_Cluster_Discovery_HyParView_IPeerConfiguration_" data-uid="DotNext.Net.Cluster.Discovery.HyParView.PeerController.#ctor(DotNext.Net.Cluster.Discovery.HyParView.IPeerConfiguration)">PeerController(IPeerConfiguration)</h4>
@@ -206,7 +206,11 @@ protocol for Gossip-based broadcast.</p>
 or <see name="IPeerConfiguration.PassiveViewCapacity"></see> is less than <see name="IPeerConfiguration.ActiveViewCapacity"></see>;
 or <see name="IPeerConfiguration.ActiveRandomWalkLength"></see> is less than or equal to zero;
 or <see name="IPeerConfiguration.PassiveRandomWalkLength"></see> is greater than <see name="IPeerConfiguration.ActiveRandomWalkLength"></see>;
-or <see name="IPeerConfiguration.PassiveRandomWalkLength"></see> is less than or equal to zero.</p>
+or <see name="IPeerConfiguration.PassiveRandomWalkLength"></see> is negative;
+or <see name="IPeerConfiguration.ShuffleActiveViewCount"></see> is less than or equal to zero;
+or <see name="IPeerConfiguration.ShufflePassiveViewCount"></see> is less than or equal to zero;
+or <see name="IPeerConfiguration.ShuffleRandomWalkLength"></see> is negative;
+or <see name="IPeerConfiguration.QueueCapacity"></see> is less than or equal to zero.</p>
 </td>
       </tr>
     </tbody>
@@ -215,7 +219,7 @@ or <see name="IPeerConfiguration.PassiveRandomWalkLength"></see> is less than or
 </h3>
 
   <span class="small pull-right mobile-hide">
-    <a href="https://github.com/dotnet/dotNext/blob/59740f16d834fa6ed5e019c9abe7447a25f40887/src/cluster/DotNext.Net.Cluster/Net/Cluster/Discovery/HyParView/PeerController.cs">View Source</a>
+    <a href="https://github.com/dotnet/dotNext/blob/d79f1d885071e4cf7c77c923eafc911e455e8855/src/cluster/DotNext.Net.Cluster/Net/Cluster/Discovery/HyParView/PeerController.cs">View Source</a>
   </span>
   <a id="DotNext_Net_Cluster_Discovery_HyParView_PeerController_LifecycleToken_" data-uid="DotNext.Net.Cluster.Discovery.HyParView.PeerController.LifecycleToken*"></a>
   <h4 id="DotNext_Net_Cluster_Discovery_HyParView_PeerController_LifecycleToken" data-uid="DotNext.Net.Cluster.Discovery.HyParView.PeerController.LifecycleToken">LifecycleToken</h4>
@@ -243,7 +247,7 @@ or <see name="IPeerConfiguration.PassiveRandomWalkLength"></see> is less than or
   </table>
 
   <span class="small pull-right mobile-hide">
-    <a href="https://github.com/dotnet/dotNext/blob/59740f16d834fa6ed5e019c9abe7447a25f40887/src/cluster/DotNext.Net.Cluster/Net/Cluster/Discovery/HyParView/PeerController.cs">View Source</a>
+    <a href="https://github.com/dotnet/dotNext/blob/d79f1d885071e4cf7c77c923eafc911e455e8855/src/cluster/DotNext.Net.Cluster/Net/Cluster/Discovery/HyParView/PeerController.cs">View Source</a>
   </span>
   <a id="DotNext_Net_Cluster_Discovery_HyParView_PeerController_Logger_" data-uid="DotNext.Net.Cluster.Discovery.HyParView.PeerController.Logger*"></a>
   <h4 id="DotNext_Net_Cluster_Discovery_HyParView_PeerController_Logger" data-uid="DotNext.Net.Cluster.Discovery.HyParView.PeerController.Logger">Logger</h4>
@@ -272,7 +276,7 @@ protected virtual ILogger Logger { get; }</code></pre>
   </table>
 
   <span class="small pull-right mobile-hide">
-    <a href="https://github.com/dotnet/dotNext/blob/59740f16d834fa6ed5e019c9abe7447a25f40887/src/cluster/DotNext.Net.Cluster/Net/Cluster/Discovery/HyParView/PeerController.cs">View Source</a>
+    <a href="https://github.com/dotnet/dotNext/blob/d79f1d885071e4cf7c77c923eafc911e455e8855/src/cluster/DotNext.Net.Cluster/Net/Cluster/Discovery/HyParView/PeerController.cs">View Source</a>
   </span>
   <a id="DotNext_Net_Cluster_Discovery_HyParView_PeerController_Neighbors_" data-uid="DotNext.Net.Cluster.Discovery.HyParView.PeerController.Neighbors*"></a>
   <h4 id="DotNext_Net_Cluster_Discovery_HyParView_PeerController_Neighbors" data-uid="DotNext.Net.Cluster.Discovery.HyParView.PeerController.Neighbors">Neighbors</h4>
@@ -300,7 +304,7 @@ protected virtual ILogger Logger { get; }</code></pre>
   </table>
 
   <span class="small pull-right mobile-hide">
-    <a href="https://github.com/dotnet/dotNext/blob/59740f16d834fa6ed5e019c9abe7447a25f40887/src/cluster/DotNext.Net.Cluster/Net/Cluster/Discovery/HyParView/PeerController.cs">View Source</a>
+    <a href="https://github.com/dotnet/dotNext/blob/d79f1d885071e4cf7c77c923eafc911e455e8855/src/cluster/DotNext.Net.Cluster/Net/Cluster/Discovery/HyParView/PeerController.cs">View Source</a>
   </span>
   <a id="DotNext_Net_Cluster_Discovery_HyParView_PeerController_PeerComparer_" data-uid="DotNext.Net.Cluster.Discovery.HyParView.PeerController.PeerComparer*"></a>
   <h4 id="DotNext_Net_Cluster_Discovery_HyParView_PeerController_PeerComparer" data-uid="DotNext.Net.Cluster.Discovery.HyParView.PeerController.PeerComparer">PeerComparer</h4>
@@ -330,7 +334,54 @@ protected virtual ILogger Logger { get; }</code></pre>
 </h3>
 
   <span class="small pull-right mobile-hide">
-    <a href="https://github.com/dotnet/dotNext/blob/59740f16d834fa6ed5e019c9abe7447a25f40887/src/cluster/DotNext.Net.Cluster/Net/Cluster/Discovery/HyParView/PeerController.cs">View Source</a>
+    <a href="https://github.com/dotnet/dotNext/blob/d79f1d885071e4cf7c77c923eafc911e455e8855/src/cluster/DotNext.Net.Cluster/Net/Cluster/Discovery/HyParView/PeerController.cs">View Source</a>
+  </span>
+  <a id="DotNext_Net_Cluster_Discovery_HyParView_PeerController_CombineTokens_" data-uid="DotNext.Net.Cluster.Discovery.HyParView.PeerController.CombineTokens*"></a>
+  <h4 id="DotNext_Net_Cluster_Discovery_HyParView_PeerController_CombineTokens_System_ReadOnlySpan_System_Threading_CancellationToken__" data-uid="DotNext.Net.Cluster.Discovery.HyParView.PeerController.CombineTokens(System.ReadOnlySpan{System.Threading.CancellationToken})">CombineTokens(params ReadOnlySpan&lt;CancellationToken&gt;)</h4>
+  <div class="markdown level1 summary"><p>Combines multiple cancellation tokens into a single multiplexed token scope.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+  <h5 class="declaration">Declaration</h5>
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">protected CancellationTokenMultiplexer.Scope CombineTokens(params ReadOnlySpan&lt;CancellationToken&gt; tokens)</code></pre>
+  </div>
+  <h5 class="parameters">Parameters</h5>
+  <table class="table table-bordered table-condensed">
+    <thead>
+      <tr>
+        <th>Type</th>
+        <th>Name</th>
+        <th>Description</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.readonlyspan-1">ReadOnlySpan</a>&lt;<a class="xref" href="https://learn.microsoft.com/dotnet/api/system.threading.cancellationtoken">CancellationToken</a>&gt;</td>
+        <td><span class="parametername">tokens</span></td>
+        <td><p>The tokens to combine.</p>
+</td>
+      </tr>
+    </tbody>
+  </table>
+  <h5 class="returns">Returns</h5>
+  <table class="table table-bordered table-condensed">
+    <thead>
+      <tr>
+        <th>Type</th>
+        <th>Description</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><a class="xref" href="DotNext.Threading.CancellationTokenMultiplexer.html">CancellationTokenMultiplexer</a>.<a class="xref" href="DotNext.Threading.CancellationTokenMultiplexer.Scope.html">Scope</a></td>
+        <td><p>The scope that controls the lifetime of the multiplexed token.</p>
+</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <span class="small pull-right mobile-hide">
+    <a href="https://github.com/dotnet/dotNext/blob/d79f1d885071e4cf7c77c923eafc911e455e8855/src/cluster/DotNext.Net.Cluster/Net/Cluster/Discovery/HyParView/PeerController.cs">View Source</a>
   </span>
   <a id="DotNext_Net_Cluster_Discovery_HyParView_PeerController_Destroy_" data-uid="DotNext.Net.Cluster.Discovery.HyParView.PeerController.Destroy*"></a>
   <h4 id="DotNext_Net_Cluster_Discovery_HyParView_PeerController_Destroy_System_Net_EndPoint_" data-uid="DotNext.Net.Cluster.Discovery.HyParView.PeerController.Destroy(System.Net.EndPoint)">Destroy(EndPoint)</h4>
@@ -364,7 +415,7 @@ protected virtual ILogger Logger { get; }</code></pre>
 </div>
 
   <span class="small pull-right mobile-hide">
-    <a href="https://github.com/dotnet/dotNext/blob/59740f16d834fa6ed5e019c9abe7447a25f40887/src/cluster/DotNext.Net.Cluster/Net/Cluster/Discovery/HyParView/PeerController.cs">View Source</a>
+    <a href="https://github.com/dotnet/dotNext/blob/d79f1d885071e4cf7c77c923eafc911e455e8855/src/cluster/DotNext.Net.Cluster/Net/Cluster/Discovery/HyParView/PeerController.cs">View Source</a>
   </span>
   <a id="DotNext_Net_Cluster_Discovery_HyParView_PeerController_DestroyAsync_" data-uid="DotNext.Net.Cluster.Discovery.HyParView.PeerController.DestroyAsync*"></a>
   <h4 id="DotNext_Net_Cluster_Discovery_HyParView_PeerController_DestroyAsync_System_Net_EndPoint_" data-uid="DotNext.Net.Cluster.Discovery.HyParView.PeerController.DestroyAsync(System.Net.EndPoint)">DestroyAsync(EndPoint)</h4>
@@ -414,7 +465,7 @@ protected virtual ILogger Logger { get; }</code></pre>
 </div>
 
   <span class="small pull-right mobile-hide">
-    <a href="https://github.com/dotnet/dotNext/blob/59740f16d834fa6ed5e019c9abe7447a25f40887/src/cluster/DotNext.Net.Cluster/Net/Cluster/Discovery/HyParView/PeerController.Disconnect.cs">View Source</a>
+    <a href="https://github.com/dotnet/dotNext/blob/d79f1d885071e4cf7c77c923eafc911e455e8855/src/cluster/DotNext.Net.Cluster/Net/Cluster/Discovery/HyParView/PeerController.Disconnect.cs">View Source</a>
   </span>
   <a id="DotNext_Net_Cluster_Discovery_HyParView_PeerController_DisconnectAsync_" data-uid="DotNext.Net.Cluster.Discovery.HyParView.PeerController.DisconnectAsync*"></a>
   <h4 id="DotNext_Net_Cluster_Discovery_HyParView_PeerController_DisconnectAsync_System_Net_EndPoint_" data-uid="DotNext.Net.Cluster.Discovery.HyParView.PeerController.DisconnectAsync(System.Net.EndPoint)">DisconnectAsync(EndPoint)</h4>
@@ -464,7 +515,7 @@ protected virtual ILogger Logger { get; }</code></pre>
 </div>
 
   <span class="small pull-right mobile-hide">
-    <a href="https://github.com/dotnet/dotNext/blob/59740f16d834fa6ed5e019c9abe7447a25f40887/src/cluster/DotNext.Net.Cluster/Net/Cluster/Discovery/HyParView/PeerController.Broadcast.cs">View Source</a>
+    <a href="https://github.com/dotnet/dotNext/blob/d79f1d885071e4cf7c77c923eafc911e455e8855/src/cluster/DotNext.Net.Cluster/Net/Cluster/Discovery/HyParView/PeerController.Command.cs">View Source</a>
   </span>
   <a id="DotNext_Net_Cluster_Discovery_HyParView_PeerController_DisconnectAsync_" data-uid="DotNext.Net.Cluster.Discovery.HyParView.PeerController.DisconnectAsync*"></a>
   <h4 id="DotNext_Net_Cluster_Discovery_HyParView_PeerController_DisconnectAsync_System_Net_EndPoint_System_Boolean_System_Threading_CancellationToken_" data-uid="DotNext.Net.Cluster.Discovery.HyParView.PeerController.DisconnectAsync(System.Net.EndPoint,System.Boolean,System.Threading.CancellationToken)">DisconnectAsync(EndPoint, bool, CancellationToken)</h4>
@@ -540,7 +591,7 @@ protected virtual ILogger Logger { get; }</code></pre>
   </table>
 
   <span class="small pull-right mobile-hide">
-    <a href="https://github.com/dotnet/dotNext/blob/59740f16d834fa6ed5e019c9abe7447a25f40887/src/cluster/DotNext.Net.Cluster/Net/Cluster/Discovery/HyParView/PeerController.cs">View Source</a>
+    <a href="https://github.com/dotnet/dotNext/blob/d79f1d885071e4cf7c77c923eafc911e455e8855/src/cluster/DotNext.Net.Cluster/Net/Cluster/Discovery/HyParView/PeerController.cs">View Source</a>
   </span>
   <a id="DotNext_Net_Cluster_Discovery_HyParView_PeerController_Dispose_" data-uid="DotNext.Net.Cluster.Discovery.HyParView.PeerController.Dispose*"></a>
   <h4 id="DotNext_Net_Cluster_Discovery_HyParView_PeerController_Dispose_System_Boolean_" data-uid="DotNext.Net.Cluster.Discovery.HyParView.PeerController.Dispose(System.Boolean)">Dispose(bool)</h4>
@@ -564,7 +615,8 @@ protected virtual ILogger Logger { get; }</code></pre>
       <tr>
         <td><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.boolean">bool</a></td>
         <td><span class="parametername">disposing</span></td>
-        <td><p><a href="https://learn.microsoft.com/dotnet/csharp/language-reference/builtin-types/bool">true</a> if called from <a class="xref" href="DotNext.Disposable.html#DotNext_Disposable_Dispose">Dispose()</a>; <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/builtin-types/bool">false</a> if called from finalizer <a class="xref" href="DotNext.Disposable.html#DotNext_Disposable_Finalize">~Disposable()</a>.</p>
+        <td><p><a href="https://learn.microsoft.com/dotnet/csharp/language-reference/builtin-types/bool">true</a> if called from <a class="xref" href="DotNext.Disposable.html#DotNext_Disposable_Dispose">Dispose()</a>;
+<a href="https://learn.microsoft.com/dotnet/csharp/language-reference/builtin-types/bool">false</a> if called from <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.finalize">~Object()</a> method.</p>
 </td>
       </tr>
     </tbody>
@@ -573,7 +625,7 @@ protected virtual ILogger Logger { get; }</code></pre>
   <div><a class="xref" href="DotNext.Disposable.html#DotNext_Disposable_Dispose_System_Boolean_">Disposable.Dispose(bool)</a></div>
 
   <span class="small pull-right mobile-hide">
-    <a href="https://github.com/dotnet/dotNext/blob/59740f16d834fa6ed5e019c9abe7447a25f40887/src/cluster/DotNext.Net.Cluster/Net/Cluster/Discovery/HyParView/PeerController.cs">View Source</a>
+    <a href="https://github.com/dotnet/dotNext/blob/d79f1d885071e4cf7c77c923eafc911e455e8855/src/cluster/DotNext.Net.Cluster/Net/Cluster/Discovery/HyParView/PeerController.cs">View Source</a>
   </span>
   <a id="DotNext_Net_Cluster_Discovery_HyParView_PeerController_DisposeAsync_" data-uid="DotNext.Net.Cluster.Discovery.HyParView.PeerController.DisposeAsync*"></a>
   <h4 id="DotNext_Net_Cluster_Discovery_HyParView_PeerController_DisposeAsync" data-uid="DotNext.Net.Cluster.Discovery.HyParView.PeerController.DisposeAsync">DisposeAsync()</h4>
@@ -600,7 +652,7 @@ protected virtual ILogger Logger { get; }</code></pre>
   </table>
 
   <span class="small pull-right mobile-hide">
-    <a href="https://github.com/dotnet/dotNext/blob/59740f16d834fa6ed5e019c9abe7447a25f40887/src/cluster/DotNext.Net.Cluster/Net/Cluster/Discovery/HyParView/PeerController.Broadcast.cs">View Source</a>
+    <a href="https://github.com/dotnet/dotNext/blob/d79f1d885071e4cf7c77c923eafc911e455e8855/src/cluster/DotNext.Net.Cluster/Net/Cluster/Discovery/HyParView/PeerController.Command.cs">View Source</a>
   </span>
   <a id="DotNext_Net_Cluster_Discovery_HyParView_PeerController_DisposeAsyncCore_" data-uid="DotNext.Net.Cluster.Discovery.HyParView.PeerController.DisposeAsyncCore*"></a>
   <h4 id="DotNext_Net_Cluster_Discovery_HyParView_PeerController_DisposeAsyncCore" data-uid="DotNext.Net.Cluster.Discovery.HyParView.PeerController.DisposeAsyncCore">DisposeAsyncCore()</h4>
@@ -634,81 +686,7 @@ protected virtual ILogger Logger { get; }</code></pre>
 </div>
 
   <span class="small pull-right mobile-hide">
-    <a href="https://github.com/dotnet/dotNext/blob/59740f16d834fa6ed5e019c9abe7447a25f40887/src/cluster/DotNext.Net.Cluster/Net/Cluster/Discovery/HyParView/PeerController.Broadcast.cs">View Source</a>
-  </span>
-  <a id="DotNext_Net_Cluster_Discovery_HyParView_PeerController_EnqueueBroadcastAsync_" data-uid="DotNext.Net.Cluster.Discovery.HyParView.PeerController.EnqueueBroadcastAsync*"></a>
-  <h4 id="DotNext_Net_Cluster_Discovery_HyParView_PeerController_EnqueueBroadcastAsync_System_Func_DotNext_Net_Cluster_Discovery_HyParView_PeerController_DotNext_Net_Cluster_Messaging_Gossip_IRumorSender__System_Threading_CancellationToken_" data-uid="DotNext.Net.Cluster.Discovery.HyParView.PeerController.EnqueueBroadcastAsync(System.Func{DotNext.Net.Cluster.Discovery.HyParView.PeerController,DotNext.Net.Cluster.Messaging.Gossip.IRumorSender},System.Threading.CancellationToken)">EnqueueBroadcastAsync(Func&lt;PeerController, IRumorSender&gt;, CancellationToken)</h4>
-  <div class="markdown level1 summary"><p>Spreads the rumor across neighbors.</p>
-</div>
-  <div class="markdown level1 conceptual"></div>
-  <h5 class="declaration">Declaration</h5>
-  <div class="codewrapper">
-    <pre><code class="lang-csharp hljs">public ValueTask EnqueueBroadcastAsync(Func&lt;PeerController, IRumorSender&gt; senderFactory, CancellationToken token = default)</code></pre>
-  </div>
-  <h5 class="parameters">Parameters</h5>
-  <table class="table table-bordered table-condensed">
-    <thead>
-      <tr>
-        <th>Type</th>
-        <th>Name</th>
-        <th>Description</th>
-      </tr>
-    </thead>
-    <tbody>
-      <tr>
-        <td><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.func-2">Func</a>&lt;<a class="xref" href="DotNext.Net.Cluster.Discovery.HyParView.PeerController.html">PeerController</a>, <a class="xref" href="DotNext.Net.Cluster.Messaging.Gossip.IRumorSender.html">IRumorSender</a>&gt;</td>
-        <td><span class="parametername">senderFactory</span></td>
-        <td><p>The rumour sender factory.</p>
-</td>
-      </tr>
-      <tr>
-        <td><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.threading.cancellationtoken">CancellationToken</a></td>
-        <td><span class="parametername">token</span></td>
-        <td><p>The token that can be used to cancel the operation.</p>
-</td>
-      </tr>
-    </tbody>
-  </table>
-  <h5 class="returns">Returns</h5>
-  <table class="table table-bordered table-condensed">
-    <thead>
-      <tr>
-        <th>Type</th>
-        <th>Description</th>
-      </tr>
-    </thead>
-    <tbody>
-      <tr>
-        <td><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.threading.tasks.valuetask">ValueTask</a></td>
-        <td><p>The task representing asynchronous result.</p>
-</td>
-      </tr>
-    </tbody>
-  </table>
-  <h5 class="exceptions">Exceptions</h5>
-  <table class="table table-bordered table-condensed">
-    <thead>
-      <tr>
-        <th>Type</th>
-        <th>Condition</th>
-      </tr>
-    </thead>
-    <tbody>
-      <tr>
-        <td><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.operationcanceledexception">OperationCanceledException</a></td>
-        <td><p>The operation has been canceled.</p>
-</td>
-      </tr>
-      <tr>
-        <td><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.objectdisposedexception">ObjectDisposedException</a></td>
-        <td><p>The controller has been disposed.</p>
-</td>
-      </tr>
-    </tbody>
-  </table>
-
-  <span class="small pull-right mobile-hide">
-    <a href="https://github.com/dotnet/dotNext/blob/59740f16d834fa6ed5e019c9abe7447a25f40887/src/cluster/DotNext.Net.Cluster/Net/Cluster/Discovery/HyParView/PeerController.Disconnect.cs">View Source</a>
+    <a href="https://github.com/dotnet/dotNext/blob/d79f1d885071e4cf7c77c923eafc911e455e8855/src/cluster/DotNext.Net.Cluster/Net/Cluster/Discovery/HyParView/PeerController.Disconnect.cs">View Source</a>
   </span>
   <a id="DotNext_Net_Cluster_Discovery_HyParView_PeerController_EnqueueDisconnectAsync_" data-uid="DotNext.Net.Cluster.Discovery.HyParView.PeerController.EnqueueDisconnectAsync*"></a>
   <h4 id="DotNext_Net_Cluster_Discovery_HyParView_PeerController_EnqueueDisconnectAsync_System_Net_EndPoint_System_Boolean_System_Threading_CancellationToken_" data-uid="DotNext.Net.Cluster.Discovery.HyParView.PeerController.EnqueueDisconnectAsync(System.Net.EndPoint,System.Boolean,System.Threading.CancellationToken)">EnqueueDisconnectAsync(EndPoint, bool, CancellationToken)</h4>
@@ -789,7 +767,7 @@ protected virtual ILogger Logger { get; }</code></pre>
   </table>
 
   <span class="small pull-right mobile-hide">
-    <a href="https://github.com/dotnet/dotNext/blob/59740f16d834fa6ed5e019c9abe7447a25f40887/src/cluster/DotNext.Net.Cluster/Net/Cluster/Discovery/HyParView/PeerController.ForwardJoin.cs">View Source</a>
+    <a href="https://github.com/dotnet/dotNext/blob/d79f1d885071e4cf7c77c923eafc911e455e8855/src/cluster/DotNext.Net.Cluster/Net/Cluster/Discovery/HyParView/PeerController.ForwardJoin.cs">View Source</a>
   </span>
   <a id="DotNext_Net_Cluster_Discovery_HyParView_PeerController_EnqueueForwardJoinAsync_" data-uid="DotNext.Net.Cluster.Discovery.HyParView.PeerController.EnqueueForwardJoinAsync*"></a>
   <h4 id="DotNext_Net_Cluster_Discovery_HyParView_PeerController_EnqueueForwardJoinAsync_System_Net_EndPoint_System_Net_EndPoint_System_Int32_System_Threading_CancellationToken_" data-uid="DotNext.Net.Cluster.Discovery.HyParView.PeerController.EnqueueForwardJoinAsync(System.Net.EndPoint,System.Net.EndPoint,System.Int32,System.Threading.CancellationToken)">EnqueueForwardJoinAsync(EndPoint, EndPoint, int, CancellationToken)</h4>
@@ -875,7 +853,7 @@ protected virtual ILogger Logger { get; }</code></pre>
   </table>
 
   <span class="small pull-right mobile-hide">
-    <a href="https://github.com/dotnet/dotNext/blob/59740f16d834fa6ed5e019c9abe7447a25f40887/src/cluster/DotNext.Net.Cluster/Net/Cluster/Discovery/HyParView/PeerController.Join.cs">View Source</a>
+    <a href="https://github.com/dotnet/dotNext/blob/d79f1d885071e4cf7c77c923eafc911e455e8855/src/cluster/DotNext.Net.Cluster/Net/Cluster/Discovery/HyParView/PeerController.Join.cs">View Source</a>
   </span>
   <a id="DotNext_Net_Cluster_Discovery_HyParView_PeerController_EnqueueJoinAsync_" data-uid="DotNext.Net.Cluster.Discovery.HyParView.PeerController.EnqueueJoinAsync*"></a>
   <h4 id="DotNext_Net_Cluster_Discovery_HyParView_PeerController_EnqueueJoinAsync_System_Net_EndPoint_System_Threading_CancellationToken_" data-uid="DotNext.Net.Cluster.Discovery.HyParView.PeerController.EnqueueJoinAsync(System.Net.EndPoint,System.Threading.CancellationToken)">EnqueueJoinAsync(EndPoint, CancellationToken)</h4>
@@ -949,7 +927,7 @@ protected virtual ILogger Logger { get; }</code></pre>
   </table>
 
   <span class="small pull-right mobile-hide">
-    <a href="https://github.com/dotnet/dotNext/blob/59740f16d834fa6ed5e019c9abe7447a25f40887/src/cluster/DotNext.Net.Cluster/Net/Cluster/Discovery/HyParView/PeerController.Neighbor.cs">View Source</a>
+    <a href="https://github.com/dotnet/dotNext/blob/d79f1d885071e4cf7c77c923eafc911e455e8855/src/cluster/DotNext.Net.Cluster/Net/Cluster/Discovery/HyParView/PeerController.Neighbor.cs">View Source</a>
   </span>
   <a id="DotNext_Net_Cluster_Discovery_HyParView_PeerController_EnqueueNeighborAsync_" data-uid="DotNext.Net.Cluster.Discovery.HyParView.PeerController.EnqueueNeighborAsync*"></a>
   <h4 id="DotNext_Net_Cluster_Discovery_HyParView_PeerController_EnqueueNeighborAsync_System_Net_EndPoint_System_Boolean_System_Threading_CancellationToken_" data-uid="DotNext.Net.Cluster.Discovery.HyParView.PeerController.EnqueueNeighborAsync(System.Net.EndPoint,System.Boolean,System.Threading.CancellationToken)">EnqueueNeighborAsync(EndPoint, bool, CancellationToken)</h4>
@@ -1030,7 +1008,7 @@ protected virtual ILogger Logger { get; }</code></pre>
   </table>
 
   <span class="small pull-right mobile-hide">
-    <a href="https://github.com/dotnet/dotNext/blob/59740f16d834fa6ed5e019c9abe7447a25f40887/src/cluster/DotNext.Net.Cluster/Net/Cluster/Discovery/HyParView/PeerController.Shuffle.cs">View Source</a>
+    <a href="https://github.com/dotnet/dotNext/blob/d79f1d885071e4cf7c77c923eafc911e455e8855/src/cluster/DotNext.Net.Cluster/Net/Cluster/Discovery/HyParView/PeerController.Shuffle.cs">View Source</a>
   </span>
   <a id="DotNext_Net_Cluster_Discovery_HyParView_PeerController_EnqueueShuffleAsync_" data-uid="DotNext.Net.Cluster.Discovery.HyParView.PeerController.EnqueueShuffleAsync*"></a>
   <h4 id="DotNext_Net_Cluster_Discovery_HyParView_PeerController_EnqueueShuffleAsync_System_Net_EndPoint_System_Net_EndPoint_System_Collections_Generic_IReadOnlyCollection_System_Net_EndPoint__System_Int32_System_Threading_CancellationToken_" data-uid="DotNext.Net.Cluster.Discovery.HyParView.PeerController.EnqueueShuffleAsync(System.Net.EndPoint,System.Net.EndPoint,System.Collections.Generic.IReadOnlyCollection{System.Net.EndPoint},System.Int32,System.Threading.CancellationToken)">EnqueueShuffleAsync(EndPoint, EndPoint, IReadOnlyCollection&lt;EndPoint&gt;, int, CancellationToken)</h4>
@@ -1122,7 +1100,7 @@ protected virtual ILogger Logger { get; }</code></pre>
   </table>
 
   <span class="small pull-right mobile-hide">
-    <a href="https://github.com/dotnet/dotNext/blob/59740f16d834fa6ed5e019c9abe7447a25f40887/src/cluster/DotNext.Net.Cluster/Net/Cluster/Discovery/HyParView/PeerController.Shuffle.cs">View Source</a>
+    <a href="https://github.com/dotnet/dotNext/blob/d79f1d885071e4cf7c77c923eafc911e455e8855/src/cluster/DotNext.Net.Cluster/Net/Cluster/Discovery/HyParView/PeerController.Shuffle.cs">View Source</a>
   </span>
   <a id="DotNext_Net_Cluster_Discovery_HyParView_PeerController_EnqueueShuffleAsync_" data-uid="DotNext.Net.Cluster.Discovery.HyParView.PeerController.EnqueueShuffleAsync*"></a>
   <h4 id="DotNext_Net_Cluster_Discovery_HyParView_PeerController_EnqueueShuffleAsync_System_Threading_CancellationToken_" data-uid="DotNext.Net.Cluster.Discovery.HyParView.PeerController.EnqueueShuffleAsync(System.Threading.CancellationToken)">EnqueueShuffleAsync(CancellationToken)</h4>
@@ -1198,7 +1176,7 @@ protected virtual ILogger Logger { get; }</code></pre>
   </table>
 
   <span class="small pull-right mobile-hide">
-    <a href="https://github.com/dotnet/dotNext/blob/59740f16d834fa6ed5e019c9abe7447a25f40887/src/cluster/DotNext.Net.Cluster/Net/Cluster/Discovery/HyParView/PeerController.Shuffle.cs">View Source</a>
+    <a href="https://github.com/dotnet/dotNext/blob/d79f1d885071e4cf7c77c923eafc911e455e8855/src/cluster/DotNext.Net.Cluster/Net/Cluster/Discovery/HyParView/PeerController.Shuffle.cs">View Source</a>
   </span>
   <a id="DotNext_Net_Cluster_Discovery_HyParView_PeerController_EnqueueShuffleReplyAsync_" data-uid="DotNext.Net.Cluster.Discovery.HyParView.PeerController.EnqueueShuffleReplyAsync*"></a>
   <h4 id="DotNext_Net_Cluster_Discovery_HyParView_PeerController_EnqueueShuffleReplyAsync_System_Collections_Generic_IReadOnlyCollection_System_Net_EndPoint__System_Threading_CancellationToken_" data-uid="DotNext.Net.Cluster.Discovery.HyParView.PeerController.EnqueueShuffleReplyAsync(System.Collections.Generic.IReadOnlyCollection{System.Net.EndPoint},System.Threading.CancellationToken)">EnqueueShuffleReplyAsync(IReadOnlyCollection&lt;EndPoint&gt;, CancellationToken)</h4>
@@ -1272,7 +1250,7 @@ protected virtual ILogger Logger { get; }</code></pre>
   </table>
 
   <span class="small pull-right mobile-hide">
-    <a href="https://github.com/dotnet/dotNext/blob/59740f16d834fa6ed5e019c9abe7447a25f40887/src/cluster/DotNext.Net.Cluster/Net/Cluster/Discovery/HyParView/PeerController.Broadcast.cs">View Source</a>
+    <a href="https://github.com/dotnet/dotNext/blob/d79f1d885071e4cf7c77c923eafc911e455e8855/src/cluster/DotNext.Net.Cluster/Net/Cluster/Discovery/HyParView/PeerController.Command.cs">View Source</a>
   </span>
   <a id="DotNext_Net_Cluster_Discovery_HyParView_PeerController_ForwardJoinAsync_" data-uid="DotNext.Net.Cluster.Discovery.HyParView.PeerController.ForwardJoinAsync*"></a>
   <h4 id="DotNext_Net_Cluster_Discovery_HyParView_PeerController_ForwardJoinAsync_System_Net_EndPoint_System_Net_EndPoint_System_Int32_System_Threading_CancellationToken_" data-uid="DotNext.Net.Cluster.Discovery.HyParView.PeerController.ForwardJoinAsync(System.Net.EndPoint,System.Net.EndPoint,System.Int32,System.Threading.CancellationToken)">ForwardJoinAsync(EndPoint, EndPoint, int, CancellationToken)</h4>
@@ -1353,7 +1331,7 @@ protected virtual ILogger Logger { get; }</code></pre>
   </table>
 
   <span class="small pull-right mobile-hide">
-    <a href="https://github.com/dotnet/dotNext/blob/59740f16d834fa6ed5e019c9abe7447a25f40887/src/cluster/DotNext.Net.Cluster/Net/Cluster/Discovery/HyParView/PeerController.Broadcast.cs">View Source</a>
+    <a href="https://github.com/dotnet/dotNext/blob/d79f1d885071e4cf7c77c923eafc911e455e8855/src/cluster/DotNext.Net.Cluster/Net/Cluster/Discovery/HyParView/PeerController.Command.cs">View Source</a>
   </span>
   <a id="DotNext_Net_Cluster_Discovery_HyParView_PeerController_IsLocalNode_" data-uid="DotNext.Net.Cluster.Discovery.HyParView.PeerController.IsLocalNode*"></a>
   <h4 id="DotNext_Net_Cluster_Discovery_HyParView_PeerController_IsLocalNode_System_Net_EndPoint_" data-uid="DotNext.Net.Cluster.Discovery.HyParView.PeerController.IsLocalNode(System.Net.EndPoint)">IsLocalNode(EndPoint)</h4>
@@ -1400,7 +1378,7 @@ protected virtual ILogger Logger { get; }</code></pre>
   </table>
 
   <span class="small pull-right mobile-hide">
-    <a href="https://github.com/dotnet/dotNext/blob/59740f16d834fa6ed5e019c9abe7447a25f40887/src/cluster/DotNext.Net.Cluster/Net/Cluster/Discovery/HyParView/PeerController.Broadcast.cs">View Source</a>
+    <a href="https://github.com/dotnet/dotNext/blob/d79f1d885071e4cf7c77c923eafc911e455e8855/src/cluster/DotNext.Net.Cluster/Net/Cluster/Discovery/HyParView/PeerController.Command.cs">View Source</a>
   </span>
   <a id="DotNext_Net_Cluster_Discovery_HyParView_PeerController_JoinAsync_" data-uid="DotNext.Net.Cluster.Discovery.HyParView.PeerController.JoinAsync*"></a>
   <h4 id="DotNext_Net_Cluster_Discovery_HyParView_PeerController_JoinAsync_System_Net_EndPoint_System_Threading_CancellationToken_" data-uid="DotNext.Net.Cluster.Discovery.HyParView.PeerController.JoinAsync(System.Net.EndPoint,System.Threading.CancellationToken)">JoinAsync(EndPoint, CancellationToken)</h4>
@@ -1469,7 +1447,7 @@ protected virtual ILogger Logger { get; }</code></pre>
   </table>
 
   <span class="small pull-right mobile-hide">
-    <a href="https://github.com/dotnet/dotNext/blob/59740f16d834fa6ed5e019c9abe7447a25f40887/src/cluster/DotNext.Net.Cluster/Net/Cluster/Discovery/HyParView/PeerController.Broadcast.cs">View Source</a>
+    <a href="https://github.com/dotnet/dotNext/blob/d79f1d885071e4cf7c77c923eafc911e455e8855/src/cluster/DotNext.Net.Cluster/Net/Cluster/Discovery/HyParView/PeerController.Command.cs">View Source</a>
   </span>
   <a id="DotNext_Net_Cluster_Discovery_HyParView_PeerController_NeighborAsync_" data-uid="DotNext.Net.Cluster.Discovery.HyParView.PeerController.NeighborAsync*"></a>
   <h4 id="DotNext_Net_Cluster_Discovery_HyParView_PeerController_NeighborAsync_System_Net_EndPoint_System_Boolean_System_Threading_CancellationToken_" data-uid="DotNext.Net.Cluster.Discovery.HyParView.PeerController.NeighborAsync(System.Net.EndPoint,System.Boolean,System.Threading.CancellationToken)">NeighborAsync(EndPoint, bool, CancellationToken)</h4>
@@ -1545,7 +1523,7 @@ is full; otherwise, <a href="https://learn.microsoft.com/dotnet/csharp/language-
   </table>
 
   <span class="small pull-right mobile-hide">
-    <a href="https://github.com/dotnet/dotNext/blob/59740f16d834fa6ed5e019c9abe7447a25f40887/src/cluster/DotNext.Net.Cluster/Net/Cluster/Discovery/HyParView/PeerController.Broadcast.cs">View Source</a>
+    <a href="https://github.com/dotnet/dotNext/blob/d79f1d885071e4cf7c77c923eafc911e455e8855/src/cluster/DotNext.Net.Cluster/Net/Cluster/Discovery/HyParView/PeerController.cs">View Source</a>
   </span>
   <a id="DotNext_Net_Cluster_Discovery_HyParView_PeerController_OnError_" data-uid="DotNext.Net.Cluster.Discovery.HyParView.PeerController.OnError*"></a>
   <h4 id="DotNext_Net_Cluster_Discovery_HyParView_PeerController_OnError_System_Net_EndPoint_System_Exception_" data-uid="DotNext.Net.Cluster.Discovery.HyParView.PeerController.OnError(System.Net.EndPoint,System.Exception)">OnError(EndPoint, Exception)</h4>
@@ -1582,7 +1560,7 @@ is full; otherwise, <a href="https://learn.microsoft.com/dotnet/csharp/language-
   </table>
 
   <span class="small pull-right mobile-hide">
-    <a href="https://github.com/dotnet/dotNext/blob/59740f16d834fa6ed5e019c9abe7447a25f40887/src/cluster/DotNext.Net.Cluster/Net/Cluster/Discovery/HyParView/PeerController.Disconnect.cs">View Source</a>
+    <a href="https://github.com/dotnet/dotNext/blob/d79f1d885071e4cf7c77c923eafc911e455e8855/src/cluster/DotNext.Net.Cluster/Net/Cluster/Discovery/HyParView/PeerController.Disconnect.cs">View Source</a>
   </span>
   <a id="DotNext_Net_Cluster_Discovery_HyParView_PeerController_ReportFailedPeerAsync_" data-uid="DotNext.Net.Cluster.Discovery.HyParView.PeerController.ReportFailedPeerAsync*"></a>
   <h4 id="DotNext_Net_Cluster_Discovery_HyParView_PeerController_ReportFailedPeerAsync_System_Net_EndPoint_System_Threading_CancellationToken_" data-uid="DotNext.Net.Cluster.Discovery.HyParView.PeerController.ReportFailedPeerAsync(System.Net.EndPoint,System.Threading.CancellationToken)">ReportFailedPeerAsync(EndPoint, CancellationToken)</h4>
@@ -1591,7 +1569,7 @@ is full; otherwise, <a href="https://learn.microsoft.com/dotnet/csharp/language-
   <div class="markdown level1 conceptual"></div>
   <h5 class="declaration">Declaration</h5>
   <div class="codewrapper">
-    <pre><code class="lang-csharp hljs">public ValueTask ReportFailedPeerAsync(EndPoint failedPeer, CancellationToken token)</code></pre>
+    <pre><code class="lang-csharp hljs">protected ValueTask ReportFailedPeerAsync(EndPoint failedPeer, CancellationToken token)</code></pre>
   </div>
   <h5 class="parameters">Parameters</h5>
   <table class="table table-bordered table-condensed">
@@ -1656,7 +1634,7 @@ is full; otherwise, <a href="https://learn.microsoft.com/dotnet/csharp/language-
   </table>
 
   <span class="small pull-right mobile-hide">
-    <a href="https://github.com/dotnet/dotNext/blob/59740f16d834fa6ed5e019c9abe7447a25f40887/src/cluster/DotNext.Net.Cluster/Net/Cluster/Discovery/HyParView/PeerController.Broadcast.cs">View Source</a>
+    <a href="https://github.com/dotnet/dotNext/blob/d79f1d885071e4cf7c77c923eafc911e455e8855/src/cluster/DotNext.Net.Cluster/Net/Cluster/Discovery/HyParView/PeerController.Command.cs">View Source</a>
   </span>
   <a id="DotNext_Net_Cluster_Discovery_HyParView_PeerController_ShuffleAsync_" data-uid="DotNext.Net.Cluster.Discovery.HyParView.PeerController.ShuffleAsync*"></a>
   <h4 id="DotNext_Net_Cluster_Discovery_HyParView_PeerController_ShuffleAsync_System_Net_EndPoint_System_Net_EndPoint_System_Collections_Generic_IReadOnlyCollection_System_Net_EndPoint__System_Int32_System_Threading_CancellationToken_" data-uid="DotNext.Net.Cluster.Discovery.HyParView.PeerController.ShuffleAsync(System.Net.EndPoint,System.Net.EndPoint,System.Collections.Generic.IReadOnlyCollection{System.Net.EndPoint},System.Int32,System.Threading.CancellationToken)">ShuffleAsync(EndPoint, EndPoint?, IReadOnlyCollection&lt;EndPoint&gt;, int, CancellationToken)</h4>
@@ -1744,7 +1722,7 @@ or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keyword
   </table>
 
   <span class="small pull-right mobile-hide">
-    <a href="https://github.com/dotnet/dotNext/blob/59740f16d834fa6ed5e019c9abe7447a25f40887/src/cluster/DotNext.Net.Cluster/Net/Cluster/Discovery/HyParView/PeerController.Broadcast.cs">View Source</a>
+    <a href="https://github.com/dotnet/dotNext/blob/d79f1d885071e4cf7c77c923eafc911e455e8855/src/cluster/DotNext.Net.Cluster/Net/Cluster/Discovery/HyParView/PeerController.Command.cs">View Source</a>
   </span>
   <a id="DotNext_Net_Cluster_Discovery_HyParView_PeerController_ShuffleReplyAsync_" data-uid="DotNext.Net.Cluster.Discovery.HyParView.PeerController.ShuffleReplyAsync*"></a>
   <h4 id="DotNext_Net_Cluster_Discovery_HyParView_PeerController_ShuffleReplyAsync_System_Net_EndPoint_System_Collections_Generic_IReadOnlyCollection_System_Net_EndPoint__System_Threading_CancellationToken_" data-uid="DotNext.Net.Cluster.Discovery.HyParView.PeerController.ShuffleReplyAsync(System.Net.EndPoint,System.Collections.Generic.IReadOnlyCollection{System.Net.EndPoint},System.Threading.CancellationToken)">ShuffleReplyAsync(EndPoint, IReadOnlyCollection&lt;EndPoint&gt;, CancellationToken)</h4>
@@ -1819,7 +1797,7 @@ or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keyword
   </table>
 
   <span class="small pull-right mobile-hide">
-    <a href="https://github.com/dotnet/dotNext/blob/59740f16d834fa6ed5e019c9abe7447a25f40887/src/cluster/DotNext.Net.Cluster/Net/Cluster/Discovery/HyParView/PeerController.Broadcast.cs">View Source</a>
+    <a href="https://github.com/dotnet/dotNext/blob/d79f1d885071e4cf7c77c923eafc911e455e8855/src/cluster/DotNext.Net.Cluster/Net/Cluster/Discovery/HyParView/PeerController.Command.cs">View Source</a>
   </span>
   <a id="DotNext_Net_Cluster_Discovery_HyParView_PeerController_StartAsync_" data-uid="DotNext.Net.Cluster.Discovery.HyParView.PeerController.StartAsync*"></a>
   <h4 id="DotNext_Net_Cluster_Discovery_HyParView_PeerController_StartAsync_System_Net_EndPoint_System_Threading_CancellationToken_" data-uid="DotNext.Net.Cluster.Discovery.HyParView.PeerController.StartAsync(System.Net.EndPoint,System.Threading.CancellationToken)">StartAsync(EndPoint?, CancellationToken)</h4>
@@ -1872,7 +1850,7 @@ or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keyword
   </table>
 
   <span class="small pull-right mobile-hide">
-    <a href="https://github.com/dotnet/dotNext/blob/59740f16d834fa6ed5e019c9abe7447a25f40887/src/cluster/DotNext.Net.Cluster/Net/Cluster/Discovery/HyParView/PeerController.Broadcast.cs">View Source</a>
+    <a href="https://github.com/dotnet/dotNext/blob/d79f1d885071e4cf7c77c923eafc911e455e8855/src/cluster/DotNext.Net.Cluster/Net/Cluster/Discovery/HyParView/PeerController.Command.cs">View Source</a>
   </span>
   <a id="DotNext_Net_Cluster_Discovery_HyParView_PeerController_StopAsync_" data-uid="DotNext.Net.Cluster.Discovery.HyParView.PeerController.StopAsync*"></a>
   <h4 id="DotNext_Net_Cluster_Discovery_HyParView_PeerController_StopAsync_System_Threading_CancellationToken_" data-uid="DotNext.Net.Cluster.Discovery.HyParView.PeerController.StopAsync(System.Threading.CancellationToken)">StopAsync(CancellationToken)</h4>
@@ -1917,11 +1895,83 @@ or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keyword
       </tr>
     </tbody>
   </table>
+
+  <span class="small pull-right mobile-hide">
+    <a href="https://github.com/dotnet/dotNext/blob/d79f1d885071e4cf7c77c923eafc911e455e8855/src/cluster/DotNext.Net.Cluster/Net/Cluster/Discovery/HyParView/PeerController.cs">View Source</a>
+  </span>
+  <a id="DotNext_Net_Cluster_Discovery_HyParView_PeerController_WaitForPendingCommandsAsync_" data-uid="DotNext.Net.Cluster.Discovery.HyParView.PeerController.WaitForPendingCommandsAsync*"></a>
+  <h4 id="DotNext_Net_Cluster_Discovery_HyParView_PeerController_WaitForPendingCommandsAsync_System_Threading_CancellationToken_" data-uid="DotNext.Net.Cluster.Discovery.HyParView.PeerController.WaitForPendingCommandsAsync(System.Threading.CancellationToken)">WaitForPendingCommandsAsync(CancellationToken)</h4>
+  <div class="markdown level1 summary"><p>Waits until all pending membership commands queued before this call have been processed.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+  <h5 class="declaration">Declaration</h5>
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public ValueTask WaitForPendingCommandsAsync(CancellationToken token = default)</code></pre>
+  </div>
+  <h5 class="parameters">Parameters</h5>
+  <table class="table table-bordered table-condensed">
+    <thead>
+      <tr>
+        <th>Type</th>
+        <th>Name</th>
+        <th>Description</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.threading.cancellationtoken">CancellationToken</a></td>
+        <td><span class="parametername">token</span></td>
+        <td><p>The token that can be used to cancel the operation.</p>
+</td>
+      </tr>
+    </tbody>
+  </table>
+  <h5 class="returns">Returns</h5>
+  <table class="table table-bordered table-condensed">
+    <thead>
+      <tr>
+        <th>Type</th>
+        <th>Description</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.threading.tasks.valuetask">ValueTask</a></td>
+        <td><p>The task representing asynchronous result of the operation.</p>
+</td>
+      </tr>
+    </tbody>
+  </table>
+  <h5 id="DotNext_Net_Cluster_Discovery_HyParView_PeerController_WaitForPendingCommandsAsync_System_Threading_CancellationToken__remarks">Remarks</h5>
+  <div class="markdown level1 remarks"><p>Invoke this method when a broadcast reaches no peers to ensure that reported peer failures
+and passive-view promotions have been applied to <a class="xref" href="DotNext.Net.Cluster.Discovery.HyParView.PeerController.html#DotNext_Net_Cluster_Discovery_HyParView_PeerController_Neighbors">Neighbors</a>.</p>
+</div>
+  <h5 class="exceptions">Exceptions</h5>
+  <table class="table table-bordered table-condensed">
+    <thead>
+      <tr>
+        <th>Type</th>
+        <th>Condition</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.operationcanceledexception">OperationCanceledException</a></td>
+        <td><p>The operation has been canceled.</p>
+</td>
+      </tr>
+      <tr>
+        <td><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.objectdisposedexception">ObjectDisposedException</a></td>
+        <td><p>The controller has been disposed.</p>
+</td>
+      </tr>
+    </tbody>
+  </table>
   <h3 id="events">Events
 </h3>
 
   <span class="small pull-right mobile-hide">
-    <a href="https://github.com/dotnet/dotNext/blob/59740f16d834fa6ed5e019c9abe7447a25f40887/src/cluster/DotNext.Net.Cluster/Net/Cluster/Discovery/HyParView/PeerController.cs">View Source</a>
+    <a href="https://github.com/dotnet/dotNext/blob/d79f1d885071e4cf7c77c923eafc911e455e8855/src/cluster/DotNext.Net.Cluster/Net/Cluster/Discovery/HyParView/PeerController.cs">View Source</a>
   </span>
   <h4 id="DotNext_Net_Cluster_Discovery_HyParView_PeerController_PeerDiscovered" data-uid="DotNext.Net.Cluster.Discovery.HyParView.PeerController.PeerDiscovered">PeerDiscovered</h4>
   <div class="markdown level1 summary"><p>An event raised when a new remote peer has been discovered.</p>
@@ -1948,7 +1998,7 @@ or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keyword
   </table>
 
   <span class="small pull-right mobile-hide">
-    <a href="https://github.com/dotnet/dotNext/blob/59740f16d834fa6ed5e019c9abe7447a25f40887/src/cluster/DotNext.Net.Cluster/Net/Cluster/Discovery/HyParView/PeerController.cs">View Source</a>
+    <a href="https://github.com/dotnet/dotNext/blob/d79f1d885071e4cf7c77c923eafc911e455e8855/src/cluster/DotNext.Net.Cluster/Net/Cluster/Discovery/HyParView/PeerController.cs">View Source</a>
   </span>
   <h4 id="DotNext_Net_Cluster_Discovery_HyParView_PeerController_PeerGone" data-uid="DotNext.Net.Cluster.Discovery.HyParView.PeerController.PeerGone">PeerGone</h4>
   <div class="markdown level1 summary"><p>An event raised when the visible neighbor becomes unavailable.</p>
@@ -2006,7 +2056,7 @@ or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keyword
               <div class="contribution">
                 <ul class="nav">
                   <li>
-                    <a href="https://github.com/dotnet/dotNext/blob/59740f16d834fa6ed5e019c9abe7447a25f40887/src/cluster/DotNext.Net.Cluster/Net/Cluster/Discovery/HyParView/PeerController.Broadcast.cs" class="contribution-link">View Source</a>
+                    <a href="https://github.com/dotnet/dotNext/blob/d79f1d885071e4cf7c77c923eafc911e455e8855/src/cluster/DotNext.Net.Cluster/Net/Cluster/Discovery/HyParView/PeerController.Command.cs" class="contribution-link">View Source</a>
                   </li>
                 </ul>
               </div>

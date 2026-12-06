@@ -1187,6 +1187,22 @@ references:
   fullName.vb: DotNext.Buffers.Binary.Leb128(Of T).Enumerator.MoveNext
   nameWithType: Leb128<T>.Enumerator.MoveNext
   nameWithType.vb: Leb128(Of T).Enumerator.MoveNext
+- uid: DotNext.Buffers.Binary.Leb128`1.GetByteCount(`0)
+  name: GetByteCount(T)
+  href: api/DotNext.Buffers.Binary.Leb128-1.html#DotNext_Buffers_Binary_Leb128_1_GetByteCount__0_
+  commentId: M:DotNext.Buffers.Binary.Leb128`1.GetByteCount(`0)
+  fullName: DotNext.Buffers.Binary.Leb128<T>.GetByteCount(T)
+  fullName.vb: DotNext.Buffers.Binary.Leb128(Of T).GetByteCount(T)
+  nameWithType: Leb128<T>.GetByteCount(T)
+  nameWithType.vb: Leb128(Of T).GetByteCount(T)
+- uid: DotNext.Buffers.Binary.Leb128`1.GetByteCount*
+  name: GetByteCount
+  href: api/DotNext.Buffers.Binary.Leb128-1.html#DotNext_Buffers_Binary_Leb128_1_GetByteCount_
+  commentId: Overload:DotNext.Buffers.Binary.Leb128`1.GetByteCount
+  fullName: DotNext.Buffers.Binary.Leb128<T>.GetByteCount
+  fullName.vb: DotNext.Buffers.Binary.Leb128(Of T).GetByteCount
+  nameWithType: Leb128<T>.GetByteCount
+  nameWithType.vb: Leb128(Of T).GetByteCount
 - uid: DotNext.Buffers.Binary.Leb128`1.GetEnumerator
   name: GetEnumerator()
   href: api/DotNext.Buffers.Binary.Leb128-1.html#DotNext_Buffers_Binary_Leb128_1_GetEnumerator
@@ -1203,22 +1219,22 @@ references:
   fullName.vb: DotNext.Buffers.Binary.Leb128(Of T).GetEnumerator
   nameWithType: Leb128<T>.GetEnumerator
   nameWithType.vb: Leb128(Of T).GetEnumerator
-- uid: DotNext.Buffers.Binary.Leb128`1.MaxSizeInBytes
-  name: MaxSizeInBytes
-  href: api/DotNext.Buffers.Binary.Leb128-1.html#DotNext_Buffers_Binary_Leb128_1_MaxSizeInBytes
-  commentId: P:DotNext.Buffers.Binary.Leb128`1.MaxSizeInBytes
-  fullName: DotNext.Buffers.Binary.Leb128<T>.MaxSizeInBytes
-  fullName.vb: DotNext.Buffers.Binary.Leb128(Of T).MaxSizeInBytes
-  nameWithType: Leb128<T>.MaxSizeInBytes
-  nameWithType.vb: Leb128(Of T).MaxSizeInBytes
-- uid: DotNext.Buffers.Binary.Leb128`1.MaxSizeInBytes*
-  name: MaxSizeInBytes
-  href: api/DotNext.Buffers.Binary.Leb128-1.html#DotNext_Buffers_Binary_Leb128_1_MaxSizeInBytes_
-  commentId: Overload:DotNext.Buffers.Binary.Leb128`1.MaxSizeInBytes
-  fullName: DotNext.Buffers.Binary.Leb128<T>.MaxSizeInBytes
-  fullName.vb: DotNext.Buffers.Binary.Leb128(Of T).MaxSizeInBytes
-  nameWithType: Leb128<T>.MaxSizeInBytes
-  nameWithType.vb: Leb128(Of T).MaxSizeInBytes
+- uid: DotNext.Buffers.Binary.Leb128`1.MaxByteCount
+  name: MaxByteCount
+  href: api/DotNext.Buffers.Binary.Leb128-1.html#DotNext_Buffers_Binary_Leb128_1_MaxByteCount
+  commentId: P:DotNext.Buffers.Binary.Leb128`1.MaxByteCount
+  fullName: DotNext.Buffers.Binary.Leb128<T>.MaxByteCount
+  fullName.vb: DotNext.Buffers.Binary.Leb128(Of T).MaxByteCount
+  nameWithType: Leb128<T>.MaxByteCount
+  nameWithType.vb: Leb128(Of T).MaxByteCount
+- uid: DotNext.Buffers.Binary.Leb128`1.MaxByteCount*
+  name: MaxByteCount
+  href: api/DotNext.Buffers.Binary.Leb128-1.html#DotNext_Buffers_Binary_Leb128_1_MaxByteCount_
+  commentId: Overload:DotNext.Buffers.Binary.Leb128`1.MaxByteCount
+  fullName: DotNext.Buffers.Binary.Leb128<T>.MaxByteCount
+  fullName.vb: DotNext.Buffers.Binary.Leb128(Of T).MaxByteCount
+  nameWithType: Leb128<T>.MaxByteCount
+  nameWithType.vb: Leb128(Of T).MaxByteCount
 - uid: DotNext.Buffers.Binary.Leb128`1.Reset
   name: Reset()
   href: api/DotNext.Buffers.Binary.Leb128-1.html#DotNext_Buffers_Binary_Leb128_1_Reset
@@ -2480,6 +2496,12 @@ references:
   fullName.vb: DotNext.Buffers.Memory.Concat(Of T)(System.ReadOnlySpan(Of System.ReadOnlyMemory(Of T)))
   nameWithType: Memory.Concat<T>(params ReadOnlySpan<ReadOnlyMemory<T>>)
   nameWithType.vb: Memory.Concat(Of T)(ReadOnlySpan(Of ReadOnlyMemory(Of T)))
+- uid: DotNext.Buffers.Memory.Copy*
+  name: Copy
+  href: api/DotNext.Buffers.Memory.html#DotNext_Buffers_Memory_Copy_
+  commentId: Overload:DotNext.Buffers.Memory.Copy
+  fullName: DotNext.Buffers.Memory.Copy
+  nameWithType: Memory.Copy
 - uid: DotNext.Buffers.Memory.CopyTo*
   name: CopyTo
   href: api/DotNext.Buffers.Memory.html#DotNext_Buffers_Memory_CopyTo_
@@ -2495,6 +2517,15 @@ references:
   fullName.vb: DotNext.Buffers.Memory.CopyTo(Of T)(System.Buffers.ReadOnlySequence(Of T), System.Span(Of T), System.SequencePosition)
   nameWithType: Memory.CopyTo<T>(in ReadOnlySequence<T>, Span<T>, out SequencePosition)
   nameWithType.vb: Memory.CopyTo(Of T)(ReadOnlySequence(Of T), Span(Of T), SequencePosition)
+- uid: DotNext.Buffers.Memory.Copy``1(System.Buffers.ReadOnlySequence{``0}@,DotNext.Buffers.MemoryAllocator{``0})
+  name: Copy<T>(in ReadOnlySequence<T>, MemoryAllocator<T>?)
+  href: api/DotNext.Buffers.Memory.html#DotNext_Buffers_Memory_Copy__1_System_Buffers_ReadOnlySequence___0___DotNext_Buffers_MemoryAllocator___0__
+  commentId: M:DotNext.Buffers.Memory.Copy``1(System.Buffers.ReadOnlySequence{``0}@,DotNext.Buffers.MemoryAllocator{``0})
+  name.vb: Copy(Of T)(ReadOnlySequence(Of T), MemoryAllocator(Of T))
+  fullName: DotNext.Buffers.Memory.Copy<T>(in System.Buffers.ReadOnlySequence<T>, DotNext.Buffers.MemoryAllocator<T>?)
+  fullName.vb: DotNext.Buffers.Memory.Copy(Of T)(System.Buffers.ReadOnlySequence(Of T), DotNext.Buffers.MemoryAllocator(Of T))
+  nameWithType: Memory.Copy<T>(in ReadOnlySequence<T>, MemoryAllocator<T>?)
+  nameWithType.vb: Memory.Copy(Of T)(ReadOnlySequence(Of T), MemoryAllocator(Of T))
 - uid: DotNext.Buffers.Memory.Resize*
   name: Resize
   href: api/DotNext.Buffers.Memory.html#DotNext_Buffers_Memory_Resize_
@@ -3330,22 +3361,6 @@ references:
   fullName.vb: DotNext.Buffers.PoolingArrayBufferWriter(Of T).WrittenArray
   nameWithType: PoolingArrayBufferWriter<T>.WrittenArray
   nameWithType.vb: PoolingArrayBufferWriter(Of T).WrittenArray
-- uid: DotNext.Buffers.PoolingArrayBufferWriter`1.WrittenMemory
-  name: WrittenMemory
-  href: api/DotNext.Buffers.PoolingArrayBufferWriter-1.html#DotNext_Buffers_PoolingArrayBufferWriter_1_WrittenMemory
-  commentId: P:DotNext.Buffers.PoolingArrayBufferWriter`1.WrittenMemory
-  fullName: DotNext.Buffers.PoolingArrayBufferWriter<T>.WrittenMemory
-  fullName.vb: DotNext.Buffers.PoolingArrayBufferWriter(Of T).WrittenMemory
-  nameWithType: PoolingArrayBufferWriter<T>.WrittenMemory
-  nameWithType.vb: PoolingArrayBufferWriter(Of T).WrittenMemory
-- uid: DotNext.Buffers.PoolingArrayBufferWriter`1.WrittenMemory*
-  name: WrittenMemory
-  href: api/DotNext.Buffers.PoolingArrayBufferWriter-1.html#DotNext_Buffers_PoolingArrayBufferWriter_1_WrittenMemory_
-  commentId: Overload:DotNext.Buffers.PoolingArrayBufferWriter`1.WrittenMemory
-  fullName: DotNext.Buffers.PoolingArrayBufferWriter<T>.WrittenMemory
-  fullName.vb: DotNext.Buffers.PoolingArrayBufferWriter(Of T).WrittenMemory
-  nameWithType: PoolingArrayBufferWriter<T>.WrittenMemory
-  nameWithType.vb: PoolingArrayBufferWriter(Of T).WrittenMemory
 - uid: DotNext.Buffers.PoolingBufferWriter`1
   name: PoolingBufferWriter<T>
   href: api/DotNext.Buffers.PoolingBufferWriter-1.html
@@ -3473,22 +3488,6 @@ references:
   fullName.vb: DotNext.Buffers.PoolingBufferWriter(Of T).GetSpan
   nameWithType: PoolingBufferWriter<T>.GetSpan
   nameWithType.vb: PoolingBufferWriter(Of T).GetSpan
-- uid: DotNext.Buffers.PoolingBufferWriter`1.WrittenMemory
-  name: WrittenMemory
-  href: api/DotNext.Buffers.PoolingBufferWriter-1.html#DotNext_Buffers_PoolingBufferWriter_1_WrittenMemory
-  commentId: P:DotNext.Buffers.PoolingBufferWriter`1.WrittenMemory
-  fullName: DotNext.Buffers.PoolingBufferWriter<T>.WrittenMemory
-  fullName.vb: DotNext.Buffers.PoolingBufferWriter(Of T).WrittenMemory
-  nameWithType: PoolingBufferWriter<T>.WrittenMemory
-  nameWithType.vb: PoolingBufferWriter(Of T).WrittenMemory
-- uid: DotNext.Buffers.PoolingBufferWriter`1.WrittenMemory*
-  name: WrittenMemory
-  href: api/DotNext.Buffers.PoolingBufferWriter-1.html#DotNext_Buffers_PoolingBufferWriter_1_WrittenMemory_
-  commentId: Overload:DotNext.Buffers.PoolingBufferWriter`1.WrittenMemory
-  fullName: DotNext.Buffers.PoolingBufferWriter<T>.WrittenMemory
-  fullName.vb: DotNext.Buffers.PoolingBufferWriter(Of T).WrittenMemory
-  nameWithType: PoolingBufferWriter<T>.WrittenMemory
-  nameWithType.vb: PoolingBufferWriter(Of T).WrittenMemory
 - uid: DotNext.Buffers.ReadOnlySpanConsumer`2
   name: ReadOnlySpanConsumer<T, TContext>
   href: api/DotNext.Buffers.ReadOnlySpanConsumer-2.html
@@ -5435,13 +5434,13 @@ references:
   nameWithType: Base64Encoder.EncodeToUtf16(scoped ReadOnlySpan<byte>, scoped ref BufferWriterSlim<char>, bool)
   nameWithType.vb: Base64Encoder.EncodeToUtf16(ReadOnlySpan(Of Byte), BufferWriterSlim(Of Char), Boolean)
 - uid: DotNext.Buffers.Text.Base64Encoder.EncodeToUtf16(System.ReadOnlySpan{System.Byte},DotNext.Buffers.MemoryAllocator{System.Char},System.Boolean)
-  name: EncodeToUtf16(ReadOnlySpan<byte>, MemoryAllocator<char>?, bool)
+  name: EncodeToUtf16(scoped ReadOnlySpan<byte>, MemoryAllocator<char>?, bool)
   href: api/DotNext.Buffers.Text.Base64Encoder.html#DotNext_Buffers_Text_Base64Encoder_EncodeToUtf16_System_ReadOnlySpan_System_Byte__DotNext_Buffers_MemoryAllocator_System_Char__System_Boolean_
   commentId: M:DotNext.Buffers.Text.Base64Encoder.EncodeToUtf16(System.ReadOnlySpan{System.Byte},DotNext.Buffers.MemoryAllocator{System.Char},System.Boolean)
   name.vb: EncodeToUtf16(ReadOnlySpan(Of Byte), MemoryAllocator(Of Char), Boolean)
-  fullName: DotNext.Buffers.Text.Base64Encoder.EncodeToUtf16(System.ReadOnlySpan<byte>, DotNext.Buffers.MemoryAllocator<char>?, bool)
+  fullName: DotNext.Buffers.Text.Base64Encoder.EncodeToUtf16(scoped System.ReadOnlySpan<byte>, DotNext.Buffers.MemoryAllocator<char>?, bool)
   fullName.vb: DotNext.Buffers.Text.Base64Encoder.EncodeToUtf16(System.ReadOnlySpan(Of Byte), DotNext.Buffers.MemoryAllocator(Of Char), Boolean)
-  nameWithType: Base64Encoder.EncodeToUtf16(ReadOnlySpan<byte>, MemoryAllocator<char>?, bool)
+  nameWithType: Base64Encoder.EncodeToUtf16(scoped ReadOnlySpan<byte>, MemoryAllocator<char>?, bool)
   nameWithType.vb: Base64Encoder.EncodeToUtf16(ReadOnlySpan(Of Byte), MemoryAllocator(Of Char), Boolean)
 - uid: DotNext.Buffers.Text.Base64Encoder.EncodeToUtf16(System.ReadOnlySpan{System.Byte},System.Buffers.IBufferWriter{System.Char},System.Boolean)
   name: EncodeToUtf16(scoped ReadOnlySpan<byte>, IBufferWriter<char>, bool)
@@ -5531,13 +5530,13 @@ references:
   nameWithType: Base64Encoder.Flush(scoped Span<byte>)
   nameWithType.vb: Base64Encoder.Flush(Span(Of Byte))
 - uid: DotNext.Buffers.Text.Base64Encoder.Flush(System.Span{System.Char})
-  name: Flush(Span<char>)
+  name: Flush(scoped Span<char>)
   href: api/DotNext.Buffers.Text.Base64Encoder.html#DotNext_Buffers_Text_Base64Encoder_Flush_System_Span_System_Char__
   commentId: M:DotNext.Buffers.Text.Base64Encoder.Flush(System.Span{System.Char})
   name.vb: Flush(Span(Of Char))
-  fullName: DotNext.Buffers.Text.Base64Encoder.Flush(System.Span<char>)
+  fullName: DotNext.Buffers.Text.Base64Encoder.Flush(scoped System.Span<char>)
   fullName.vb: DotNext.Buffers.Text.Base64Encoder.Flush(System.Span(Of Char))
-  nameWithType: Base64Encoder.Flush(Span<char>)
+  nameWithType: Base64Encoder.Flush(scoped Span<char>)
   nameWithType.vb: Base64Encoder.Flush(Span(Of Char))
 - uid: DotNext.Buffers.Text.Base64Encoder.Flush*
   name: Flush
@@ -13451,21 +13450,6 @@ references:
   commentId: Overload:DotNext.Disposable.DisposedTask
   fullName: DotNext.Disposable.DisposedTask
   nameWithType: Disposable.DisposedTask
-- uid: DotNext.Disposable.Finalize
-  name: ~Disposable()
-  href: api/DotNext.Disposable.html#DotNext_Disposable_Finalize
-  commentId: M:DotNext.Disposable.Finalize
-  name.vb: ''
-  fullName: DotNext.Disposable.~Disposable()
-  fullName.vb: ''
-  nameWithType: Disposable.~Disposable()
-  nameWithType.vb: ''
-- uid: DotNext.Disposable.Finalize*
-  name: ~Disposable
-  href: api/DotNext.Disposable.html#DotNext_Disposable_Finalize_
-  commentId: Overload:DotNext.Disposable.Finalize
-  fullName: DotNext.Disposable.~Disposable
-  nameWithType: Disposable.~Disposable
 - uid: DotNext.Disposable.GetDisposedTask*
   name: GetDisposedTask
   href: api/DotNext.Disposable.html#DotNext_Disposable_GetDisposedTask_
@@ -16430,6 +16414,18 @@ references:
   commentId: Overload:DotNext.IO.LengthFormatExtensions.get_MaxByteCount
   fullName: DotNext.IO.LengthFormatExtensions.get_MaxByteCount
   nameWithType: LengthFormatExtensions.get_MaxByteCount
+- uid: DotNext.IO.LengthFormatExtensions.get_MinByteCount(DotNext.IO.LengthFormat)
+  name: get_MinByteCount(LengthFormat)
+  href: api/DotNext.IO.LengthFormatExtensions.html#DotNext_IO_LengthFormatExtensions_get_MinByteCount_DotNext_IO_LengthFormat_
+  commentId: M:DotNext.IO.LengthFormatExtensions.get_MinByteCount(DotNext.IO.LengthFormat)
+  fullName: DotNext.IO.LengthFormatExtensions.get_MinByteCount(DotNext.IO.LengthFormat)
+  nameWithType: LengthFormatExtensions.get_MinByteCount(LengthFormat)
+- uid: DotNext.IO.LengthFormatExtensions.get_MinByteCount*
+  name: get_MinByteCount
+  href: api/DotNext.IO.LengthFormatExtensions.html#DotNext_IO_LengthFormatExtensions_get_MinByteCount_
+  commentId: Overload:DotNext.IO.LengthFormatExtensions.get_MinByteCount
+  fullName: DotNext.IO.LengthFormatExtensions.get_MinByteCount
+  nameWithType: LengthFormatExtensions.get_MinByteCount
 - uid: DotNext.IO.Log
   name: DotNext.IO.Log
   href: api/DotNext.IO.Log.html
@@ -24543,6 +24539,18 @@ references:
   commentId: Overload:DotNext.Linq.Expressions.UnsignedRightShiftExpression.Right
   fullName: DotNext.Linq.Expressions.UnsignedRightShiftExpression.Right
   nameWithType: UnsignedRightShiftExpression.Right
+- uid: DotNext.Linq.Expressions.UnsignedRightShiftExpression.Type
+  name: Type
+  href: api/DotNext.Linq.Expressions.UnsignedRightShiftExpression.html#DotNext_Linq_Expressions_UnsignedRightShiftExpression_Type
+  commentId: P:DotNext.Linq.Expressions.UnsignedRightShiftExpression.Type
+  fullName: DotNext.Linq.Expressions.UnsignedRightShiftExpression.Type
+  nameWithType: UnsignedRightShiftExpression.Type
+- uid: DotNext.Linq.Expressions.UnsignedRightShiftExpression.Type*
+  name: Type
+  href: api/DotNext.Linq.Expressions.UnsignedRightShiftExpression.html#DotNext_Linq_Expressions_UnsignedRightShiftExpression_Type_
+  commentId: Overload:DotNext.Linq.Expressions.UnsignedRightShiftExpression.Type
+  fullName: DotNext.Linq.Expressions.UnsignedRightShiftExpression.Type
+  nameWithType: UnsignedRightShiftExpression.Type
 - uid: DotNext.Linq.Expressions.UnsignedRightShiftExpression.VisitChildren(System.Linq.Expressions.ExpressionVisitor)
   name: VisitChildren(ExpressionVisitor)
   href: api/DotNext.Linq.Expressions.UnsignedRightShiftExpression.html#DotNext_Linq_Expressions_UnsignedRightShiftExpression_VisitChildren_System_Linq_Expressions_ExpressionVisitor_
@@ -25122,6 +25130,18 @@ references:
   commentId: Overload:DotNext.Linq.Expressions.WriteLineExpression.Type
   fullName: DotNext.Linq.Expressions.WriteLineExpression.Type
   nameWithType: WriteLineExpression.Type
+- uid: DotNext.Linq.Expressions.WriteLineExpression.VisitChildren(System.Linq.Expressions.ExpressionVisitor)
+  name: VisitChildren(ExpressionVisitor)
+  href: api/DotNext.Linq.Expressions.WriteLineExpression.html#DotNext_Linq_Expressions_WriteLineExpression_VisitChildren_System_Linq_Expressions_ExpressionVisitor_
+  commentId: M:DotNext.Linq.Expressions.WriteLineExpression.VisitChildren(System.Linq.Expressions.ExpressionVisitor)
+  fullName: DotNext.Linq.Expressions.WriteLineExpression.VisitChildren(System.Linq.Expressions.ExpressionVisitor)
+  nameWithType: WriteLineExpression.VisitChildren(ExpressionVisitor)
+- uid: DotNext.Linq.Expressions.WriteLineExpression.VisitChildren*
+  name: VisitChildren
+  href: api/DotNext.Linq.Expressions.WriteLineExpression.html#DotNext_Linq_Expressions_WriteLineExpression_VisitChildren_
+  commentId: Overload:DotNext.Linq.Expressions.WriteLineExpression.VisitChildren
+  fullName: DotNext.Linq.Expressions.WriteLineExpression.VisitChildren
+  nameWithType: WriteLineExpression.VisitChildren
 - uid: DotNext.LocalReference`1
   name: LocalReference<T>
   href: api/DotNext.LocalReference-1.html
@@ -33795,6 +33815,54 @@ references:
   commentId: Overload:DotNext.Net.Cluster.Consensus.Raft.StateMachine.WriteAheadLog.WaitForApplyAsync
   fullName: DotNext.Net.Cluster.Consensus.Raft.StateMachine.WriteAheadLog.WaitForApplyAsync
   nameWithType: WriteAheadLog.WaitForApplyAsync
+- uid: DotNext.Net.Cluster.Consensus.Raft.TermViolationException
+  name: TermViolationException
+  href: api/DotNext.Net.Cluster.Consensus.Raft.TermViolationException.html
+  commentId: T:DotNext.Net.Cluster.Consensus.Raft.TermViolationException
+  fullName: DotNext.Net.Cluster.Consensus.Raft.TermViolationException
+  nameWithType: TermViolationException
+- uid: DotNext.Net.Cluster.Consensus.Raft.TermViolationException.#ctor(System.Int64,System.Int64,System.String)
+  name: TermViolationException(long, long, string?)
+  href: api/DotNext.Net.Cluster.Consensus.Raft.TermViolationException.html#DotNext_Net_Cluster_Consensus_Raft_TermViolationException__ctor_System_Int64_System_Int64_System_String_
+  commentId: M:DotNext.Net.Cluster.Consensus.Raft.TermViolationException.#ctor(System.Int64,System.Int64,System.String)
+  name.vb: New(Long, Long, String)
+  fullName: DotNext.Net.Cluster.Consensus.Raft.TermViolationException.TermViolationException(long, long, string?)
+  fullName.vb: DotNext.Net.Cluster.Consensus.Raft.TermViolationException.New(Long, Long, String)
+  nameWithType: TermViolationException.TermViolationException(long, long, string?)
+  nameWithType.vb: TermViolationException.New(Long, Long, String)
+- uid: DotNext.Net.Cluster.Consensus.Raft.TermViolationException.#ctor*
+  name: TermViolationException
+  href: api/DotNext.Net.Cluster.Consensus.Raft.TermViolationException.html#DotNext_Net_Cluster_Consensus_Raft_TermViolationException__ctor_
+  commentId: Overload:DotNext.Net.Cluster.Consensus.Raft.TermViolationException.#ctor
+  name.vb: New
+  fullName: DotNext.Net.Cluster.Consensus.Raft.TermViolationException.TermViolationException
+  fullName.vb: DotNext.Net.Cluster.Consensus.Raft.TermViolationException.New
+  nameWithType: TermViolationException.TermViolationException
+  nameWithType.vb: TermViolationException.New
+- uid: DotNext.Net.Cluster.Consensus.Raft.TermViolationException.ActualTerm
+  name: ActualTerm
+  href: api/DotNext.Net.Cluster.Consensus.Raft.TermViolationException.html#DotNext_Net_Cluster_Consensus_Raft_TermViolationException_ActualTerm
+  commentId: P:DotNext.Net.Cluster.Consensus.Raft.TermViolationException.ActualTerm
+  fullName: DotNext.Net.Cluster.Consensus.Raft.TermViolationException.ActualTerm
+  nameWithType: TermViolationException.ActualTerm
+- uid: DotNext.Net.Cluster.Consensus.Raft.TermViolationException.ActualTerm*
+  name: ActualTerm
+  href: api/DotNext.Net.Cluster.Consensus.Raft.TermViolationException.html#DotNext_Net_Cluster_Consensus_Raft_TermViolationException_ActualTerm_
+  commentId: Overload:DotNext.Net.Cluster.Consensus.Raft.TermViolationException.ActualTerm
+  fullName: DotNext.Net.Cluster.Consensus.Raft.TermViolationException.ActualTerm
+  nameWithType: TermViolationException.ActualTerm
+- uid: DotNext.Net.Cluster.Consensus.Raft.TermViolationException.ExpectedTerm
+  name: ExpectedTerm
+  href: api/DotNext.Net.Cluster.Consensus.Raft.TermViolationException.html#DotNext_Net_Cluster_Consensus_Raft_TermViolationException_ExpectedTerm
+  commentId: P:DotNext.Net.Cluster.Consensus.Raft.TermViolationException.ExpectedTerm
+  fullName: DotNext.Net.Cluster.Consensus.Raft.TermViolationException.ExpectedTerm
+  nameWithType: TermViolationException.ExpectedTerm
+- uid: DotNext.Net.Cluster.Consensus.Raft.TermViolationException.ExpectedTerm*
+  name: ExpectedTerm
+  href: api/DotNext.Net.Cluster.Consensus.Raft.TermViolationException.html#DotNext_Net_Cluster_Consensus_Raft_TermViolationException_ExpectedTerm_
+  commentId: Overload:DotNext.Net.Cluster.Consensus.Raft.TermViolationException.ExpectedTerm
+  fullName: DotNext.Net.Cluster.Consensus.Raft.TermViolationException.ExpectedTerm
+  nameWithType: TermViolationException.ExpectedTerm
 - uid: DotNext.Net.Cluster.Discovery
   name: DotNext.Net.Cluster.Discovery
   href: api/DotNext.Net.Cluster.Discovery.html
@@ -34392,6 +34460,21 @@ references:
   fullName.vb: DotNext.Net.Cluster.Discovery.HyParView.PeerController.New
   nameWithType: PeerController.PeerController
   nameWithType.vb: PeerController.New
+- uid: DotNext.Net.Cluster.Discovery.HyParView.PeerController.CombineTokens(System.ReadOnlySpan{System.Threading.CancellationToken})
+  name: CombineTokens(params ReadOnlySpan<CancellationToken>)
+  href: api/DotNext.Net.Cluster.Discovery.HyParView.PeerController.html#DotNext_Net_Cluster_Discovery_HyParView_PeerController_CombineTokens_System_ReadOnlySpan_System_Threading_CancellationToken__
+  commentId: M:DotNext.Net.Cluster.Discovery.HyParView.PeerController.CombineTokens(System.ReadOnlySpan{System.Threading.CancellationToken})
+  name.vb: CombineTokens(ReadOnlySpan(Of CancellationToken))
+  fullName: DotNext.Net.Cluster.Discovery.HyParView.PeerController.CombineTokens(params System.ReadOnlySpan<System.Threading.CancellationToken>)
+  fullName.vb: DotNext.Net.Cluster.Discovery.HyParView.PeerController.CombineTokens(System.ReadOnlySpan(Of System.Threading.CancellationToken))
+  nameWithType: PeerController.CombineTokens(params ReadOnlySpan<CancellationToken>)
+  nameWithType.vb: PeerController.CombineTokens(ReadOnlySpan(Of CancellationToken))
+- uid: DotNext.Net.Cluster.Discovery.HyParView.PeerController.CombineTokens*
+  name: CombineTokens
+  href: api/DotNext.Net.Cluster.Discovery.HyParView.PeerController.html#DotNext_Net_Cluster_Discovery_HyParView_PeerController_CombineTokens_
+  commentId: Overload:DotNext.Net.Cluster.Discovery.HyParView.PeerController.CombineTokens
+  fullName: DotNext.Net.Cluster.Discovery.HyParView.PeerController.CombineTokens
+  nameWithType: PeerController.CombineTokens
 - uid: DotNext.Net.Cluster.Discovery.HyParView.PeerController.Destroy(System.Net.EndPoint)
   name: Destroy(EndPoint)
   href: api/DotNext.Net.Cluster.Discovery.HyParView.PeerController.html#DotNext_Net_Cluster_Discovery_HyParView_PeerController_Destroy_System_Net_EndPoint_
@@ -34476,21 +34559,6 @@ references:
   commentId: Overload:DotNext.Net.Cluster.Discovery.HyParView.PeerController.DisposeAsyncCore
   fullName: DotNext.Net.Cluster.Discovery.HyParView.PeerController.DisposeAsyncCore
   nameWithType: PeerController.DisposeAsyncCore
-- uid: DotNext.Net.Cluster.Discovery.HyParView.PeerController.EnqueueBroadcastAsync(System.Func{DotNext.Net.Cluster.Discovery.HyParView.PeerController,DotNext.Net.Cluster.Messaging.Gossip.IRumorSender},System.Threading.CancellationToken)
-  name: EnqueueBroadcastAsync(Func<PeerController, IRumorSender>, CancellationToken)
-  href: api/DotNext.Net.Cluster.Discovery.HyParView.PeerController.html#DotNext_Net_Cluster_Discovery_HyParView_PeerController_EnqueueBroadcastAsync_System_Func_DotNext_Net_Cluster_Discovery_HyParView_PeerController_DotNext_Net_Cluster_Messaging_Gossip_IRumorSender__System_Threading_CancellationToken_
-  commentId: M:DotNext.Net.Cluster.Discovery.HyParView.PeerController.EnqueueBroadcastAsync(System.Func{DotNext.Net.Cluster.Discovery.HyParView.PeerController,DotNext.Net.Cluster.Messaging.Gossip.IRumorSender},System.Threading.CancellationToken)
-  name.vb: EnqueueBroadcastAsync(Func(Of PeerController, IRumorSender), CancellationToken)
-  fullName: DotNext.Net.Cluster.Discovery.HyParView.PeerController.EnqueueBroadcastAsync(System.Func<DotNext.Net.Cluster.Discovery.HyParView.PeerController, DotNext.Net.Cluster.Messaging.Gossip.IRumorSender>, System.Threading.CancellationToken)
-  fullName.vb: DotNext.Net.Cluster.Discovery.HyParView.PeerController.EnqueueBroadcastAsync(System.Func(Of DotNext.Net.Cluster.Discovery.HyParView.PeerController, DotNext.Net.Cluster.Messaging.Gossip.IRumorSender), System.Threading.CancellationToken)
-  nameWithType: PeerController.EnqueueBroadcastAsync(Func<PeerController, IRumorSender>, CancellationToken)
-  nameWithType.vb: PeerController.EnqueueBroadcastAsync(Func(Of PeerController, IRumorSender), CancellationToken)
-- uid: DotNext.Net.Cluster.Discovery.HyParView.PeerController.EnqueueBroadcastAsync*
-  name: EnqueueBroadcastAsync
-  href: api/DotNext.Net.Cluster.Discovery.HyParView.PeerController.html#DotNext_Net_Cluster_Discovery_HyParView_PeerController_EnqueueBroadcastAsync_
-  commentId: Overload:DotNext.Net.Cluster.Discovery.HyParView.PeerController.EnqueueBroadcastAsync
-  fullName: DotNext.Net.Cluster.Discovery.HyParView.PeerController.EnqueueBroadcastAsync
-  nameWithType: PeerController.EnqueueBroadcastAsync
 - uid: DotNext.Net.Cluster.Discovery.HyParView.PeerController.EnqueueDisconnectAsync(System.Net.EndPoint,System.Boolean,System.Threading.CancellationToken)
   name: EnqueueDisconnectAsync(EndPoint, bool, CancellationToken)
   href: api/DotNext.Net.Cluster.Discovery.HyParView.PeerController.html#DotNext_Net_Cluster_Discovery_HyParView_PeerController_EnqueueDisconnectAsync_System_Net_EndPoint_System_Boolean_System_Threading_CancellationToken_
@@ -34779,6 +34847,18 @@ references:
   commentId: Overload:DotNext.Net.Cluster.Discovery.HyParView.PeerController.StopAsync
   fullName: DotNext.Net.Cluster.Discovery.HyParView.PeerController.StopAsync
   nameWithType: PeerController.StopAsync
+- uid: DotNext.Net.Cluster.Discovery.HyParView.PeerController.WaitForPendingCommandsAsync(System.Threading.CancellationToken)
+  name: WaitForPendingCommandsAsync(CancellationToken)
+  href: api/DotNext.Net.Cluster.Discovery.HyParView.PeerController.html#DotNext_Net_Cluster_Discovery_HyParView_PeerController_WaitForPendingCommandsAsync_System_Threading_CancellationToken_
+  commentId: M:DotNext.Net.Cluster.Discovery.HyParView.PeerController.WaitForPendingCommandsAsync(System.Threading.CancellationToken)
+  fullName: DotNext.Net.Cluster.Discovery.HyParView.PeerController.WaitForPendingCommandsAsync(System.Threading.CancellationToken)
+  nameWithType: PeerController.WaitForPendingCommandsAsync(CancellationToken)
+- uid: DotNext.Net.Cluster.Discovery.HyParView.PeerController.WaitForPendingCommandsAsync*
+  name: WaitForPendingCommandsAsync
+  href: api/DotNext.Net.Cluster.Discovery.HyParView.PeerController.html#DotNext_Net_Cluster_Discovery_HyParView_PeerController_WaitForPendingCommandsAsync_
+  commentId: Overload:DotNext.Net.Cluster.Discovery.HyParView.PeerController.WaitForPendingCommandsAsync
+  fullName: DotNext.Net.Cluster.Discovery.HyParView.PeerController.WaitForPendingCommandsAsync
+  nameWithType: PeerController.WaitForPendingCommandsAsync
 - uid: DotNext.Net.Cluster.ICluster
   name: ICluster
   href: api/DotNext.Net.Cluster.ICluster.html
@@ -34977,24 +35057,27 @@ references:
   commentId: N:DotNext.Net.Cluster.Messaging.Gossip
   fullName: DotNext.Net.Cluster.Messaging.Gossip
   nameWithType: DotNext.Net.Cluster.Messaging.Gossip
-- uid: DotNext.Net.Cluster.Messaging.Gossip.IRumorSender
-  name: IRumorSender
-  href: api/DotNext.Net.Cluster.Messaging.Gossip.IRumorSender.html
-  commentId: T:DotNext.Net.Cluster.Messaging.Gossip.IRumorSender
-  fullName: DotNext.Net.Cluster.Messaging.Gossip.IRumorSender
-  nameWithType: IRumorSender
-- uid: DotNext.Net.Cluster.Messaging.Gossip.IRumorSender.SendAsync(System.Net.EndPoint,System.Threading.CancellationToken)
-  name: SendAsync(EndPoint, CancellationToken)
-  href: api/DotNext.Net.Cluster.Messaging.Gossip.IRumorSender.html#DotNext_Net_Cluster_Messaging_Gossip_IRumorSender_SendAsync_System_Net_EndPoint_System_Threading_CancellationToken_
-  commentId: M:DotNext.Net.Cluster.Messaging.Gossip.IRumorSender.SendAsync(System.Net.EndPoint,System.Threading.CancellationToken)
-  fullName: DotNext.Net.Cluster.Messaging.Gossip.IRumorSender.SendAsync(System.Net.EndPoint, System.Threading.CancellationToken)
-  nameWithType: IRumorSender.SendAsync(EndPoint, CancellationToken)
-- uid: DotNext.Net.Cluster.Messaging.Gossip.IRumorSender.SendAsync*
-  name: SendAsync
-  href: api/DotNext.Net.Cluster.Messaging.Gossip.IRumorSender.html#DotNext_Net_Cluster_Messaging_Gossip_IRumorSender_SendAsync_
-  commentId: Overload:DotNext.Net.Cluster.Messaging.Gossip.IRumorSender.SendAsync
-  fullName: DotNext.Net.Cluster.Messaging.Gossip.IRumorSender.SendAsync
-  nameWithType: IRumorSender.SendAsync
+- uid: DotNext.Net.Cluster.Messaging.Gossip.RumorSender
+  name: RumorSender
+  href: api/DotNext.Net.Cluster.Messaging.Gossip.RumorSender.html
+  commentId: T:DotNext.Net.Cluster.Messaging.Gossip.RumorSender
+  fullName: DotNext.Net.Cluster.Messaging.Gossip.RumorSender
+  nameWithType: RumorSender
+- uid: DotNext.Net.Cluster.Messaging.Gossip.RumorSender.BroadcastAsync*
+  name: BroadcastAsync
+  href: api/DotNext.Net.Cluster.Messaging.Gossip.RumorSender.html#DotNext_Net_Cluster_Messaging_Gossip_RumorSender_BroadcastAsync_
+  commentId: Overload:DotNext.Net.Cluster.Messaging.Gossip.RumorSender.BroadcastAsync
+  fullName: DotNext.Net.Cluster.Messaging.Gossip.RumorSender.BroadcastAsync
+  nameWithType: RumorSender.BroadcastAsync
+- uid: DotNext.Net.Cluster.Messaging.Gossip.RumorSender.BroadcastAsync``2(DotNext.Net.IPeerMesh{``0},``1,System.Func{``0,``1,System.Threading.CancellationToken,System.Threading.Tasks.Task{System.Boolean}},System.Threading.CancellationToken)
+  name: BroadcastAsync<TPeer, TRumor>(IPeerMesh<TPeer>, TRumor, Func<TPeer, TRumor, CancellationToken, Task<bool>>, CancellationToken)
+  href: api/DotNext.Net.Cluster.Messaging.Gossip.RumorSender.html#DotNext_Net_Cluster_Messaging_Gossip_RumorSender_BroadcastAsync__2_DotNext_Net_IPeerMesh___0____1_System_Func___0___1_System_Threading_CancellationToken_System_Threading_Tasks_Task_System_Boolean___System_Threading_CancellationToken_
+  commentId: M:DotNext.Net.Cluster.Messaging.Gossip.RumorSender.BroadcastAsync``2(DotNext.Net.IPeerMesh{``0},``1,System.Func{``0,``1,System.Threading.CancellationToken,System.Threading.Tasks.Task{System.Boolean}},System.Threading.CancellationToken)
+  name.vb: BroadcastAsync(Of TPeer, TRumor)(IPeerMesh(Of TPeer), TRumor, Func(Of TPeer, TRumor, CancellationToken, Task(Of Boolean)), CancellationToken)
+  fullName: DotNext.Net.Cluster.Messaging.Gossip.RumorSender.BroadcastAsync<TPeer, TRumor>(DotNext.Net.IPeerMesh<TPeer>, TRumor, System.Func<TPeer, TRumor, System.Threading.CancellationToken, System.Threading.Tasks.Task<bool>>, System.Threading.CancellationToken)
+  fullName.vb: DotNext.Net.Cluster.Messaging.Gossip.RumorSender.BroadcastAsync(Of TPeer, TRumor)(DotNext.Net.IPeerMesh(Of TPeer), TRumor, System.Func(Of TPeer, TRumor, System.Threading.CancellationToken, System.Threading.Tasks.Task(Of Boolean)), System.Threading.CancellationToken)
+  nameWithType: RumorSender.BroadcastAsync<TPeer, TRumor>(IPeerMesh<TPeer>, TRumor, Func<TPeer, TRumor, CancellationToken, Task<bool>>, CancellationToken)
+  nameWithType.vb: RumorSender.BroadcastAsync(Of TPeer, TRumor)(IPeerMesh(Of TPeer), TRumor, Func(Of TPeer, TRumor, CancellationToken, Task(Of Boolean)), CancellationToken)
 - uid: DotNext.Net.Cluster.Messaging.Gossip.RumorSpreadingManager
   name: RumorSpreadingManager
   href: api/DotNext.Net.Cluster.Messaging.Gossip.RumorSpreadingManager.html
@@ -42914,6 +42997,21 @@ references:
   fullName.vb: DotNext.Runtime.Caching.RandomAccessCache(Of TValue).Eviction
   nameWithType: RandomAccessCache<TValue>.Eviction
   nameWithType.vb: RandomAccessCache(Of TValue).Eviction
+- uid: DotNext.Runtime.Caching.RandomAccessCache`1.Finalize
+  name: ~RandomAccessCache()
+  href: api/DotNext.Runtime.Caching.RandomAccessCache-1.html#DotNext_Runtime_Caching_RandomAccessCache_1_Finalize
+  commentId: M:DotNext.Runtime.Caching.RandomAccessCache`1.Finalize
+  name.vb: ''
+  fullName: DotNext.Runtime.Caching.RandomAccessCache<TValue>.~RandomAccessCache()
+  fullName.vb: ''
+  nameWithType: RandomAccessCache<TValue>.~RandomAccessCache()
+  nameWithType.vb: ''
+- uid: DotNext.Runtime.Caching.RandomAccessCache`1.Finalize*
+  name: ~RandomAccessCache
+  href: api/DotNext.Runtime.Caching.RandomAccessCache-1.html#DotNext_Runtime_Caching_RandomAccessCache_1_Finalize_
+  commentId: Overload:DotNext.Runtime.Caching.RandomAccessCache`1.Finalize
+  fullName: DotNext.Runtime.Caching.RandomAccessCache<TValue>.~RandomAccessCache
+  nameWithType: RandomAccessCache<TValue>.~RandomAccessCache
 - uid: DotNext.Runtime.Caching.RandomAccessCache`1.Invalidate*
   name: Invalidate
   href: api/DotNext.Runtime.Caching.RandomAccessCache-1.html#DotNext_Runtime_Caching_RandomAccessCache_1_Invalidate_
@@ -47201,15 +47299,15 @@ references:
   fullName.vb: DotNext.Runtime.InteropServices.Pointer(Of T).Swap
   nameWithType: Pointer<T>.Swap
   nameWithType.vb: Pointer(Of T).Swap
-- uid: DotNext.Runtime.InteropServices.Pointer`1.ToArray(System.Int32)
-  name: ToArray(int)
-  href: api/DotNext.Runtime.InteropServices.Pointer-1.html#DotNext_Runtime_InteropServices_Pointer_1_ToArray_System_Int32_
-  commentId: M:DotNext.Runtime.InteropServices.Pointer`1.ToArray(System.Int32)
-  name.vb: ToArray(Integer)
-  fullName: DotNext.Runtime.InteropServices.Pointer<T>.ToArray(int)
-  fullName.vb: DotNext.Runtime.InteropServices.Pointer(Of T).ToArray(Integer)
-  nameWithType: Pointer<T>.ToArray(int)
-  nameWithType.vb: Pointer(Of T).ToArray(Integer)
+- uid: DotNext.Runtime.InteropServices.Pointer`1.ToArray(System.Int32,System.Boolean)
+  name: ToArray(int, bool)
+  href: api/DotNext.Runtime.InteropServices.Pointer-1.html#DotNext_Runtime_InteropServices_Pointer_1_ToArray_System_Int32_System_Boolean_
+  commentId: M:DotNext.Runtime.InteropServices.Pointer`1.ToArray(System.Int32,System.Boolean)
+  name.vb: ToArray(Integer, Boolean)
+  fullName: DotNext.Runtime.InteropServices.Pointer<T>.ToArray(int, bool)
+  fullName.vb: DotNext.Runtime.InteropServices.Pointer(Of T).ToArray(Integer, Boolean)
+  nameWithType: Pointer<T>.ToArray(int, bool)
+  nameWithType.vb: Pointer(Of T).ToArray(Integer, Boolean)
 - uid: DotNext.Runtime.InteropServices.Pointer`1.ToArray*
   name: ToArray
   href: api/DotNext.Runtime.InteropServices.Pointer-1.html#DotNext_Runtime_InteropServices_Pointer_1_ToArray_
@@ -47218,15 +47316,15 @@ references:
   fullName.vb: DotNext.Runtime.InteropServices.Pointer(Of T).ToArray
   nameWithType: Pointer<T>.ToArray
   nameWithType.vb: Pointer(Of T).ToArray
-- uid: DotNext.Runtime.InteropServices.Pointer`1.ToByteArray(System.Int32)
-  name: ToByteArray(int)
-  href: api/DotNext.Runtime.InteropServices.Pointer-1.html#DotNext_Runtime_InteropServices_Pointer_1_ToByteArray_System_Int32_
-  commentId: M:DotNext.Runtime.InteropServices.Pointer`1.ToByteArray(System.Int32)
-  name.vb: ToByteArray(Integer)
-  fullName: DotNext.Runtime.InteropServices.Pointer<T>.ToByteArray(int)
-  fullName.vb: DotNext.Runtime.InteropServices.Pointer(Of T).ToByteArray(Integer)
-  nameWithType: Pointer<T>.ToByteArray(int)
-  nameWithType.vb: Pointer(Of T).ToByteArray(Integer)
+- uid: DotNext.Runtime.InteropServices.Pointer`1.ToByteArray(System.Int32,System.Boolean)
+  name: ToByteArray(int, bool)
+  href: api/DotNext.Runtime.InteropServices.Pointer-1.html#DotNext_Runtime_InteropServices_Pointer_1_ToByteArray_System_Int32_System_Boolean_
+  commentId: M:DotNext.Runtime.InteropServices.Pointer`1.ToByteArray(System.Int32,System.Boolean)
+  name.vb: ToByteArray(Integer, Boolean)
+  fullName: DotNext.Runtime.InteropServices.Pointer<T>.ToByteArray(int, bool)
+  fullName.vb: DotNext.Runtime.InteropServices.Pointer(Of T).ToByteArray(Integer, Boolean)
+  nameWithType: Pointer<T>.ToByteArray(int, bool)
+  nameWithType.vb: Pointer(Of T).ToByteArray(Integer, Boolean)
 - uid: DotNext.Runtime.InteropServices.Pointer`1.ToByteArray*
   name: ToByteArray
   href: api/DotNext.Runtime.InteropServices.Pointer-1.html#DotNext_Runtime_InteropServices_Pointer_1_ToByteArray_
@@ -55798,6 +55896,22 @@ references:
   fullName.vb: DotNext.Threading.Atomic(Of T).WriteLockScope.Dispose
   nameWithType: Atomic<T>.WriteLockScope.Dispose
   nameWithType.vb: Atomic(Of T).WriteLockScope.Dispose
+- uid: DotNext.Threading.Atomic`1.WriteLockScope.IsValid
+  name: IsValid
+  href: api/DotNext.Threading.Atomic-1.WriteLockScope.html#DotNext_Threading_Atomic_1_WriteLockScope_IsValid
+  commentId: P:DotNext.Threading.Atomic`1.WriteLockScope.IsValid
+  fullName: DotNext.Threading.Atomic<T>.WriteLockScope.IsValid
+  fullName.vb: DotNext.Threading.Atomic(Of T).WriteLockScope.IsValid
+  nameWithType: Atomic<T>.WriteLockScope.IsValid
+  nameWithType.vb: Atomic(Of T).WriteLockScope.IsValid
+- uid: DotNext.Threading.Atomic`1.WriteLockScope.IsValid*
+  name: IsValid
+  href: api/DotNext.Threading.Atomic-1.WriteLockScope.html#DotNext_Threading_Atomic_1_WriteLockScope_IsValid_
+  commentId: Overload:DotNext.Threading.Atomic`1.WriteLockScope.IsValid
+  fullName: DotNext.Threading.Atomic<T>.WriteLockScope.IsValid
+  fullName.vb: DotNext.Threading.Atomic(Of T).WriteLockScope.IsValid
+  nameWithType: Atomic<T>.WriteLockScope.IsValid
+  nameWithType.vb: Atomic(Of T).WriteLockScope.IsValid
 - uid: DotNext.Threading.Atomic`1.WriteLockScope.Value
   name: Value
   href: api/DotNext.Threading.Atomic-1.WriteLockScope.html#DotNext_Threading_Atomic_1_WriteLockScope_Value
@@ -56254,21 +56368,6 @@ references:
   fullName.vb: DotNext.Threading.Channels.PersistentChannel(Of TInput, TOutput).Dispose
   nameWithType: PersistentChannel<TInput, TOutput>.Dispose
   nameWithType.vb: PersistentChannel(Of TInput, TOutput).Dispose
-- uid: DotNext.Threading.Channels.PersistentChannel`2.Finalize
-  name: ~PersistentChannel()
-  href: api/DotNext.Threading.Channels.PersistentChannel-2.html#DotNext_Threading_Channels_PersistentChannel_2_Finalize
-  commentId: M:DotNext.Threading.Channels.PersistentChannel`2.Finalize
-  name.vb: ''
-  fullName: DotNext.Threading.Channels.PersistentChannel<TInput, TOutput>.~PersistentChannel()
-  fullName.vb: ''
-  nameWithType: PersistentChannel<TInput, TOutput>.~PersistentChannel()
-  nameWithType.vb: ''
-- uid: DotNext.Threading.Channels.PersistentChannel`2.Finalize*
-  name: ~PersistentChannel
-  href: api/DotNext.Threading.Channels.PersistentChannel-2.html#DotNext_Threading_Channels_PersistentChannel_2_Finalize_
-  commentId: Overload:DotNext.Threading.Channels.PersistentChannel`2.Finalize
-  fullName: DotNext.Threading.Channels.PersistentChannel<TInput, TOutput>.~PersistentChannel
-  nameWithType: PersistentChannel<TInput, TOutput>.~PersistentChannel
 - uid: DotNext.Threading.Channels.PersistentChannel`2.RemainingCount
   name: RemainingCount
   href: api/DotNext.Threading.Channels.PersistentChannel-2.html#DotNext_Threading_Channels_PersistentChannel_2_RemainingCount
