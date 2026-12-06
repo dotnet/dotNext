@@ -432,7 +432,7 @@ file static class MonitorHelpers
 {
     // Ensure that Roslyn doesn't convert static local function into an instance method,
     // so we're using closed delegate over a static method.
-    private static void Signal(this SyncObject syncRoot)
+    private static void Signal(this object syncRoot)
     {
         lock (syncRoot)
         {
@@ -440,7 +440,5 @@ file static class MonitorHelpers
         }
     }
 
-    private sealed class SyncObject;
-
-    public static Action CreateSignalingCallback() => new SyncObject().Signal;
+    public static Action CreateSignalingCallback() => new { }.Signal;
 }
