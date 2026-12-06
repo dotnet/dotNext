@@ -111,7 +111,7 @@ public sealed class TupleExpression : CustomExpression
             .First();
 
         if (elements.Length <= ValueTupleBuilder.MaxTupleSize)
-            return New(ctor, elements.ToArray());
+            return New(ctor, [.. elements]);
 
         var rest = Reduce(tupleType.GetGenericArguments()[ValueTupleBuilder.MaxTupleSize], elements.Slice(ValueTupleBuilder.MaxTupleSize));
         return New(ctor, elements[0], elements[1], elements[2], elements[3], elements[4], elements[5], elements[6], rest);
