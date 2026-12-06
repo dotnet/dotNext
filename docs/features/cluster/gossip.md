@@ -17,7 +17,7 @@ When the node is joined to the mesh then it will be able to discover a list of n
 
 `StopAsync` method provides a way for graceful shutdown of the node. All neighbors will be informed that the stopped node is no longer accessible and it must be removed from the list of neighbors.
 
-`EnqueueBroadcastAsync` method can be used to broadcast the message (rumor) to all neighbors. This is a core of Gossip-based messaging. The method requires an implementation of [IRumorSender](xref:DotNext.Net.Cluster.Messaging.Gossip.IRumorSender) interface that provides the delivery of the message using the specific transport. Additionally, the method controls the delivery status. If it suspects that the peer is unavailable then it removes the peer from the list of neighbors.
+`PeerController` implements [IPeerMesh](xref:DotNext.Net.IPeerMesh) and focuses strictly on membership management rather than message delivery. Rumor spreading is decoupled into the [RumorSender.BroadcastAsync](xref:DotNext.Net.Cluster.Messaging.Gossip.RumorSender.BroadcastAsync*) extension method for [IPeerMesh&lt;TPeer&gt;](xref:DotNext.Net.IPeerMesh`1). For custom transports extending `PeerController`, unreachable peers can be reported via the protected [ReportFailedPeerAsync](xref:DotNext.Net.Cluster.Discovery.HyParView.PeerController.ReportFailedPeerAsync*) method. Because failure reports and passive-view promotions are processed asynchronously through the controller's command queue, you can call [WaitForPendingCommandsAsync](xref:DotNext.Net.Cluster.Discovery.HyParView.PeerController.WaitForPendingCommandsAsync*) as a barrier before retrying a broadcast round when no peers were reached.
 
 ## Integration with ASP.NET Core
 `DotNext.AspNetCore.Cluster` provides implementation of HyParView protocol using HTTP transport and [PeerController](xref:DotNext.Net.Cluster.Discovery.HyParView.PeerController) class on the top of ASP.NET Core infrastructure.
@@ -28,7 +28,7 @@ There are two main components of HyParView implementation that must be registere
 
 The following code demonstrates a basic setup of HyParView:
 ```csharp
-using DotNext.Net.Cluster.Consensus.Raft.Http.Embedding;
+using DotNext.Net.Cluster.Discovery.HyParView.Http;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.Configuration;
@@ -64,8 +64,52 @@ Note that `JoinMesh` method should be called after `ConfigureWebHost`. Otherwise
 
 ### Dependency Injection
 The application may request the following services from ASP.NET Core DI container:
-* [IPeerMesh&lt;HttpPeerClient&gt;](xref:DotNext.Net.IPeerMesh`1) provides access to all peers visible from the local node, discovery events, configured [HttpClient](https://docs.microsoft.com/en-us/dotnet/api/system.net.http.httpclient) for communication with neighbors
-* [PeerController](xref:DotNext.Net.Cluster.Discovery.HyParView.PeerController) maintains the state of the local peer, handles HyParView-specific messages and exposes `EnqueueBroadcastAsync` method for rumor spreading
+* [IPeerMesh&lt;HttpPeerClient&gt;](xref:DotNext.Net.IPeerMesh`1) provides access to all peers visible from the local node, discovery events, and configured [HttpPeerClient](xref:DotNext.Net.Http.HttpPeerClient) instances for communication with neighbors. Outbound application requests sent through these clients automatically report transport failures (excluding caller-initiated cancellation) to the controller, removing unreachable peers from the active view. Use [RumorSender.BroadcastAsync](xref:DotNext.Net.Cluster.Messaging.Gossip.RumorSender.BroadcastAsync*) on this service to broadcast rumors
+* [PeerController](xref:DotNext.Net.Cluster.Discovery.HyParView.PeerController) maintains the state of the local peer, handles HyParView-specific messages, and exposes [WaitForPendingCommandsAsync](xref:DotNext.Net.Cluster.Discovery.HyParView.PeerController.WaitForPendingCommandsAsync*) to synchronize with queued membership updates
+
+### Broadcasting Rumors
+[RumorSender](xref:DotNext.Net.Cluster.Messaging.Gossip.RumorSender) provides the `BroadcastAsync` extension method for [IPeerMesh&lt;TPeer&gt;](xref:DotNext.Net.IPeerMesh`1) to spread a rumor concurrently across all visible peers:
+
+```csharp
+using DotNext.Net;
+using DotNext.Net.Cluster.Discovery.HyParView;
+using DotNext.Net.Cluster.Messaging.Gossip;
+using DotNext.Net.Http;
+
+static async Task<bool> SendRumorAsync(
+    HttpPeerClient client,
+    Rumor rumor,
+    CancellationToken token)
+{
+    // Skip the original sender so the rumor is not sent back to its origin
+    if (Equals(client.BaseAddress, rumor.SenderAddress))
+        return false;
+
+    using var request = new HttpRequestMessage(HttpMethod.Post, "/broadcast");
+    // populate headers or content from rumor
+    using var response = await client.SendAsync(request, token).ConfigureAwait(false);
+    response.EnsureSuccessStatusCode();
+    return true;
+}
+
+static async Task BroadcastWithRetryAsync(
+    IPeerMesh<HttpPeerClient> mesh,
+    PeerController controller,
+    Rumor rumor,
+    CancellationToken token)
+{
+    while (await mesh.BroadcastAsync(rumor, SendRumorAsync, token).ConfigureAwait(false) is 0
+        && mesh.Peers.Count > 0)
+    {
+        // Wait until queued failure reports and passive-view promotions update Neighbors
+        await controller.WaitForPendingCommandsAsync(token).ConfigureAwait(false);
+    }
+}
+```
+
+The delegate passed to `BroadcastAsync` returns `true` if the rumor was delivered to the peer, or `false` if the peer was skipped and should not be counted. Failed deliveries are excluded from the returned count, and any exceptions from individual peer requests are safely observed. In the ASP.NET Core HTTP implementation, failed outbound requests on `HttpPeerClient` automatically report the unreachable peer to `PeerController`, so calling `WaitForPendingCommandsAsync` when `BroadcastAsync` returns `0` ensures that the evicted peers have been replaced from the passive view before starting another broadcast round.
+
+For rumor deduplication and ordering across hops, combine `BroadcastAsync` with [RumorSpreadingManager](xref:DotNext.Net.Cluster.Messaging.Gossip.RumorSpreadingManager) and [RumorTimestamp](xref:DotNext.Net.Cluster.Messaging.Gossip.RumorTimestamp).
 
 ### Configuration
 The application should be configured properly to serve HyParView messages. The following JSON represents the example of configuration:
@@ -86,7 +130,7 @@ The application should be configured properly to serve HyParView messages. The f
     "shuffleRandomWalkLength" : 2,
     "queueCapacity" : 15,
     "lowerShufflePeriod" : 1000,
-    "upperShufflePeriod" : 1500,
+    "upperShufflePeriod" : 1500
 }
 ```
 
@@ -97,13 +141,13 @@ The application should be configured properly to serve HyParView messages. The f
 | requestTimeout | No | 00:30:00 | Request timeout used to access peers across the network using HTTP client |
 | clientHandlerName | No | HyParViewClient | The name to be passed into [IHttpMessageHandlerFactory](https://docs.microsoft.com/en-us/dotnet/api/system.net.http.ihttpmessagehandlerfactory) to create [HttpMessageInvoker](https://docs.microsoft.com/en-us/dotnet/api/system.net.http.httpmessageinvoker) used by HyParView client code |
 | contactNode | No | N/A | The address of the contact node used as an entry point to announce the local node. This property should not be specified if the local node is the first node launched as a part of the mesh |
-| localNode | Yes | N/A | The addres of the local node visible by other peers in the mesh |
-| activeViewCapacity | No | 5 | The maximum number of neighbors visible by the local node. The recommended value of this property can be calculated as _log(n) + c_, where _n_ is a maximum  number of peers, _c_ is a constant value. According to HyParView paper, the recommended value of _c_ is 1 |
+| localNode | Yes | N/A | The address of the local node visible by other peers in the mesh |
+| activeViewCapacity | No | 5 | The maximum number of neighbors visible by the local node. The recommended value of this property can be calculated as _log(n) + c_, where _n_ is a maximum number of peers, _c_ is a constant value. According to HyParView paper, the recommended value of _c_ is 1 |
 | passiveViewCapacity | No | 10 | The maximum number of peers stored in the backlog that is used to replace the peers removed from the active view. The recommended value of this property can be calculated as _k(log(n) + c)_, where _k_ is a constant value. According to HyParView paper, the recommended value of _k_ is 6 |
 | activeRandomWalkLength | No | 3 | The maximum number of hops a _ForwardJoin_ request is propagated |
 | passiveRandomWalkLength | No | 2 | The value specifies at which point in the walk the peer is inserted into passive view. The value should be less than `activeRandomWalkLength` configuration property |
-| shuffleActiveViewCount | No | `activeViewCapacity / 2` | The number of peers from active view to be included into _Shuffle_ message |
-| shufflePassiveViewCount | No | `shufflePassiveViewCount / 2` | The number of peers from passive view to be included into Shuffle message |
+| shuffleActiveViewCount | No | `max(activeViewCapacity / 2, 2)` | The number of peers from active view to be included into _Shuffle_ message |
+| shufflePassiveViewCount | No | `max(passiveViewCapacity / 2, 2)` | The number of peers from passive view to be included into Shuffle message |
 | shuffleRandomWalkLength | No | `passiveRandomWalkLength` | The maximum number of hops a Shuffle message is propagated |
 | queueCapacity | No | `activeViewCapacity + passiveViewCapacity` | The capacity of the internal queue used to process HyParView messages |
 | lowerShufflePeriod | No | 1000 | The lower bound of randomly selected shuffle period, in milliseconds |
@@ -112,7 +156,7 @@ The application should be configured properly to serve HyParView messages. The f
 If _lowerShufflePeriod_ &lt; _upperShufflePeriod_ then the actual period will be chosen randomly in the specified range. If _lowerShufflePeriod = upperShufflePeriod_ then the actual period is determined by a constant value. Otherwise, the controller never sends _Shuffle_ message to other peers.
 
 ### Controlling node lifetime
-The service implementing `PeerController` abstract class is registered as singleton service. It starts receiving HyParView-specific messages immediately. Therefore, you can loose some events raised by the service such as `PeerDiscovered` at starting point. To avoid that, you can implement [IPeerLifetime](xref:DotNext.Net.Cluster.Discovery.HyParView.IPeerLifetime) interface and register implementation as a singleton.
+The service implementing `PeerController` abstract class is registered as singleton service. It starts receiving HyParView-specific messages immediately. Therefore, you can lose some events raised by the service such as `PeerDiscovered` at starting point. To avoid that, you can implement [IPeerLifetime](xref:DotNext.Net.Cluster.Discovery.HyParView.IPeerLifetime) interface and register implementation as a singleton.
 
 ```csharp
 using DotNext.Net;
