@@ -9,7 +9,6 @@ internal enum MessageType : byte
     InstallSnapshot = 0B_0000_0101,
     Metadata = 0B_0000_0110,
     PreVote = 0B_0000_0111,
-    Configuration = 0B_0000_1000,
     Synchronize = 0B_0000_1001,
 
     // response message types
