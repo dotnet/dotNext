@@ -77,16 +77,16 @@ public partial class SparseBufferWriter<T>
 
         internal void Advance(int count)
         {
-            var length = writtenCount + count;
-            ArgumentOutOfRangeException.ThrowIfGreaterThan((uint)length, (uint)owner.Length, nameof(length));
+            Debug.Assert((uint)count <= (uint)FreeCapacity);
 
-            writtenCount = length;
+            writtenCount += count;
         }
 
         internal void Realloc(MemoryAllocator<T> allocator, int length)
         {
+            var newOwner = allocator.AllocateAtLeast(length);
             owner.Dispose();
-            owner = allocator.AllocateAtLeast(length);
+            owner = newOwner;
         }
 
         protected override void Dispose(bool disposing)

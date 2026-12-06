@@ -2,8 +2,6 @@ using System.Net;
 
 namespace DotNext.Net.Cluster.Discovery.HyParView;
 
-using Buffers;
-
 public partial class PeerController
 {
     /// <summary>
@@ -28,16 +26,56 @@ public partial class PeerController
 
     private async Task ProcessJoinAsync(EndPoint joinedPeer)
     {
-        using var tasks = new PoolingArrayBufferWriter<Task> { Capacity = activeViewCapacity };
-        await AddPeerToActiveViewAsync(joinedPeer, true).ConfigureAwait(false);
-
-        // forwards JOIN request to all neighbors excluding joined peer
-        foreach (var neighbor in activeView.Remove(joinedPeer))
+        try
         {
-            tasks.Add(Task.Run(() => ForwardJoinAsync(neighbor, joinedPeer, activeRandomWalkLength, LifecycleToken), LifecycleToken));
+            await AddPeerToActiveViewAsync(joinedPeer, highPriority: true).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException e) when (e.CancellationToken == LifecycleToken)
+        {
+            return;
+        }
+        catch (Exception e)
+        {
+            OnError(joinedPeer, e);
+            return;
         }
 
-        // await responses
-        await Task.WhenAll(tasks).ConfigureAwait(false);
+        try
+        {
+            // forwards JOIN request to all neighbors excluding joined peer
+            foreach (var neighbor in activeView.Remove(joinedPeer))
+            {
+                endPointBuffer.Add(neighbor);
+                taskBuffer.Add(ForwardJoinSafeAsync(neighbor, joinedPeer));
+            }
+
+            for (var i = 0; i < taskBuffer.WrittenCount; i++)
+            {
+                try
+                {
+                    await taskBuffer[i].ConfigureAwait(false);
+                }
+                catch (OperationCanceledException e) when (e.CancellationToken == LifecycleToken)
+                {
+                    // controller is stopping; continue awaiting remaining tasks to avoid unobserved exceptions
+                }
+                catch (Exception e)
+                {
+                    var failedNeighbor = endPointBuffer[i];
+                    OnError(failedNeighbor, e);
+
+                    if (!LifecycleToken.IsCancellationRequested)
+                        await ProcessDisconnectAsync(failedNeighbor, isAlive: false).ConfigureAwait(false);
+                }
+            }
+        }
+        finally
+        {
+            taskBuffer.Clear(reuseBuffer: true);
+            endPointBuffer.Clear(reuseBuffer: true);
+        }
     }
+
+    private async Task ForwardJoinSafeAsync(EndPoint neighbor, EndPoint joinedPeer)
+        => await ForwardJoinAsync(neighbor, joinedPeer, activeRandomWalkLength, LifecycleToken).ConfigureAwait(false);
 }

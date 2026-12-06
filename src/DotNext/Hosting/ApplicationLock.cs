@@ -89,8 +89,29 @@ public sealed class ApplicationLock : Disposable
 
         handle = handleCopy;
         return true;
+        
+        static bool IsLockConflict(IOException e)
+        {
+            const int ERROR_SHARING_VIOLATION = unchecked((int)0x80070020);
+            const int EWOULDBLOCK_LINUX = 11;
+            const int EWOULDBLOCK_BSD = 35;
+
+            if (OperatingSystem.IsWindows())
+                return e.HResult is ERROR_SHARING_VIOLATION;
+
+            if (OperatingSystem.IsLinux() || OperatingSystem.IsAndroid())
+                return e.HResult is EWOULDBLOCK_LINUX;
+
+            if (OperatingSystem.IsMacOS()
+                || OperatingSystem.IsIOS()
+                || OperatingSystem.IsTvOS()
+                || OperatingSystem.IsMacCatalyst()
+                || OperatingSystem.IsFreeBSD())
+                return e.HResult is EWOULDBLOCK_BSD;
+
+            throw new PlatformNotSupportedException();
+        }
     }
-    
 
     /// <summary>
     /// Releases the application lock.
@@ -113,27 +134,5 @@ public sealed class ApplicationLock : Disposable
         }
         
         base.Dispose(disposing);
-    }
-
-    private static bool IsLockConflict(IOException e)
-    {
-        const int ERROR_SHARING_VIOLATION = unchecked((int)0x80070020);
-        const int EWOULDBLOCK_LINUX = 11;
-        const int EWOULDBLOCK_BSD = 35;
-
-        if (OperatingSystem.IsWindows())
-            return e.HResult is ERROR_SHARING_VIOLATION;
-
-        if (OperatingSystem.IsLinux() || OperatingSystem.IsAndroid())
-            return e.HResult is EWOULDBLOCK_LINUX;
-
-        if (OperatingSystem.IsMacOS()
-            || OperatingSystem.IsIOS()
-            || OperatingSystem.IsTvOS()
-            || OperatingSystem.IsMacCatalyst()
-            || OperatingSystem.IsFreeBSD())
-            return e.HResult is EWOULDBLOCK_BSD;
-
-        throw new PlatformNotSupportedException();
     }
 }

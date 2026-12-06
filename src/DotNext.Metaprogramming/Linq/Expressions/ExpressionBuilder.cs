@@ -977,7 +977,7 @@ public static partial class ExpressionBuilder
     {
         ArgumentNullException.ThrowIfNull(test);
         if (test.Type != typeof(bool))
-            throw new ArgumentException(ExceptionMessages.TypeExpected<bool>(), nameof(test));
+            throw new ArgumentException(ExceptionMessages.ExpressionTypeExpected<bool>(), nameof(test));
 
         return message is { Length: > 0 }
             ? CallStatic(typeof(Debug), nameof(Debug.Assert), test, message.Quoted)

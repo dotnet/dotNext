@@ -87,12 +87,19 @@ public class AsyncTrigger : QueuedSynchronizer, IAsyncEvent
         where T : struct, IEquatable<T>
         where TBuilder : struct, ITaskBuilder<T>, allows ref struct
     {
-        if (!builder.IsCompleted)
+        try
         {
-            Acquire<T, TBuilder, WaitNode>(ref builder, acquired: false);
-        }
+            if (!builder.IsCompleted)
+            {
+                Acquire<T, TBuilder, WaitNode>(ref builder, acquired: false);
+            }
 
-        return builder.Build();
+            return builder.Build();
+        }
+        finally
+        {
+            builder.Dispose();
+        }
     }
 
     /// <summary>
@@ -186,27 +193,37 @@ public class AsyncTrigger : QueuedSynchronizer, IAsyncEvent
         where T : struct, IEquatable<T>
         where TBuilder : struct, ITaskBuilder<T>, IWaitQueueProvider, allows ref struct
     {
-        WaitQueueScope queue;
-        if (builder.IsCompleted)
+        WaitQueueScope queue = default;
+        try
         {
-            queue = default;
-        }
-        else
-        {
-            queue = builder.CaptureWaitQueue();
-            if (Signal(ref queue, resumeAll))
+            if (builder.IsCompleted)
             {
-                Acquire<T, TBuilder, WaitNode>(ref builder, acquired: false);
+                // nothing to do
             }
-            else if (throwOnEmptyQueue)
+            else if (IsDisposingOrDisposed)
             {
-                builder.Complete<DefaultExceptionFactory<EmptyWaitQueueException>>();
+                builder.CompleteAsDisposed(GetType().Name);
             }
-        }
+            else
+            {
+                queue = builder.CaptureWaitQueue();
+                if (Signal(ref queue, resumeAll) || !throwOnEmptyQueue)
+                {
+                    Acquire<T, TBuilder, WaitNode>(ref builder, acquired: false);
+                }
+                else
+                {
+                    builder.Complete<DefaultExceptionFactory<EmptyWaitQueueException>>();
+                }
+            }
 
-        var task = builder.Build();
-        queue.ResumeSuspendedCallers();
-        return task;
+            return builder.Build();
+        }
+        finally
+        {
+            builder.Dispose();
+            queue.ResumeSuspendedCallers();
+        }
     }
 
     /// <summary>

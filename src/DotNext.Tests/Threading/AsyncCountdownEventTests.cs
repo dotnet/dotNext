@@ -81,4 +81,35 @@ public sealed class AsyncCountdownEventTests : Test
         False(countdown.Reset(initialCount));
         await ThrowsAsync<PendingTaskInterruptedException>(task);
     }
+
+    [Fact]
+    public static async Task CanceledNodeDoesNotBlockWaiter()
+    {
+        using var countdown = new AsyncCountdownEvent(1);
+        using var cts = new CancellationTokenSource();
+
+        var canceled = countdown.WaitAsync(cts.Token);
+        await cts.CancelAsync();
+        True(canceled.IsCanceled);
+
+        True(countdown.Signal());
+
+        var waiter = countdown.WaitAsync(TestToken).AsTask();
+        False(waiter.IsCompleted);
+
+        await ThrowsAnyAsync<OperationCanceledException>(canceled.AsTask);
+        await waiter.WaitAsync(DefaultTimeout, TestToken);
+    }
+
+    [Fact]
+    public static void SignalMoreThanCurrentCountThrows()
+    {
+        using var countdown = new AsyncCountdownEvent(2);
+        Throws<InvalidOperationException>(() => countdown.Signal(3));
+        Equal(2L, countdown.CurrentCount);
+
+        True(countdown.Signal(2));
+        Throws<InvalidOperationException>(() => countdown.Signal());
+        Equal(0L, countdown.CurrentCount);
+    }
 }

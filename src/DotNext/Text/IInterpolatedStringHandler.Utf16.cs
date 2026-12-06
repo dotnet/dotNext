@@ -12,20 +12,19 @@ partial interface IInterpolatedStringHandler
     internal static int AppendFormatted<T, TWriter>(TWriter writer, T value, string? format, IFormatProvider? provider)
         where TWriter : IBufferWriter<char>, allows ref struct
     {
-        int charsWritten;
+        if (typeof(T).IsEnum)
+            return UnsafeWriteEnum(value, writer, format);
 
+        int charsWritten;
         switch (value)
         {
-            case Enum:
-                charsWritten = UnsafeWriteEnum(value, writer, format);
-                break;
             case ISpanFormattable:
                 var span = writer.GetSpan();
 
                 // constrained call avoiding boxing for value types
                 for (int sizeHint; !((ISpanFormattable)value).TryFormat(span, out charsWritten, format, provider); span = writer.GetSpan(sizeHint))
                 {
-                    sizeHint = span.Length;
+                    sizeHint = int.Max(1, span.Length);
                     sizeHint = sizeHint <= MaxBufferSize ? sizeHint << 1 : throw new InsufficientMemoryException();
                 }
 
@@ -58,7 +57,7 @@ partial interface IInterpolatedStringHandler
         bool leftAlign;
 
         if (leftAlign = alignment < 0)
-            alignment = -alignment;
+            checked { alignment = -alignment; }
 
         return AppendFormatted(writer, value, alignment, leftAlign);
     }
@@ -98,25 +97,27 @@ partial interface IInterpolatedStringHandler
         bool leftAlign;
 
         if (leftAlign = alignment < 0)
-            alignment = -alignment;
+            checked { alignment = -alignment; }
+
+        if (typeof(T).IsEnum)
+            return UnsafeWriteEnum(value, writer, format, alignment, leftAlign);
 
         var writtenCount = 0;
         switch (value)
         {
-            case Enum:
-                writtenCount = UnsafeWriteEnum(value, writer, format, alignment, leftAlign);
-                break;
             case ISpanFormattable:
-                for (var bufferSize = alignment; ; bufferSize = bufferSize <= MaxBufferSize ? bufferSize << 1 : throw new InsufficientMemoryException())
+                for (var bufferSize = int.Max(1, alignment); ;)
                 {
                     var span = writer.GetSpan(bufferSize);
                     if (((ISpanFormattable)value).TryFormat(span, out var charsWritten, format, provider))
                     {
-                        alignment = Align(span, WhitespaceUtf16, alignment, charsWritten, leftAlign);
-                        writer.Advance(alignment);
-                        writtenCount += alignment;
+                        writtenCount = Align(span, WhitespaceUtf16, alignment, charsWritten, leftAlign);
+                        writer.Advance(writtenCount);
                         break;
                     }
+
+                    bufferSize = int.Max(bufferSize, span.Length);
+                    bufferSize = bufferSize <= MaxBufferSize ? bufferSize << 1 : throw new InsufficientMemoryException();
                 }
 
                 break;
@@ -132,8 +133,43 @@ partial interface IInterpolatedStringHandler
     }
 
     protected static int EstimateUtf16BufferSize(int literalLength, int formattedCount)
+        => EstimateCharBufferSize(literalLength, formattedCount, bufferItemSize: 1);
+    
+    private static int UnsafeWriteEnum<T, TWriter>(T value, TWriter writer, ReadOnlySpan<char> format = default)
+        where TWriter : IBufferWriter<char>, allows ref struct
     {
-        var length = literalLength + formattedCount * CharsPerPlaceholder;
-        return int.CreateSaturating(length);
+        var span = writer.GetSpan();
+        int charsWritten;
+
+        for (int sizeHint;
+             !UnsafeTryFormatEnum(value, span, out charsWritten, format);
+             span = writer.GetSpan(sizeHint))
+        {
+            sizeHint = int.Max(1, span.Length);
+            sizeHint = sizeHint <= MaxBufferSize ? sizeHint << 1 : throw new InsufficientMemoryException();
+        }
+
+        writer.Advance(charsWritten);
+        return charsWritten;
+    }
+
+    private static int UnsafeWriteEnum<T, TWriter>(T value, TWriter writer, ReadOnlySpan<char> format, int alignment, bool leftAlign)
+        where TWriter : IBufferWriter<char>, allows ref struct
+    {
+        Debug.Assert(alignment >= 0);
+
+        for (var bufferSize = int.Max(1, alignment); ;)
+        {
+            var span = writer.GetSpan(bufferSize);
+            if (UnsafeTryFormatEnum(value, span, out var charsWritten, format))
+            {
+                alignment = Align(span, WhitespaceUtf16, alignment, charsWritten, leftAlign);
+                writer.Advance(alignment);
+                return alignment;
+            }
+
+            bufferSize = int.Max(bufferSize, span.Length);
+            bufferSize = bufferSize <= MaxBufferSize ? bufferSize << 1 : throw new InsufficientMemoryException();
+        }
     }
 }

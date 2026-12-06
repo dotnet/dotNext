@@ -21,11 +21,11 @@ partial class ManualResetCompletionSource
     private const uint CompletingState = 0B_0000_0001;
     private const uint CompletedState = 0B_0000_0011; // this state guarantees that the result is set
 
-    // sync flag between subscription thread and completion thread. The thread that set this flag first,
-    // is able to invoke the continuation if the source is completed
-    private const uint NotificationLockState = 0B_0100_0000;
+    // set by EndCompletion when a consumer is already subscribed and cleared by NotifyConsumer
+    private const uint NotifyingState = 0B_0100_0000;
     private const uint ConsumedState = 0B_1000_0000;
-    
+    private const uint ConsumptionMask = CompletedState | ConsumedState | NotifyingState;
+
     // Lower 16 bits are reserved for state transitions
     // Upper 16 bits are reserved for the version
     private const uint VersionMask = (uint)ushort.MaxValue << 16;
@@ -125,34 +125,47 @@ partial class ManualResetCompletionSource
     }
 
     private bool EndCompletion()
-        => TryAcquireNotificationLock(Interlocked.Or(ref syncState, CompletedState) | CompletedState);
+    {
+        for (uint stateCopy = Volatile.Read(in syncState), tmp;; stateCopy = tmp)
+        {
+            var nextState = stateCopy | CompletedState;
+            var resumable = (nextState & ~VersionMask) is (SubscribedState | CompletedState);
+            if (resumable)
+                nextState |= NotifyingState;
+
+            tmp = Interlocked.CompareExchange(ref syncState, nextState, stateCopy);
+            if (tmp == stateCopy)
+                return resumable;
+        }
+    }
+
+    private void EndNotification() => Interlocked.And(ref syncState, ~NotifyingState);
 
     private bool BeginSubscription(short expectedToken)
     {
-        for (uint stateCopy = syncState, tmp;; stateCopy = tmp)
+        for (uint stateCopy = Volatile.Read(in syncState), tmp;; stateCopy = tmp)
         {
-            var expectedState = stateCopy & (VersionMask | ActivatedState);
-
-            tmp = Interlocked.CompareExchange(ref syncState, expectedState | SubscribingState, expectedState);
-            if (tmp == expectedState)
-                break;
-
             string message;
-            if (GetVersion(tmp) != expectedToken)
+            if (GetVersion(stateCopy) != expectedToken)
             {
                 message = ExceptionMessages.InvalidSourceToken;
             }
-            else if ((tmp & (SubscriptionFlag | ConsumedState)) is not 0)
+            else if ((stateCopy & (SubscriptionFlag | ConsumedState)) is not 0)
             {
                 // the continuation is attached already or concurrently, or the task is consumed
                 message = ExceptionMessages.InvalidSourceState;
             }
-            else if ((tmp & CompletedState) is CompletedState)
+            else if ((stateCopy & CompletedState) is CompletedState)
             {
                 return false;
             }
             else
             {
+                var expectedState = stateCopy & (VersionMask | ActivatedState);
+                tmp = Interlocked.CompareExchange(ref syncState, expectedState | SubscribingState, expectedState);
+                if (tmp == expectedState)
+                    break;
+
                 continue;
             }
 
@@ -163,12 +176,7 @@ partial class ManualResetCompletionSource
     }
 
     private bool EndSubscription()
-        => TryAcquireNotificationLock(Interlocked.Or(ref syncState, SubscribedState) | SubscribedState);
-    
-    // If it's subscribed and completed, we can try to acquire the notification lock
-    private bool TryAcquireNotificationLock(uint stateCopy)
-        => (stateCopy & ~VersionMask) is (SubscribedState | CompletedState)
-           && Interlocked.CompareExchange(ref syncState, stateCopy | NotificationLockState, stateCopy) == stateCopy;
+        => (Interlocked.Or(ref syncState, SubscribedState) & CompletedState) is CompletedState;
 
     private protected void Consume(short expectedToken)
     {
@@ -179,9 +187,9 @@ partial class ManualResetCompletionSource
             {
                 message = ExceptionMessages.InvalidSourceToken;
             }
-            else if ((stateCopy & (CompletedState | ConsumedState)) is not CompletedState)
+            else if ((stateCopy & ConsumptionMask) is not CompletedState)
             {
-                // the task must be completed, but not yet consumed
+                // the task must be completed and notified, but not yet consumed
                 message = ExceptionMessages.InvalidSourceState;
             }
             else

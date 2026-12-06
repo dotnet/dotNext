@@ -1,4 +1,4 @@
-﻿using System.Linq.Expressions;
+using System.Linq.Expressions;
 
 namespace DotNext.Linq.Expressions;
 
@@ -21,6 +21,13 @@ public sealed class WithExpression : CustomExpression
 
     private readonly BinaryExpression? assignment;
 
+    private WithExpression(ParameterExpression variable, BinaryExpression? assignment, Expression body)
+    {
+        Variable = variable;
+        this.assignment = assignment;
+        Body = body;
+    }
+
     internal WithExpression(Expression expr)
     {
         if (expr is ParameterExpression variable)
@@ -42,6 +49,9 @@ public sealed class WithExpression : CustomExpression
     /// <returns>The constructed expression.</returns>
     public static WithExpression Create(Expression obj, Statement body)
     {
+        ArgumentNullException.ThrowIfNull(obj);
+        ArgumentNullException.ThrowIfNull(body);
+
         var result = new WithExpression(obj);
         result.Body = body(result.Variable);
         return result;
@@ -54,7 +64,12 @@ public sealed class WithExpression : CustomExpression
     /// <param name="body">The body of the expression.</param>
     /// <returns>The constructed expression.</returns>
     public static WithExpression Create(Expression obj, Expression body)
-        => new(obj) { Body = body };
+    {
+        ArgumentNullException.ThrowIfNull(obj);
+        ArgumentNullException.ThrowIfNull(body);
+        
+        return new(obj) { Body = body };
+    }
 
     /// <summary>
     /// The expression representing referred object inside of <see cref="Body"/>.
@@ -80,7 +95,8 @@ public sealed class WithExpression : CustomExpression
     /// </summary>
     /// <param name="body">A new body to be placed into this expression.</param>
     /// <returns>The expression updated with the given body.</returns>
-    public WithExpression Update(Expression body) => new(assignment?.Right ?? Variable) { Body = body };
+    public WithExpression Update(Expression body)
+        => ReferenceEquals(body, Body) ? this : new(Variable, assignment, body);
 
     /// <summary>
     /// Translates this expression into predefined set of expressions

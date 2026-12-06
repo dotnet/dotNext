@@ -165,4 +165,51 @@ public sealed class LoopTests : Test
         .Compile();
         Equal(6, factorial(3));
     }
+
+    [Fact]
+    public static void WhileUpdatePreservesLabels()
+    {
+        var counter = System.Linq.Expressions.Expression.Variable(typeof(int));
+        var expr = WhileExpression.Create(
+            counter < 10.Quoted,
+            (continueLabel, breakLabel) => System.Linq.Expressions.Expression.Block(
+                System.Linq.Expressions.Expression.PostIncrementAssign(counter),
+                System.Linq.Expressions.Expression.IfThen(counter >= 5.Quoted, System.Linq.Expressions.Expression.Break(breakLabel)),
+                System.Linq.Expressions.Expression.Continue(continueLabel)),
+            checkConditionFirst: true);
+
+        Same(expr, expr.Update(expr.Body));
+        var updated = expr.Update(System.Linq.Expressions.Expression.Block(
+            System.Linq.Expressions.Expression.PostIncrementAssign(counter),
+            System.Linq.Expressions.Expression.IfThen(counter >= 3.Quoted, System.Linq.Expressions.Expression.Break(expr.BreakLabel)),
+            System.Linq.Expressions.Expression.Continue(expr.ContinueLabel)));
+
+        var lambda = System.Linq.Expressions.Expression.Lambda<Func<int>>(
+            System.Linq.Expressions.Expression.Block([counter], System.Linq.Expressions.Expression.Assign(counter, 0.Quoted), updated, counter)).Compile();
+        Equal(3, lambda());
+    }
+
+    private sealed class ExplicitAsyncEnumerable(params long[] items) : IAsyncEnumerable<long>
+    {
+        async IAsyncEnumerator<long> IAsyncEnumerable<long>.GetAsyncEnumerator(CancellationToken cancellationToken)
+        {
+            await Task.Yield();
+            foreach (var item in items)
+                yield return item;
+        }
+    }
+
+    [Fact]
+    public static async Task ExplicitAsyncEnumerableForEach()
+    {
+        var sum = AsyncLambda<Func<ExplicitAsyncEnumerable, Task<long>>>((fun, result) =>
+        {
+            AwaitForEach(fun[0], item =>
+            {
+                Assign(result, result + item);
+            });
+        }).Compile();
+
+        Equal(10L, await sum(new ExplicitAsyncEnumerable(1L, 5L, 4L)));
+    }
 }

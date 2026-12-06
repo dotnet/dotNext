@@ -1,9 +1,9 @@
 using System.Linq.Expressions;
-using DotNext.Reflection;
 
 namespace DotNext.Linq.Expressions;
 
 using Collections.Generic;
+using static Reflection.TypeExtensions;
 
 /// <summary>
 /// Represents expression that is protected by null check, e.g. safe navigation operator (?. in C#).
@@ -13,9 +13,17 @@ public sealed class NullSafetyExpression : CustomExpression
     private readonly BinaryExpression? assignment;
     private readonly bool alwaysNotNull;
 
-    internal NullSafetyExpression(Expression target)
+    private NullSafetyExpression(ParameterExpression target, BinaryExpression? assignment, bool alwaysNotNull, Expression body)
     {
-        if (target.Type is { IsPointer: true } or { IsByRefLike: true })
+        Target = target;
+        this.assignment = assignment;
+        this.alwaysNotNull = alwaysNotNull;
+        Body = body;
+    }
+
+    private NullSafetyExpression(Expression target)
+    {
+        if (target.Type is { IsPointer: true } or { IsByRefLike: true } or { IsVoid: true })
             throw new NotSupportedException(ExceptionMessages.UnsupportedSafeNavigationType(target.Type));
 
         alwaysNotNull = target.Type.IsValueType && Nullable.GetUnderlyingType(target.Type) is null && Optional.GetUnderlyingType(target.Type) is null;
@@ -26,7 +34,7 @@ public sealed class NullSafetyExpression : CustomExpression
         }
         else
         {
-            assignment = Assign(Target = Variable(target.Type, "tmp"), Target);
+            assignment = Assign(Target = Variable(target.Type, "tmp"), target);
         }
     }
 
@@ -38,6 +46,9 @@ public sealed class NullSafetyExpression : CustomExpression
     /// <returns>The expression representing safe navigation.</returns>
     public static NullSafetyExpression Create(Expression target, Func<ParameterExpression, Expression> body)
     {
+        ArgumentNullException.ThrowIfNull(target);
+        ArgumentNullException.ThrowIfNull(body);
+
         var result = new NullSafetyExpression(target);
         result.Body = body(result.Target);
         return result;
@@ -57,14 +68,14 @@ public sealed class NullSafetyExpression : CustomExpression
     public Expression Body
     {
         get => field ?? Empty();
-        internal set;
+        private set;
     }
 
     /// <summary>
     /// Gets type of this expression.
     /// </summary>
     public override Type Type =>
-        alwaysNotNull || Body.Type is { IsClass: true } or { IsVoid: true } or { IsInterface: true } ||
+        alwaysNotNull || Body.Type is { IsValueType: false } or { IsByRefLike: true } or { IsVoid: true } ||
         Nullable.GetUnderlyingType(Body.Type) is not null || Optional.GetUnderlyingType(Body.Type) is not null
             ? Body.Type
             : typeof(Nullable<>).MakeGenericType(Body.Type);
@@ -76,9 +87,8 @@ public sealed class NullSafetyExpression : CustomExpression
     /// <returns>Updated expression.</returns>
     public NullSafetyExpression Update(Expression body)
     {
-        var result = assignment is null ? new NullSafetyExpression(Target) : new NullSafetyExpression(assignment.Right);
-        result.Body = body;
-        return result;
+        ArgumentNullException.ThrowIfNull(body);
+        return ReferenceEquals(body, Body) ? this : new(Target, assignment, alwaysNotNull, body);
     }
 
     /// <summary>
@@ -90,11 +100,24 @@ public sealed class NullSafetyExpression : CustomExpression
     {
         // fast path, Target is value type that cannot be null
         if (alwaysNotNull)
-            return Body;
-        var body = Body.Type.IsValueType ? Convert(Body, Type) : Body;
-        Expression conditional = Condition(Target.IsNotNull, body, Default(body.Type));
-        return assignment is null ?
-            conditional :
-            Block(body.Type, IReadOnlyList<ParameterExpression>.Singleton(Target), assignment, conditional);
+        {
+            return assignment is null ?
+                Body :
+                Block(Body.Type, IReadOnlyList<ParameterExpression>.Singleton(Target), assignment, Body);
+        }
+
+        if (Body.Type.IsVoid)
+        {
+            var ifThen = IfThen(Target.IsNotNull, Body);
+            return assignment is null ?
+                ifThen :
+                Block(typeof(void), IReadOnlyList<ParameterExpression>.Singleton(Target), assignment, ifThen);
+        }
+
+        var body = Body.Type == Type ? Body : Convert(Body, Type);
+        var conditional = Condition(Target.IsNotNull, body, Default(body.Type));
+        return assignment is null
+            ? conditional
+            : Block(body.Type, IReadOnlyList<ParameterExpression>.Singleton(Target), assignment, conditional);
     }
 }

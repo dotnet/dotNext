@@ -1,4 +1,4 @@
-﻿namespace DotNext.Threading.Channels;
+namespace DotNext.Threading.Channels;
 
 internal interface IChannelInfo
 {

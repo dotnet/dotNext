@@ -1,4 +1,4 @@
-﻿using System.Text.Json;
+using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 
 namespace DotNext.Net.Cluster.Consensus.Raft.Http;

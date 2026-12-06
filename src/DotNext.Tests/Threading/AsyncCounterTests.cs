@@ -82,4 +82,34 @@ public sealed class AsyncCounterTests : Test
         True(counter.TryIncrement(maxValue));
         False(counter.TryIncrement(maxValue));
     }
+
+    [Fact]
+    public static async Task CanceledNodeDoesNotBlockWaiter()
+    {
+        using var counter = new AsyncCounter();
+        using var cts = new CancellationTokenSource();
+
+        var canceled = counter.WaitAsync(cts.Token);
+        await cts.CancelAsync();
+        True(canceled.IsCanceled);
+
+        counter.Increment();
+        Equal(1L, counter.Value);
+
+        var waiter = counter.WaitAsync(TestToken).AsTask();
+        False(waiter.IsCompleted);
+
+        await ThrowsAnyAsync<OperationCanceledException>(canceled.AsTask);
+        await waiter.WaitAsync(DefaultTimeout, TestToken);
+        Equal(0L, counter.Value);
+    }
+
+    [Fact]
+    public static void TryIncrementWhenDisposedThrows()
+    {
+        var counter = new AsyncCounter();
+        counter.Dispose();
+
+        Throws<ObjectDisposedException>(() => counter.TryIncrement(10L));
+    }
 }

@@ -1,4 +1,4 @@
-﻿namespace DotNext.Net.Cluster.Consensus.Raft;
+namespace DotNext.Net.Cluster.Consensus.Raft;
 
 /// <summary>
 /// Represents configuration of cluster member.

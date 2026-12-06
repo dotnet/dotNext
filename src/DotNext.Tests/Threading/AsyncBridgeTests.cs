@@ -1,4 +1,4 @@
-﻿namespace DotNext.Threading;
+namespace DotNext.Threading;
 
 [Collection(TestCollections.AsyncPrimitives)]
 public sealed class AsyncBridgeTests : Test
@@ -6,16 +6,20 @@ public sealed class AsyncBridgeTests : Test
     [Fact]
     public static async Task WaitForCancellationNoThrow()
     {
-        using var source = new CancellationTokenSource(400);
-        await source.Token.WaitAsync();
+        using var source = new CancellationTokenSource();
+        var task = source.Token.WaitAsync().AsTask();
+        await source.CancelAsync();
+        await task.WaitAsync(TestToken);
         True(source.IsCancellationRequested);
     }
 
     [Fact]
     public static async Task WaitForCancellation()
     {
-        using var source = new CancellationTokenSource(400);
-        await ThrowsAsync<OperationCanceledException>(source.Token.WaitAsync(true).AsTask);
+        using var source = new CancellationTokenSource();
+        var task = source.Token.WaitAsync(completeAsCanceled: true).AsTask();
+        await source.CancelAsync();
+        await ThrowsAsync<OperationCanceledException>(task);
         True(source.IsCancellationRequested);
     }
 

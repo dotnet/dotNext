@@ -283,7 +283,7 @@ internal sealed class ReplicationProcess<TMember> : ReplicationProcess, ILogEntr
 
     private ValueTask<ReplicationResult> ReplicateSingleAsync(ReplicationBarrier barrier)
     {
-        var task = barrier.WaitAsync(memberCount: 1, AuditTrail.LastEntryIndex);
+        var task = barrier.WaitAsync(clusterSize: 1, AuditTrail.LastEntryIndex);
         Replicate(barrier);
         return task;
     }

@@ -68,16 +68,16 @@ public class ReplicationBarrierTests : Test
             barrier.SetResult(MemberResult.Touched);
         }
 
-        var (quorum, hasConsensus) = await task.WaitAsync(TestToken);
-        Equal(expectedCount / 2 + 1, quorum);
-        True(hasConsensus);
+        var result = await task.WaitAsync(TestToken);
+        Equal(expectedCount / 2 + 1, result.Quorum);
+        True(result.HasConsensus);
     }
 
     [Fact]
     public static async Task ConsensusFor3()
     {
         var barrier = new ReplicationBarrier();
-        var task = barrier.WaitAsync(memberCount: 3, 0L).AsTask();
+        var task = barrier.WaitAsync(clusterSize: 3, 0L).AsTask();
         True(barrier.SetResult(MemberResult.Unavailable));
         True(barrier.SetResult(MemberResult.Touched));
         True(barrier.SetResult(MemberResult.Replicated(2L)));
@@ -90,7 +90,7 @@ public class ReplicationBarrierTests : Test
     public static async Task NoConsensusFor3()
     {
         var barrier = new ReplicationBarrier();
-        var task = barrier.WaitAsync(memberCount: 3, 0L).AsTask();
+        var task = barrier.WaitAsync(clusterSize: 3, 0L).AsTask();
         True(barrier.SetResult(MemberResult.Unavailable));
         True(barrier.SetResult(MemberResult.Replicated(2L)));
         True(barrier.SetResult(MemberResult.Unavailable));
@@ -103,7 +103,7 @@ public class ReplicationBarrierTests : Test
     public static async Task ConsensusFor2()
     {
         var barrier = new ReplicationBarrier();
-        var task = barrier.WaitAsync(memberCount: 2, 0L).AsTask();
+        var task = barrier.WaitAsync(clusterSize: 2, 0L).AsTask();
         True(barrier.SetResult(MemberResult.Touched));
         True(barrier.SetResult(MemberResult.Replicated(2L)));
 
@@ -115,7 +115,7 @@ public class ReplicationBarrierTests : Test
     public static async Task NoConsensusFor2()
     {
         var barrier = new ReplicationBarrier();
-        var task = barrier.WaitAsync(memberCount: 2, 0L).AsTask();
+        var task = barrier.WaitAsync(clusterSize: 2, 0L).AsTask();
         True(barrier.SetResult(MemberResult.Replicated(2L)));
         True(barrier.SetResult(MemberResult.Unavailable));
 
@@ -127,7 +127,7 @@ public class ReplicationBarrierTests : Test
     public static async Task EarlyNoConsensusFor2()
     {
         var barrier = new ReplicationBarrier();
-        var task = barrier.WaitAsync(memberCount: 2, 0L).AsTask();
+        var task = barrier.WaitAsync(clusterSize: 2, 0L).AsTask();
         True(barrier.SetResult(MemberResult.Unavailable));
         True(barrier.IsCompleted);
 
@@ -139,7 +139,7 @@ public class ReplicationBarrierTests : Test
     public static async Task NoConsensusFor4()
     {
         var barrier = new ReplicationBarrier();
-        var task = barrier.WaitAsync(memberCount: 4, 0L).AsTask();
+        var task = barrier.WaitAsync(clusterSize: 4, 0L).AsTask();
         True(barrier.SetResult(MemberResult.Replicated(2L)));
         True(barrier.SetResult(MemberResult.Unavailable));
         True(barrier.SetResult(MemberResult.Touched));
@@ -148,5 +148,106 @@ public class ReplicationBarrierTests : Test
 
         var result = await task.WaitAsync(TestToken);
         False(result.HasConsensus);
+    }
+
+    // 0 means a response without the replicated index (Touched)
+    [Theory]
+    [InlineData(5, new[] { 14L, 14L, 10L }, 10L)]
+    [InlineData(5, new[] { 14L, 14L, 14L }, 14L)]
+    [InlineData(5, new[] { 14L, 14L, 0L, 10L }, 10L)]
+    [InlineData(5, new[] { 14L, 14L, 0L, 14L }, 14L)]
+    [InlineData(5, new[] { 14L, 14L, 0L, 0L, 0L }, 0L)]
+    [InlineData(5, new[] { 14L, 13L, 12L }, 12L)]
+    [InlineData(6, new[] { 14L, 14L, 14L, 10L }, 10L)]
+    [InlineData(6, new[] { 14L, 14L, 14L, 14L }, 14L)]
+    [InlineData(6, new[] { 14L, 14L, 14L, 0L, 14L }, 14L)]
+    [InlineData(4, new[] { 14L, 14L, 10L }, 10L)]
+    [InlineData(4, new[] { 14L, 0L, 14L, 14L }, 14L)]
+    [InlineData(3, new[] { 14L, 10L }, 10L)]
+    [InlineData(3, new[] { 14L, 14L }, 14L)]
+    [InlineData(3, new[] { 14L, 0L, 14L }, 14L)]
+    [InlineData(2, new[] { 14L, 10L }, 10L)]
+    [InlineData(1, new[] { 14L }, 14L)]
+    [InlineData(7, new[] { 14L, 14L, 14L, 10L }, 10L)]
+    [InlineData(7, new[] { 14L, 14L, 14L, 14L }, 14L)]
+    public static async Task MergeCommitIndex(int clusterSize, long[] indices, long expected)
+    {
+        var barrier = new ReplicationBarrier();
+        var task = barrier.WaitAsync(clusterSize, 0L).AsTask();
+
+        // every response must contribute, i.e. the round completes exactly on the last one
+        foreach (var index in indices)
+        {
+            False(barrier.IsCompleted);
+            True(barrier.SetResult(index > 0L ? MemberResult.Replicated(index) : MemberResult.Touched));
+        }
+
+        var result = await task.WaitAsync(TestToken);
+        True(result.HasConsensus);
+        Equal(indices.Length, result.Quorum);
+        Equal(expected, barrier.Merge(result).ReplicatedIndex);
+    }
+
+    [Fact]
+    public static async Task RegressionIssue319()
+    {
+        // leader and one follower hold 14, the follower that received the snapshot holds 10
+        var barrier = new ReplicationBarrier();
+        var task = barrier.WaitAsync(clusterSize: 5, checkpointIndex: 14L).AsTask();
+
+        True(barrier.SetResult(MemberResult.Replicated(14L)));
+        True(barrier.SetResult(MemberResult.Replicated(14L)));
+        True(barrier.SetResult(MemberResult.Replicated(10L)));
+        True(barrier.IsCompleted);
+
+        var result = await task.WaitAsync(TestToken);
+        True(result.HasConsensus);
+        Equal(3, result.Quorum);
+
+        // only 2 of 5 members hold 14
+        Equal(10L, barrier.Merge(result).ReplicatedIndex);
+    }
+
+    [Fact]
+    public static async Task MergeHigherTerm()
+    {
+        var barrier = new ReplicationBarrier();
+        var task = barrier.WaitAsync(clusterSize: 3, 0L).AsTask();
+
+        True(barrier.SetResult(MemberResult.Replicated(2L)));
+        True(barrier.SetResult(MemberResult.HigherTermDetected(42L)));
+
+        var result = await task.WaitAsync(TestToken);
+        False(result.HasConsensus);
+        Equal(42L, barrier.Merge(result).Term);
+    }
+
+    [Fact]
+    public static async Task MergeCanceled()
+    {
+        var barrier = new ReplicationBarrier();
+        var task = barrier.WaitAsync(clusterSize: 3, 0L).AsTask();
+
+        True(barrier.SetResult(MemberResult.Replicated(2L)));
+        True(barrier.SetResult(MemberResult.Canceled));
+
+        var result = await task.WaitAsync(TestToken);
+        False(result.HasConsensus);
+        True(barrier.Merge(result).IsCanceled);
+    }
+
+    [Fact]
+    public static async Task MergeNoConsensus()
+    {
+        var barrier = new ReplicationBarrier();
+        var task = barrier.WaitAsync(clusterSize: 3, 0L).AsTask();
+
+        True(barrier.SetResult(MemberResult.Replicated(2L)));
+        True(barrier.SetResult(MemberResult.Unavailable));
+        True(barrier.SetResult(MemberResult.Unavailable));
+
+        var result = await task.WaitAsync(TestToken);
+        False(result.HasConsensus);
+        Equal(MemberResult.Touched, barrier.Merge(result));
     }
 }

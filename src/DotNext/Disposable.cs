@@ -1,14 +1,20 @@
-﻿using System.ComponentModel;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 
 namespace DotNext;
 
+using Collections.Generic;
 using Diagnostics.CodeAnalysis;
 
 /// <summary>
 /// Provides implementation of dispose pattern.
 /// </summary>
+/// <remarks>
+/// Derived class with unmanaged resources must override <see cref="object.Finalize()"/>
+/// method and call <see cref="Dispose(bool)"/> with <see langword="false"/> value.
+/// By default, this type has no finalizer.
+/// </remarks>
 /// <seealso cref="IDisposable"/>
 /// <seealso cref="IAsyncDisposable"/>
 /// <seealso href="https://docs.microsoft.com/en-us/dotnet/standard/garbage-collection/implementing-dispose">Implementing Dispose method</seealso>
@@ -88,7 +94,10 @@ public abstract class Disposable : IDisposable
     /// <summary>
     /// Releases managed and unmanaged resources associated with this object.
     /// </summary>
-    /// <param name="disposing"><see langword="true"/> if called from <see cref="Dispose()"/>; <see langword="false"/> if called from finalizer <see cref="Finalize()"/>.</param>
+    /// <param name="disposing">
+    /// <see langword="true"/> if called from <see cref="Dispose()"/>;
+    /// <see langword="false"/> if called from <see cref="object.Finalize()"/> method.
+    /// </param>
     [MemoryOrdering(MemoryOrdering.Release)]
     protected virtual void Dispose(bool disposing)
         => state = ObjectState.Disposed;
@@ -122,28 +131,38 @@ public abstract class Disposable : IDisposable
     /// can be trivially implemented through delegation of the call to this method.
     /// </remarks>
     /// <returns>The task representing asynchronous execution of this method.</returns>
-    [MemoryOrdering(MemoryOrdering.SequentiallyConsistent)]
-    protected ValueTask DisposeAsync() => Interlocked.CompareExchange(ref state, ObjectState.Disposing, ObjectState.NotDisposed) switch
+    [MemoryOrdering(MemoryOrdering.Acquire)]
+    protected ValueTask DisposeAsync()
     {
-        ObjectState.NotDisposed => DisposeAsyncImpl(),
-        ObjectState.Disposing => DisposeAsyncCore(),
-        _ => ValueTask.CompletedTask,
-    };
+        var stateCopy = state;
+        return (stateCopy is ObjectState.NotDisposed
+                ? Interlocked.CompareExchange(ref state, ObjectState.Disposing, stateCopy)
+                : stateCopy) switch
+            {
+                ObjectState.NotDisposed => DisposeAsyncImpl(),
+                ObjectState.Disposing => DisposeAsyncCore(),
+                _ => ValueTask.CompletedTask,
+            };
+    }
 
     /// <summary>
     /// Starts disposing this object.
     /// </summary>
     /// <returns><see langword="true"/> if cleanup operations can be performed; <see langword="false"/> if the object is already disposing.</returns>
     [EditorBrowsable(EditorBrowsableState.Advanced)]
-    [MemoryOrdering(MemoryOrdering.SequentiallyConsistent)]
+    [MemoryOrdering(MemoryOrdering.Acquire)]
     protected bool TryBeginDispose()
-        => Interlocked.CompareExchange(ref state, ObjectState.Disposing, ObjectState.NotDisposed) is ObjectState.NotDisposed;
+    {
+        var stateCopy = state;
+        return stateCopy is ObjectState.NotDisposed
+               && Interlocked.CompareExchange(ref state, ObjectState.Disposing, stateCopy) is ObjectState.NotDisposed;
+    }
 
     /// <summary>
     /// Releases all resources associated with this object.
     /// </summary>
     [SuppressMessage("Design", "CA1063", Justification = "No need to call Dispose(true) multiple times")]
-    [MemoryOrdering(MemoryOrdering.SequentiallyConsistent)]
+    [MemoryOrdering(MemoryOrdering.Acquire)]
     public void Dispose()
     {
         Dispose(TryBeginDispose());
@@ -175,14 +194,8 @@ public abstract class Disposable : IDisposable
     /// </summary>
     /// <param name="objects">An array of objects to dispose.</param>
     /// <returns>The task representing asynchronous execution of this method.</returns>
-    public static async ValueTask DisposeAsync(params IEnumerable<IAsyncDisposable?> objects)
-    {
-        foreach (var obj in objects)
-        {
-            if (obj is not null)
-                await obj.DisposeAsync().ConfigureAwait(false);
-        }
-    }
+    public static ValueTask DisposeAsync(params IEnumerable<IAsyncDisposable?> objects)
+        => objects.SkipNulls().ForEachAsync(static (disposable, _) => disposable.DisposeAsync());
 
     /// <summary>
     /// Disposes many objects in safe manner.
@@ -192,11 +205,6 @@ public abstract class Disposable : IDisposable
         where TDisposable : IDisposable?
         => Dispose<TDisposable, ReadOnlySpan<TDisposable>.Enumerator>(objects.GetEnumerator());
 
-    /// <summary>
-    /// Finalizes this object.
-    /// </summary>
-    ~Disposable() => Dispose(false);
-    
     private enum ObjectState
     {
         NotDisposed = 0,

@@ -1,4 +1,4 @@
-﻿namespace DotNext.Net.Cluster.Replication;
+namespace DotNext.Net.Cluster.Replication;
 
 using IO.Log;
 

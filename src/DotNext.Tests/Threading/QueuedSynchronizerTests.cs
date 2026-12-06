@@ -82,4 +82,45 @@ public sealed class QueuedSynchronizerTests : Test
             }
         }
     }
+
+    [Fact]
+    public static async Task CanAcquireExceptionDoesNotDeadlock()
+    {
+        await using var synchronizer = new ThrowingSynchronizer { ShouldThrow = true };
+        await ThrowsAsync<InvalidOperationException>(() => synchronizer.AcquireAsync(TestToken).AsTask());
+        Throws<InvalidOperationException>(() => synchronizer.TryAcquire());
+
+        synchronizer.ShouldThrow = false;
+        True(synchronizer.TryAcquire());
+        synchronizer.ReleaseLock();
+    }
+
+    [Fact]
+    public static async Task DisposedSynchronizerThrowsObjectDisposedException()
+    {
+        var synchronizer = new MySynchronizer();
+        synchronizer.Dispose();
+
+        await ThrowsAnyAsync<ObjectDisposedException>(synchronizer.ThrowAsync(TestToken).AsTask);
+    }
+
+    private sealed class ThrowingSynchronizer : QueuedSynchronizer<bool>
+    {
+        public bool ShouldThrow { get; set; }
+
+        public ValueTask AcquireAsync(CancellationToken token = default)
+            => AcquireAsync(context: true, token);
+
+        public bool TryAcquire() => TryAcquire(context: true);
+
+        public void ReleaseLock() => Release(context: false);
+
+        protected override bool CanAcquire(bool context)
+        {
+            if (ShouldThrow)
+                throw new InvalidOperationException();
+
+            return context;
+        }
+    }
 }

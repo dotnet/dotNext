@@ -1,4 +1,4 @@
-﻿using System.Diagnostics;
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 
 namespace DotNext.Threading;
@@ -85,14 +85,19 @@ public class AsyncCounter : QueuedSynchronizer, IAsyncEvent
         }
     }
 
+    private protected sealed override void DrainWaitQueue(ref WaitQueueScope queue)
+        => queue.SignalAll(new StateManager(ref counter));
+
     /// <summary>
     /// Attempts to increment this counter.
     /// </summary>
     /// <param name="maxValue">The maximum allowed value of this counter.</param>
     /// <returns><see langword="true"/> if successfully incremented; <see langword="false"/> on overflow.</returns>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="maxValue"/> is negative or zero.</exception>
+    /// <exception cref="ObjectDisposedException">This object is disposed.</exception>
     public bool TryIncrement(long maxValue)
     {
+        ObjectDisposedException.ThrowIf(IsDisposingOrDisposed, this);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxValue);
 
         return TryIncrementCore(maxValue);

@@ -692,4 +692,332 @@ public sealed class ExpressionBuilderTests : Test
         IsAssignableFrom(expressionType, reduced);
         Same(primitiveType, reduced.Type);
     }
+
+    private class IndexIndexerBase
+    {
+        public int this[Index index] => index.IsFromEnd ? -index.Value : index.Value;
+    }
+
+    private sealed class DerivedIntIndexerOnly : IndexIndexerBase
+    {
+        public int this[int index] => index + 100;
+    }
+
+    private sealed class OverloadedIndexersCollection
+    {
+        public int Count => 10;
+
+        public int this[int index] => index + 100;
+
+        public int this[Index index] => index.GetOffset(Count) + 200;
+
+        public int this[string key] => key.Length;
+    }
+
+    private sealed class StringAndIntIndexerCollection
+    {
+        public int Count => 5;
+
+        public int this[string key] => key.Length;
+
+        public int this[int index] => index * 10;
+    }
+
+    private sealed class WriteOnlyIndexerCollection
+    {
+        public int Count => 5;
+
+        public int this[int index]
+        {
+            set { }
+        }
+    }
+
+    private sealed class WriteOnlyCountCollection
+    {
+        public int Count
+        {
+            set { }
+        }
+
+        public int this[int index] => index;
+    }
+
+    [Fact]
+    public static void CollectionAccessOverloadedAndExplicitIndexers()
+    {
+        var overloadedParam = Expression.Parameter(typeof(OverloadedIndexersCollection));
+        var overloadedLambda = Expression.Lambda<Func<OverloadedIndexersCollection, int>>(
+            overloadedParam.ElementAt(1.Index(true)),
+            overloadedParam).Compile();
+        Equal(209, overloadedLambda(new OverloadedIndexersCollection()));
+
+        var derivedParam = Expression.Parameter(typeof(DerivedIntIndexerOnly));
+        var derivedLambda = Expression.Lambda<Func<DerivedIntIndexerOnly, int>>(
+            derivedParam.ElementAt(3.Index(true)),
+            derivedParam).Compile();
+        Equal(-3, derivedLambda(new DerivedIntIndexerOnly()));
+
+        var stringAndIntParam = Expression.Parameter(typeof(StringAndIntIndexerCollection));
+        var stringAndIntLambda = Expression.Lambda<Func<StringAndIntIndexerCollection, int>>(
+            stringAndIntParam.ElementAt(2.Index(true)),
+            stringAndIntParam).Compile();
+        Equal(30, stringAndIntLambda(new StringAndIntIndexerCollection()));
+    }
+
+    [Fact]
+    public static void CollectionAccessNarrowIntegerIndex()
+    {
+        const short shortIndex = 1;
+        var arrayParam = Expression.Parameter(typeof(long[]));
+        var arrayLambda = Expression.Lambda<Func<long[], long>>(
+            arrayParam.ElementAt(new ItemIndexExpression(shortIndex.Quoted)),
+            arrayParam).Compile();
+        Equal(20L, arrayLambda([10L, 20L, 30L]));
+
+        const byte byteIndex = 2;
+        var listParam = Expression.Parameter(typeof(List<long>));
+        var listLambda = Expression.Lambda<Func<List<long>, long>>(
+            listParam.ElementAt(new ItemIndexExpression(byteIndex.Quoted)),
+            listParam).Compile();
+        Equal(30L, listLambda([10L, 20L, 30L]));
+    }
+
+    [Fact]
+    public static void CollectionAccessSingleEvaluationAndVisit()
+    {
+        var calls = 0;
+        Func<List<int>> factory = () =>
+        {
+            calls++;
+            return [10, 20, 30];
+        };
+
+        var callExpr = Expression.Invoke(Expression.Constant(factory));
+        var accessExpr = callExpr.ElementAt(1.Index(true));
+        var lambda = Expression.Lambda<Func<int>>(accessExpr).Compile();
+        Equal(30, lambda());
+        Equal(1, calls);
+
+        var replacementParam = Expression.Parameter(typeof(List<int>));
+        var visited = new ReplacingVisitor(callExpr, replacementParam).Visit(accessExpr);
+        var visitedAccess = IsType<CollectionAccessExpression>(visited);
+        Same(replacementParam, visitedAccess.Collection);
+        Same(accessExpr.Index, visitedAccess.Index);
+        Same(accessExpr, new ReplacingVisitor(callExpr, callExpr).Visit(accessExpr));
+    }
+
+    [Fact]
+    public static unsafe void CollectionAccessPointerArrayAndInvalidInputs()
+    {
+        var ptrParam = Expression.Parameter(typeof(int*[]));
+        var ptrAccess = ptrParam.ElementAt(0.Index(false));
+        Equal(typeof(int*), ptrAccess.Type);
+        Equal(typeof(int*), ptrAccess.Reduce().Type);
+
+        Throws<ArgumentException>(() => new CollectionAccessExpression(Expression.Parameter(typeof(long[,])), 0.Index(false)));
+        Throws<ArgumentException>(() => new CollectionAccessExpression(Expression.Parameter(typeof(WriteOnlyIndexerCollection)), 0.Index(false)));
+        Throws<ArgumentException>(() => new CollectionAccessExpression(Expression.Parameter(typeof(WriteOnlyCountCollection)), 0.Index(false)));
+        Throws<ArgumentException>(() => new CollectionAccessExpression(Expression.Parameter(typeof(long[])), 0.Quoted));
+    }
+
+    private sealed class ReplacingVisitor(Expression target, Expression replacement) : ExpressionVisitor
+    {
+        public override Expression Visit(Expression node)
+            => ReferenceEquals(node, target) ? replacement : base.Visit(node);
+    }
+
+    private class RangeSliceBase
+    {
+        public int[] Slice(Range range) => [range.Start.Value, range.End.Value];
+    }
+
+    private sealed class DerivedIntSliceOnly : RangeSliceBase
+    {
+        public int[] Slice(int start, int length) => [start + 100, length + 100];
+    }
+
+    private sealed class OverloadedSliceCollection
+    {
+        public int Count => 10;
+
+        public int[] Slice(int start, int length) => [start + 100, length + 100];
+
+        public int[] Slice(Range range) => [range.Start.GetOffset(Count) + 200, range.End.GetOffset(Count) + 200];
+    }
+
+    [Fact]
+    public static unsafe void SliceOverloadedAndPointerTests()
+    {
+        var overloadedParam = Expression.Parameter(typeof(OverloadedSliceCollection));
+        var overloadedLambda = Expression.Lambda<Func<OverloadedSliceCollection, int[]>>(
+            overloadedParam.Slice(1.Index(false), 1.Index(true)),
+            overloadedParam).Compile();
+        Equal([201, 209], overloadedLambda(new OverloadedSliceCollection()));
+
+        var derivedParam = Expression.Parameter(typeof(DerivedIntSliceOnly));
+        var derivedLambda = Expression.Lambda<Func<DerivedIntSliceOnly, int[]>>(
+            derivedParam.Slice(2.Index(false), 3.Index(false)),
+            derivedParam).Compile();
+        Equal([2, 3], derivedLambda(new DerivedIntSliceOnly()));
+
+        Throws<ArgumentException>(() => new SliceExpression(Expression.Parameter(typeof(int*[])), new RangeExpression()));
+    }
+
+    [Fact]
+    public static void ItemIndexValidation()
+    {
+        Throws<ArgumentNullException>(() => new ItemIndexExpression(null!));
+        Throws<ArgumentException>(() => new ItemIndexExpression(DayOfWeek.Monday.Quoted));
+    }
+
+    [Fact]
+    public static void NullSafetyNonParameterAndUpdateTests()
+    {
+        var calls = 0;
+        Func<string> getString = () =>
+        {
+            calls++;
+            return "abc";
+        };
+
+        var safeRef = NullSafetyExpression.Create(
+            Expression.Invoke(Expression.Constant(getString)),
+            p => p.Property(nameof(string.Length)));
+        Same(safeRef, safeRef.Update(safeRef.Body));
+        var compiledRef = Expression.Lambda<Func<int?>>(safeRef).Compile();
+        Equal(3, compiledRef());
+        Equal(1, calls);
+
+        var updatedRef = safeRef.Update(safeRef.Target.Property(nameof(string.Length)) + 1.Quoted);
+        Equal(4, Expression.Lambda<Func<int?>>(updatedRef).Compile()());
+
+        Func<int> getInt = () => 41;
+        var safeVal = NullSafetyExpression.Create(
+            Expression.Invoke(Expression.Constant(getInt)),
+            p => p + 1.Quoted);
+        Equal(42, Expression.Lambda<Func<int>>(safeVal).Compile()());
+
+        var voidCalls = 0;
+        Action<string> track = _ => voidCalls++;
+        var strParam = Expression.Parameter(typeof(string));
+        var voidSafe = NullSafetyExpression.Create(
+            strParam,
+            p => Expression.Invoke(Expression.Constant(track), p));
+        Equal(typeof(void), voidSafe.Type);
+        var voidLambda = Expression.Lambda<Action<string>>(voidSafe, strParam).Compile();
+        voidLambda(null!);
+        Equal(0, voidCalls);
+        voidLambda("x");
+        Equal(1, voidCalls);
+    }
+
+    private sealed class TrackedBox
+    {
+        private string value;
+        public int GetterCalls;
+        public int SetterCalls;
+
+        public string Value
+        {
+            get
+            {
+                GetterCalls++;
+                return value;
+            }
+            set
+            {
+                SetterCalls++;
+                this.value = value;
+            }
+        }
+    }
+
+    [Fact]
+    public static void NullCoalescingAssignmentSingleEvalAndNoRedundantWrite()
+    {
+        var box = new TrackedBox { Value = "existing" };
+        box.GetterCalls = 0;
+        box.SetterCalls = 0;
+
+        var factoryCalls = 0;
+        Func<TrackedBox> getBox = () =>
+        {
+            factoryCalls++;
+            return box;
+        };
+
+        var assignExpr = Expression.Property(Expression.Invoke(Expression.Constant(getBox)), nameof(TrackedBox.Value))
+            .NullCoalescingAssignment("fallback".Quoted);
+        var lambda = Expression.Lambda<Func<string>>(assignExpr).Compile();
+
+        Equal("existing", lambda());
+        Equal(1, factoryCalls);
+        Equal(1, box.GetterCalls);
+        Equal(0, box.SetterCalls);
+
+        box.Value = null;
+        box.GetterCalls = 0;
+        box.SetterCalls = 0;
+        factoryCalls = 0;
+
+        Equal("fallback", lambda());
+        Equal(1, factoryCalls);
+        Equal(1, box.GetterCalls);
+        Equal(1, box.SetterCalls);
+        Equal("fallback", box.Value);
+    }
+
+    private readonly struct CustomShift(int value)
+    {
+        public int Value { get; } = value;
+
+        public static CustomShift operator >>>(CustomShift left, int right) => new(left.Value >>> right);
+    }
+
+    [Fact]
+    public static void UnsignedRightShiftCompileAndCustomOperator()
+    {
+        var intParam = Expression.Parameter(typeof(int));
+        var shiftExpr = new UnsignedRightShiftExpression(intParam, 1.Quoted);
+        Equal(typeof(int), shiftExpr.Type);
+        var intLambda = Expression.Lambda<Func<int, int>>(shiftExpr, intParam).Compile();
+        Equal(-1 >>> 1, intLambda(-1));
+
+        var customParam = Expression.Parameter(typeof(CustomShift));
+        var customShiftExpr = new UnsignedRightShiftExpression(customParam, 2.Quoted);
+        Equal(typeof(CustomShift), customShiftExpr.Type);
+        var customLambda = Expression.Lambda<Func<CustomShift, CustomShift>>(customShiftExpr, customParam).Compile();
+        Equal(-1 >>> 2, customLambda(new CustomShift(-1)).Value);
+    }
+
+    [Fact]
+    public static void WriteLineNarrowIntegerAndVisit()
+    {
+        const short value = 42;
+        var writeExpr = WriteLineExpression.Out(value.Quoted);
+        var reduced = writeExpr.Reduce();
+        IsAssignableFrom<MethodCallExpression>(reduced);
+
+        var param = Expression.Parameter(typeof(short));
+        var expr = WriteLineExpression.Out(param);
+        var replacement = Expression.Parameter(typeof(int));
+        var visited = new ReplacingVisitor(param, replacement).Visit(expr);
+        IsType<WriteLineExpression>(visited);
+
+        Throws<ArgumentNullException>(() => WriteLineExpression.Out(null!));
+        Throws<ArgumentException>(() => WriteLineExpression.Out(Expression.Empty()));
+    }
+
+    [Fact]
+    public static void CheckedMultiplyOperator()
+    {
+        var x = Expression.Parameter(typeof(int));
+        var y = Expression.Parameter(typeof(int));
+        var mul = checked(x * y);
+        Equal(ExpressionType.MultiplyChecked, mul.NodeType);
+        var lambda = Expression.Lambda<Func<int, int, int>>(mul, x, y).Compile();
+        Equal(6, lambda(2, 3));
+        Throws<OverflowException>(() => lambda(int.MaxValue, 2));
+    }
 }

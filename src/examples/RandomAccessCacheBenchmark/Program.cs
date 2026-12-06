@@ -1,4 +1,4 @@
-﻿using System.Diagnostics.Metrics;
+using System.Diagnostics.Metrics;
 using System.IO.Hashing;
 using DotNext;
 using DotNext.Buffers;

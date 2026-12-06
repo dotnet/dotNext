@@ -352,4 +352,72 @@ public sealed class SequenceReaderTests : Test
         Equal(0, bytes.MaxLength);
         Equal(0, chars.MaxLength);
     }
+
+    [Fact]
+    public static void ReadWithEmptySegments()
+    {
+        var sequence = CreateSequenceWithEmptySegments(
+            ReadOnlyMemory<byte>.Empty,
+            new byte[] { 0x01, 0x02 },
+            ReadOnlyMemory<byte>.Empty,
+            new byte[] { 0x03, 0x04 },
+            ReadOnlyMemory<byte>.Empty,
+            new byte[] { 0x02 },
+            ReadOnlyMemory<byte>.Empty,
+            "42"u8.ToArray(),
+            ReadOnlyMemory<byte>.Empty,
+            new byte[] { 0xAA },
+            ReadOnlyMemory<byte>.Empty);
+
+        var reader = new SequenceReader(sequence);
+        Equal(0x04030201, reader.ReadLittleEndian<int>());
+        Equal(42, reader.Parse<int>(LengthFormat.Compressed));
+        Equal(0xAA, reader.ReadByte());
+        Equal(sequence.End, reader.Position);
+    }
+
+    [Fact]
+    public static async Task ReadPipeAndBinaryReaderWithEmptySegments()
+    {
+        var sequence = CreateSequenceWithEmptySegments(
+            ReadOnlyMemory<byte>.Empty,
+            new byte[] { 0x01, 0x02 },
+            ReadOnlyMemory<byte>.Empty,
+            new byte[] { 0x03, 0x04 },
+            ReadOnlyMemory<byte>.Empty);
+
+        var pipeReader = PipeReader.Create(sequence);
+        Equal(0x04030201, await pipeReader.ReadLittleEndianAsync<int>(TestToken));
+
+        var buffer = new byte[4];
+        pipeReader = PipeReader.Create(CreateSequenceWithEmptySegments(
+            ReadOnlyMemory<byte>.Empty,
+            new byte[] { 10, 20 },
+            ReadOnlyMemory<byte>.Empty));
+        Equal(2, await pipeReader.ReadAsync(buffer.AsMemory(), TestToken));
+        Equal([10, 20, 0, 0], buffer);
+    }
+
+    private static ReadOnlySequence<byte> CreateSequenceWithEmptySegments(params ReadOnlyMemory<byte>[] segments)
+    {
+        TestSegment head = new(segments[0]), tail = head;
+        for (var i = 1; i < segments.Length; i++)
+        {
+            tail = tail.Append(segments[i]);
+        }
+
+        return new(head, 0, tail, tail.Memory.Length);
+    }
+
+    private sealed class TestSegment : ReadOnlySequenceSegment<byte>
+    {
+        internal TestSegment(ReadOnlyMemory<byte> memory) => Memory = memory;
+
+        internal TestSegment Append(ReadOnlyMemory<byte> memory)
+        {
+            var next = new TestSegment(memory) { RunningIndex = RunningIndex + Memory.Length };
+            Next = next;
+            return next;
+        }
+    }
 }

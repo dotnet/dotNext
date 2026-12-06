@@ -1,6 +1,5 @@
 using System.Linq.Expressions;
 using System.Reflection;
-using Debug = System.Diagnostics.Debug;
 
 namespace DotNext.Linq.Expressions;
 
@@ -9,6 +8,8 @@ namespace DotNext.Linq.Expressions;
 /// </summary>
 public sealed class RangeExpression : CustomExpression
 {
+    private static readonly ConstructorInfo RangeCtor = typeof(Range).GetConstructor([typeof(Index), typeof(Index)])!;
+
     /// <summary>
     /// Initializes a new range with the specified starting and ending indexes.
     /// </summary>
@@ -33,11 +34,11 @@ public sealed class RangeExpression : CustomExpression
     public ItemIndexExpression End { get; }
 
     /// <summary>
-    /// Gets result type of asynchronous operation.
+    /// Gets the type of this expression, which is always <see cref="Range"/>.
     /// </summary>
     public override Type Type => typeof(Range);
 
-    private static Expression GetOffsetAndLength(Expression range, Expression length)
+    private static MethodCallExpression GetOffsetAndLength(Expression range, Expression length)
         => Call(range, nameof(Range.GetOffsetAndLength), null, length);
 
     internal static Expression GetOffsetAndLength(Expression range, Expression length, out ParameterExpression offsetAndLength, out MemberExpression offsetField, out MemberExpression lengthField)
@@ -55,11 +56,7 @@ public sealed class RangeExpression : CustomExpression
     /// </summary>
     /// <returns>Translated expression.</returns>
     public override Expression Reduce()
-    {
-        ConstructorInfo? ctor = typeof(Range).GetConstructor([typeof(Index), typeof(Index)]);
-        Debug.Assert(ctor is not null);
-        return New(ctor, Start.Reduce(), End.Reduce());
-    }
+        => New(RangeCtor, Start.Reduce(), End.Reduce());
 
     /// <summary>
     /// Visit children expressions.

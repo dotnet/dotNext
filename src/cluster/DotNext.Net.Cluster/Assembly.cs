@@ -1,4 +1,4 @@
-﻿using System.Runtime.InteropServices;
+using System.Runtime.InteropServices;
 #if DEBUG || PUBLISH_AOT
 using System.Runtime.CompilerServices;
 

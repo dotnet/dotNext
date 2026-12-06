@@ -38,8 +38,12 @@ public static partial class Number
         /// when encoded in little-endian or big-endian format.
         /// </summary>
         /// <value>The maximum numbers bytes that can be occupied by the value of <typeparamref name="T"/>.</value>
-        public static int MaxByteCount
-            => typeof(T).IsPrimitive ? Unsafe.SizeOf<T>() : T.AllBitsSet.GetByteCount();
+        public static int MaxByteCount => get_IsBuiltInInteger<T>()
+            ? Unsafe.SizeOf<T>()
+            : T.AllBitsSet.GetByteCount();
+
+        private static bool IsBuiltInInteger
+            => typeof(T).IsPrimitive || typeof(T) == typeof(Int128) || typeof(T) == typeof(UInt128);
     }
 
     /// <summary>

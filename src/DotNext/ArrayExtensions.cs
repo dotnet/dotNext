@@ -39,5 +39,11 @@ public static class ArrayExtensions
         /// <returns><see langword="true"/>, if array is <see langword="null"/> or empty.</returns>
         public static bool IsNullOrEmpty([NotNullWhen(false)] Array? array)
             => array is null || GetLength(array) is 0;
+
+        internal static void Grow<T>(ref T[] array, int requiredIndex)
+            => Array.Resize(ref array, GetNewCapacity(array.Length, requiredIndex));
     }
+
+    private static int GetNewCapacity(int currentCapacity, int requiredIndex)
+        => (int)uint.Clamp((uint)currentCapacity << 1, (uint)requiredIndex + 1U, (uint)Array.MaxLength);
 }

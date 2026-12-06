@@ -204,4 +204,58 @@ public sealed class AsyncEventHubTests : Test
         group1 = [514, 512, 1, 0];
         Equal(group1, group2);
     }
+
+    [Fact]
+    public static void EventGroupContainsOutOfRangeReturnsFalse()
+    {
+        AsyncEventHub.EventGroup small = [0];
+        False(small.Contains(128));
+        False(small.Contains(256));
+
+        AsyncEventHub.EventGroup large = [0, 200];
+        False(large.Contains(256));
+        False(large.Contains(512));
+    }
+
+    [Fact]
+    public static void EventGroupEqualityAndHashCodeAcrossRepresentations()
+    {
+        using var hub = new AsyncEventHub(256);
+        True(hub.Pulse(1));
+
+        AsyncEventHub.EventGroup captured = hub.CaptureState();
+        AsyncEventHub.EventGroup inlined = [1];
+
+        Equal(inlined, captured);
+        Equal(inlined.GetHashCode(), captured.GetHashCode());
+    }
+
+    [Fact]
+    public static async Task MaxInlinedSizeHubWaitAndPulse()
+    {
+        using var hub = new AsyncEventHub(128);
+        var pulsed = hub.PulseAll();
+        Equal(128, pulsed.Count);
+        await hub.WaitAllAsync(TestToken);
+        await hub.WaitAnyAsync(TestToken);
+    }
+
+    [Fact]
+    public static async Task WaitAnyOutputNotPopulatedWhenCanceledOrDisposed()
+    {
+        using var hub = new AsyncEventHub(4);
+        using var cts = new CancellationTokenSource();
+        var output = new List<int>();
+
+        var waitTask = hub.WaitAnyAsync([0, 1], output, cts.Token).AsTask();
+        await cts.CancelAsync();
+        await ThrowsAnyAsync<OperationCanceledException>(() => waitTask);
+        Empty(output);
+
+        using var disposedHub = new AsyncEventHub(4);
+        var waitTask2 = disposedHub.WaitAnyAsync([0, 1], output, TestToken).AsTask();
+        disposedHub.Dispose();
+        await ThrowsAnyAsync<ObjectDisposedException>(() => waitTask2);
+        Empty(output);
+    }
 }

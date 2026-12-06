@@ -91,7 +91,7 @@ internal abstract partial class Server : Disposable, IServer
 
     private async ValueTask GetMetadataAsync(ProtocolStream protocol, CancellationToken token)
     {
-        using var buffer = MemoryAllocator(length: 512);
+        using var buffer = MemoryAllocator.AllocateAtLeast(length: 512);
         protocol.Reset();
         await protocol.WriteDictionaryAsync(localMember.Metadata, buffer.Memory, token).ConfigureAwait(false);
     }

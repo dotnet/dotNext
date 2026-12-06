@@ -9,7 +9,7 @@ partial struct MpscQueue
 {
     public abstract class Item : ISupplier<IThreadPoolWorkItem, bool>
     {
-        // null, or Command, or Sentinel.Instance
+        // null, or Item, or Sentinel.Instance
         internal object? NextInQueue;
         private volatile IThreadPoolWorkItem? notification;
 

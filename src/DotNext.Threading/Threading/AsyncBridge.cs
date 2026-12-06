@@ -1,4 +1,4 @@
-﻿using System.Diagnostics;
+using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using static System.Threading.Timeout;
 
@@ -11,7 +11,7 @@ using Tasks;
 /// </summary>
 public static partial class AsyncBridge
 {
-    private static volatile int poolSize;
+    private static int poolSize;
     private static int maxPoolSize = Environment.ProcessorCount * 2;
 
     /// <summary>

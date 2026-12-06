@@ -54,6 +54,9 @@ partial class QueuedSynchronizer
             {
                 scope = new(ref waitQueue);
                 DrainWaitQueue(ref scope);
+
+                if (IsDisposing && IsReadyToDispose)
+                    Dispose(true);
             }
             else
             {
@@ -136,8 +139,8 @@ partial class QueuedSynchronizer
             next = (current = queue.First)?.Next;
         }
 
-        public readonly void ResumeSuspendedCallers()
-            => detachedQueue.First?.Unwind();
+        public void ResumeSuspendedCallers()
+            => detachedQueue.Clear()?.Unwind();
 
         private readonly bool EndOfQueue => current is null;
 
@@ -220,6 +223,8 @@ partial class QueuedSynchronizer
 
         public void SignalAll() => SignalAllCore(Result.True);
 
+        public void SignalAll(bool result) => SignalAllCore(result ? Result.True : Result.False);
+
         private void SignalAllCore<TValue>(TValue result, out bool signaled)
             where TValue : struct, IResultMonad<bool>
         {
@@ -257,7 +262,7 @@ partial class QueuedSynchronizer
         /// <remarks>
         /// Must not be called if this object wasn't constructed with <see cref="QueuedSynchronizer.CaptureWaitQueue"/>.
         /// </remarks>
-        public readonly void Dispose()
+        public void Dispose()
         {
             queue.SyncRoot.Exit();
             ResumeSuspendedCallers();

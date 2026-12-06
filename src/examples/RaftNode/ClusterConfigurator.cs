@@ -1,4 +1,4 @@
-﻿using DotNext.Net.Cluster;
+using DotNext.Net.Cluster;
 using DotNext.Net.Cluster.Consensus.Raft;
 using System.Diagnostics;
 

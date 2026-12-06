@@ -35,7 +35,7 @@ public abstract partial class QueuedSynchronizer : Disposable
     /// <summary>
     /// Sets the expected number of concurrent flows.
     /// </summary>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="value"/> is not <see langword="null"/> and less than 1.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="value"/> is less than 1.</exception>
     /// <seealso cref="HasConcurrencyLimit"/>
     public long ConcurrencyLevel
     {

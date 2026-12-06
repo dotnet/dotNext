@@ -123,6 +123,7 @@ public abstract class BoxedValue<T> // do not add any interfaces or base types
     public abstract override string? ToString();
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    [DynamicDependency(DynamicallyAccessedMemberTypes.All, typeof(BoxedValue<>))]
     internal static ref T UnsafeUnbox(object boxedValue)
     {
         Debug.Assert(boxedValue is T);

@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
-using System.Threading.Tasks.Sources;
 
 namespace DotNext.Net.Cluster.Consensus.Raft.ReplicationUtils;
 
@@ -8,7 +7,7 @@ namespace DotNext.Net.Cluster.Consensus.Raft.ReplicationUtils;
 /// Represents the replication barrier that collects the replication results
 /// from the individual cluster members.
 /// </summary>
-internal class ReplicationBarrier : IValueTaskSource<ReplicationResult>
+internal partial class ReplicationBarrier
 {
     // This number must be reasonable to hold realistic number of cluster member responses.
     // For Raft, the typical number of nodes is 3, 5 or 7.
@@ -17,31 +16,31 @@ internal class ReplicationBarrier : IValueTaskSource<ReplicationResult>
     private readonly Lock syncRoot = new();
     private InlineArray9<MemberResult> inlineResults;
     private MemberResult[]? extraResults;
-    private int count, writePos;
+    private int writePos;
     private ReplicationState counters;
     private Status status;
-    private ManualResetValueTaskSourceCore<ReplicationResult> completion = new() { RunContinuationsAsynchronously = true };
 
-    public ValueTask<ReplicationResult> WaitAsync(int memberCount, long checkpointIndex)
+    public ValueTask<ReplicationResult> WaitAsync(int clusterSize, long checkpointIndex)
     {
-        Debug.Assert(memberCount > 0);
+        Debug.Assert(clusterSize > 0);
 
-        count = memberCount;
-        counters = new(memberCount);
+        counters = new(clusterSize);
         writePos = 0;
         Checkpoint = checkpointIndex;
 
-        if (memberCount > InlineBufferSize)
+        if (clusterSize > InlineBufferSize)
         {
-            memberCount -= InlineBufferSize;
+            clusterSize -= InlineBufferSize;
 
-            if (extraResults is null || extraResults.Length < memberCount)
-                extraResults = new MemberResult[memberCount];
+            if (extraResults is null || extraResults.Length < clusterSize)
+                extraResults = new MemberResult[clusterSize];
         }
 
         return new(this, completion.Version);
     }
-    
+
+    private int ClusterSize => counters.ClusterSize;
+
     public long Checkpoint { get; private set; }
 
     public bool IsCompleted
@@ -54,7 +53,7 @@ internal class ReplicationBarrier : IValueTaskSource<ReplicationResult>
             return result >= Status.Completed;
         }
     }
-    
+
     /// <summary>
     /// Contributes the member response to the quorum.
     /// </summary>
@@ -86,7 +85,7 @@ internal class ReplicationBarrier : IValueTaskSource<ReplicationResult>
                     status = Status.Completed;
                     writtenCount = writePos;
                     break;
-                case Status.CompletedAndConsumed when writePos == count:
+                case Status.CompletedAndConsumed when writePos == ClusterSize:
                     Reset();
                     goto reused;
                 default:
@@ -115,14 +114,14 @@ internal class ReplicationBarrier : IValueTaskSource<ReplicationResult>
     {
         Span<MemberResult> results = inlineResults;
         Span<MemberResult> extra;
-        if (count <= InlineBufferSize)
+        if (ClusterSize <= InlineBufferSize)
         {
-            results = results.Slice(0, count);
+            results = results.Slice(0, ClusterSize);
             extra = default;
         }
         else
         {
-            extra = extraResults.AsSpan(0, count - InlineBufferSize);
+            extra = extraResults.AsSpan(0, ClusterSize - InlineBufferSize);
         }
 
         results.Clear();
@@ -139,7 +138,7 @@ internal class ReplicationBarrier : IValueTaskSource<ReplicationResult>
         lock (syncRoot)
         {
             status = Status.CompletedAndConsumed;
-            canBeReused = writePos == count;
+            canBeReused = writePos == ClusterSize;
             if (canBeReused)
             {
                 Reset();
@@ -152,7 +151,7 @@ internal class ReplicationBarrier : IValueTaskSource<ReplicationResult>
 
     private ref MemberResult GetResultSlot(int index)
     {
-        Debug.Assert((uint)index < (uint)count);
+        Debug.Assert((uint)index < (uint)ClusterSize);
 
         Span<MemberResult> results;
         if (index < InlineBufferSize)
@@ -170,15 +169,6 @@ internal class ReplicationBarrier : IValueTaskSource<ReplicationResult>
 
     public ref readonly MemberResult this[int index] => ref GetResultSlot(index);
 
-    ReplicationResult IValueTaskSource<ReplicationResult>.GetResult(short token) => completion.GetResult(token);
-
-    ValueTaskSourceStatus IValueTaskSource<ReplicationResult>.GetStatus(short token)
-        => completion.GetStatus(token);
-
-    void IValueTaskSource<ReplicationResult>.OnCompleted(Action<object?> continuation, object? obj, short token,
-        ValueTaskSourceOnCompletedFlags flags)
-        => completion.OnCompleted(continuation, obj, token, flags);
-    
     private enum Status : byte
     {
         Active = 0,

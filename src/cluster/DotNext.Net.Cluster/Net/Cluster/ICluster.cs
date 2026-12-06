@@ -1,4 +1,4 @@
-﻿namespace DotNext.Net.Cluster;
+namespace DotNext.Net.Cluster;
 
 /// <summary>
 /// Represents local view of the entire cluster.

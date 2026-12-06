@@ -1,4 +1,4 @@
-﻿using System.Diagnostics.CodeAnalysis;
+using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
 using System.Threading.Channels;
 
@@ -12,9 +12,9 @@ internal sealed class PersistentChannelWriter<T> : ChannelWriter<T>, IChannelInf
     private const string StateFileName = "writer.state";
     private readonly IChannelWriter<T> writer;
     private readonly FileStreamFactory fileFactory;
+    private readonly ChannelCursor cursor;
     private AsyncLock writeLock;
     private Partition? writeTopic;
-    private ChannelCursor cursor;
 
     internal PersistentChannelWriter(IChannelWriter<T> writer, bool singleWriter, long initialSize)
     {
@@ -39,45 +39,43 @@ internal sealed class PersistentChannelWriter<T> : ChannelWriter<T>, IChannelInf
     public override bool TryWrite(T item) => false;
 
     public override ValueTask<bool> WaitToWriteAsync(CancellationToken token = default)
-        => token.IsCancellationRequested ? ValueTask.FromCanceled<bool>(token) : ValueTask.FromResult(true);
+        => token.IsCancellationRequested
+            ? ValueTask.FromCanceled<bool>(token)
+            : ValueTask.FromResult(!writer.IsCompleted);
 
     [MemberNotNull(nameof(writeTopic))]
-    private void GetOrCreatePartition() => writer.GetOrCreatePartition(ref cursor, ref writeTopic, fileFactory, false);
+    private void GetOrCreatePartition() => writer.GetOrCreatePartition(cursor, ref writeTopic, in fileFactory, false);
 
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder))]
     public override async ValueTask WriteAsync(T item, CancellationToken token)
     {
-        using (await writeLock.AcquireAsync(token).ConfigureAwait(false))
+        var scope = await writeLock.AcquireAsync(token).ConfigureAwait(false);
+        var committed = false;
+        var started = false;
+        try
         {
-            if (writer.Completion.IsCompleted)
+            if (!(started = writer.TryBeginWrite()))
                 throw new ChannelClosedException();
 
             GetOrCreatePartition();
             await writer.SerializeAsync(item, writeTopic, token).ConfigureAwait(false);
             await writeTopic.Stream.FlushAsync(token).ConfigureAwait(false);
             await cursor.AdvanceAsync(writeTopic.Stream.Position, token).ConfigureAwait(false);
+            committed = true;
         }
-
-        writer.MessageReady();
+        finally
+        {
+            scope.Dispose();
+            if (started)
+                writer.EndWrite(committed);
+        }
     }
 
-    private void Dispose(bool disposing)
+    public void Dispose()
     {
-        if (disposing)
-        {
-            writeTopic?.Dispose();
-            writeTopic = null;
-            cursor.Dispose();
-        }
-
+        writeTopic?.Dispose();
+        writeTopic = null;
+        cursor.Dispose();
         writeLock.Dispose();
     }
-
-    void IDisposable.Dispose()
-    {
-        Dispose(true);
-        GC.SuppressFinalize(this);
-    }
-
-    ~PersistentChannelWriter() => Dispose(false);
 }

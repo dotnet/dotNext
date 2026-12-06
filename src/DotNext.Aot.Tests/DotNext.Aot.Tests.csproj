@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
@@ -47,6 +47,7 @@
     <Compile Include="..\DotNext.Tests\Runtime\VariantTests.cs" Link="Runtime\VariantTests.cs" />
     <Compile Include="..\DotNext.Tests\Runtime\CompilerServices\ExecutionStackTests.cs" Link="Runtime\CompilerServices\ExecutionStackTests.cs"/>
     <Compile Include="..\DotNext.Tests\Runtime\CompilerServices\AdvancedHelpersTests.cs" Link="Runtime\CompilerServices\AdvancedHelpersTests.cs"/>
+    <Compile Include="..\DotNext.Tests\Runtime\InteropServices\OpaqueValueTests.cs" Link="Runtime\InteropServices\OpaqueValueTests.cs"/>
     <!--Raft Tests-->
     <Compile Include="..\DotNext.Tests\IO\TestTransferObject.cs" Link="IO\TestTransferObject.cs" />
     <Compile Include="..\DotNext.Tests\Net\Cluster\Consensus\Raft\RaftTest.cs" Link="Net\Cluster\Consensus\Raft\RaftTest.cs" />

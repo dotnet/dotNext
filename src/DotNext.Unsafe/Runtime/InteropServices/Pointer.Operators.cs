@@ -61,12 +61,7 @@ partial struct Pointer<T> :
     /// <param name="offset">The offset to add.</param>
     /// <returns>A new pointer that reflects the addition of offset to pointer.</returns>
     public static unsafe Pointer<T> operator +(Pointer<T> pointer, nint offset)
-    {
-        if (pointer.IsNull)
-            NullPointerException.Throw();
-
-        return new(pointer.value + offset);
-    }
+        => new(pointer.value + offset);
 
     /// <summary>
     /// Adds an offset to the value of a pointer.
@@ -77,12 +72,14 @@ partial struct Pointer<T> :
     /// <param name="pointer">The pointer to add the offset to.</param>
     /// <param name="offset">The offset to add.</param>
     /// <returns>A new pointer that reflects the addition of offset to pointer.</returns>
-    public static unsafe Pointer<T> operator checked +(Pointer<T> pointer, nint offset)
+    public static Pointer<T> operator checked +(Pointer<T> pointer, nint offset)
     {
         if (pointer.IsNull)
             NullPointerException.Throw();
 
-        return new(checked((nint)pointer.value + offset));
+        return offset >= 0
+            ? pointer.AddChecked((nuint)offset)
+            : pointer.SubChecked(unchecked((nuint)(-offset)));
     }
 
     /// <summary>
@@ -119,12 +116,7 @@ partial struct Pointer<T> :
     /// <param name="offset">The offset to subtract.</param>
     /// <returns>A new pointer that reflects the subtraction of offset from pointer.</returns>
     public static unsafe Pointer<T> operator -(Pointer<T> pointer, nint offset)
-    {
-        if (pointer.IsNull)
-            NullPointerException.Throw();
-
-        return new(pointer.value - offset);
-    }
+        => new(pointer.value - offset);
 
     /// <summary>
     /// Subtracts an offset from the value of a pointer.
@@ -140,7 +132,9 @@ partial struct Pointer<T> :
         if (pointer.IsNull)
             NullPointerException.Throw();
 
-        return new(checked(pointer.Address - offset));
+        return offset >= 0
+            ? pointer.SubChecked((nuint)offset)
+            : pointer.AddChecked(unchecked((nuint)(-offset)));
     }
 
     /// <summary>
@@ -165,7 +159,14 @@ partial struct Pointer<T> :
     /// <param name="offset">The offset to add.</param>
     /// <returns>A new pointer that reflects the addition of offset to pointer.</returns>
     public static Pointer<T> operator checked +(Pointer<T> pointer, long offset)
-        => checked(pointer + (nint)offset);
+    {
+        if (pointer.IsNull)
+            NullPointerException.Throw();
+
+        return offset >= 0L
+            ? pointer.AddChecked(checked((nuint)offset))
+            : pointer.SubChecked(checked((nuint)unchecked((ulong)-offset)));
+    }
 
     /// <summary>
     /// Subtracts an offset from the value of a pointer.
@@ -189,24 +190,13 @@ partial struct Pointer<T> :
     /// <param name="offset">The offset to subtract.</param>
     /// <returns>A new pointer that reflects the subtraction of offset from pointer.</returns>
     public static Pointer<T> operator checked -(Pointer<T> pointer, long offset)
-        => checked(pointer - (nint)offset);
-
-    /// <summary>
-    /// Adds an offset to the value of a pointer.
-    /// </summary>
-    /// <remarks>
-    /// The offset specifies number of elements of type <typeparamref name="T"/>, not bytes.
-    /// </remarks>
-    /// <param name="pointer">The pointer to add the offset to.</param>
-    /// <param name="offset">The offset to add.</param>
-    /// <returns>A new pointer that reflects the addition of offset to pointer.</returns>
-    [CLSCompliant(false)]
-    public static unsafe Pointer<T> operator +(Pointer<T> pointer, nuint offset)
     {
         if (pointer.IsNull)
             NullPointerException.Throw();
 
-        return new(pointer.value + offset);
+        return offset >= 0L
+            ? pointer.SubChecked(checked((nuint)offset))
+            : pointer.AddChecked(checked((nuint)unchecked((ulong)-offset)));
     }
 
     /// <summary>
@@ -219,12 +209,25 @@ partial struct Pointer<T> :
     /// <param name="offset">The offset to add.</param>
     /// <returns>A new pointer that reflects the addition of offset to pointer.</returns>
     [CLSCompliant(false)]
-    public static unsafe Pointer<T> operator checked +(Pointer<T> pointer, nuint offset)
+    public static unsafe Pointer<T> operator +(Pointer<T> pointer, nuint offset)
+        => new(pointer.value + offset);
+
+    /// <summary>
+    /// Adds an offset to the value of a pointer.
+    /// </summary>
+    /// <remarks>
+    /// The offset specifies number of elements of type <typeparamref name="T"/>, not bytes.
+    /// </remarks>
+    /// <param name="pointer">The pointer to add the offset to.</param>
+    /// <param name="offset">The offset to add.</param>
+    /// <returns>A new pointer that reflects the addition of offset to pointer.</returns>
+    [CLSCompliant(false)]
+    public static Pointer<T> operator checked +(Pointer<T> pointer, nuint offset)
     {
         if (pointer.IsNull)
             NullPointerException.Throw();
 
-        return new(checked((nuint)pointer.value + offset));
+        return pointer.AddChecked(offset);
     }
 
     /// <summary>
@@ -238,12 +241,7 @@ partial struct Pointer<T> :
     /// <returns>A new pointer that reflects the subtraction of offset from pointer.</returns>
     [CLSCompliant(false)]
     public static unsafe Pointer<T> operator -(Pointer<T> pointer, nuint offset)
-    {
-        if (pointer.IsNull)
-            NullPointerException.Throw();
-
-        return new(pointer.value - offset);
-    }
+        => new(pointer.value - offset);
 
     /// <summary>
     /// Subtracts an offset from the value of a pointer.
@@ -255,12 +253,26 @@ partial struct Pointer<T> :
     /// <param name="offset">The offset to subtract.</param>
     /// <returns>A new pointer that reflects the subtraction of offset from pointer.</returns>
     [CLSCompliant(false)]
-    public static unsafe Pointer<T> operator checked -(Pointer<T> pointer, nuint offset)
+    public static Pointer<T> operator checked -(Pointer<T> pointer, nuint offset)
     {
         if (pointer.IsNull)
             NullPointerException.Throw();
 
-        return new(checked((nuint)pointer.value - offset));
+        return pointer.SubChecked(offset);
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private unsafe Pointer<T> AddChecked(nuint offset)
+    {
+        var byteOffset = checked(offset * (uint)sizeof(T));
+        return new(checked(UnsignedAddress + byteOffset));
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private unsafe Pointer<T> SubChecked(nuint offset)
+    {
+        var byteOffset = checked(offset * (uint)sizeof(T));
+        return new(checked(UnsignedAddress - byteOffset));
     }
 
     /// <summary>
@@ -374,7 +386,7 @@ partial struct Pointer<T> :
     /// </summary>
     /// <param name="ptr">The pointer to be converted.</param>
     [CLSCompliant(false)]
-    public static unsafe implicit operator nuint(Pointer<T> ptr) => (nuint)ptr.value;
+    public static implicit operator nuint(Pointer<T> ptr) => ptr.UnsignedAddress;
     
     /// <summary>
     /// Obtains pointer to the memory represented by given memory handle.

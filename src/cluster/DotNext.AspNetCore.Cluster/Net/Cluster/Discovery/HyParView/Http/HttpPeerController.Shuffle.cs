@@ -34,10 +34,10 @@ internal partial class HttpPeerController
         response.StatusCode = StatusCodes.Status204NoContent;
     }
 
-    private static IReadOnlySet<EndPoint> DeserializeShuffleReply(ref SequenceReader reader)
+    private IReadOnlySet<EndPoint> DeserializeShuffleReply(ref SequenceReader reader)
     {
         var count = reader.ReadLittleEndian<int>();
-        var result = new HashSet<EndPoint>(count);
+        var result = new HashSet<EndPoint>(count, PeerComparer);
 
         while (count-- > 0)
             result.Add(reader.ReadEndPoint());
@@ -46,13 +46,13 @@ internal partial class HttpPeerController
         return result;
     }
 
-    private static IReadOnlySet<EndPoint> DeserializeShuffleReply(ReadOnlyMemory<byte> buffer)
+    private IReadOnlySet<EndPoint> DeserializeShuffleReply(ReadOnlyMemory<byte> buffer)
     {
         var reader = new SequenceReader(buffer);
         return DeserializeShuffleReply(ref reader);
     }
 
-    private static IReadOnlySet<EndPoint> DeserializeShuffleReply(ReadOnlySequence<byte> buffer, out SequencePosition position)
+    private IReadOnlySet<EndPoint> DeserializeShuffleReply(ReadOnlySequence<byte> buffer, out SequencePosition position)
     {
         var reader = new SequenceReader(buffer);
         var result = DeserializeShuffleReply(ref reader);
@@ -113,14 +113,14 @@ internal partial class HttpPeerController
         response.StatusCode = StatusCodes.Status204NoContent;
     }
 
-    private static (EndPoint, EndPoint, int, IReadOnlySet<EndPoint>) DeserializeShuffleRequest(ref SequenceReader reader)
+    private (EndPoint, EndPoint, int, IReadOnlySet<EndPoint>) DeserializeShuffleRequest(ref SequenceReader reader)
     {
         var sender = reader.ReadEndPoint();
         var origin = reader.ReadEndPoint();
         var timeToLive = reader.ReadLittleEndian<int>();
 
         var count = reader.ReadLittleEndian<int>();
-        var peers = new HashSet<EndPoint>(count);
+        var peers = new HashSet<EndPoint>(count, PeerComparer);
 
         while (count-- > 0)
             peers.Add(reader.ReadEndPoint());
@@ -129,13 +129,13 @@ internal partial class HttpPeerController
         return (sender, origin, timeToLive, peers);
     }
 
-    private static (EndPoint, EndPoint, int, IReadOnlySet<EndPoint>) DeserializeShuffleRequest(ReadOnlyMemory<byte> buffer)
+    private (EndPoint, EndPoint, int, IReadOnlySet<EndPoint>) DeserializeShuffleRequest(ReadOnlyMemory<byte> buffer)
     {
         var reader = new SequenceReader(buffer);
         return DeserializeShuffleRequest(ref reader);
     }
 
-    private static (EndPoint, EndPoint, int, IReadOnlySet<EndPoint>) DeserializeShuffleRequest(ReadOnlySequence<byte> buffer, out SequencePosition position)
+    private (EndPoint, EndPoint, int, IReadOnlySet<EndPoint>) DeserializeShuffleRequest(ReadOnlySequence<byte> buffer, out SequencePosition position)
     {
         var reader = new SequenceReader(buffer);
         var result = DeserializeShuffleRequest(ref reader);

@@ -4,6 +4,8 @@ using System.Reflection;
 
 namespace DotNext.Linq.Expressions;
 
+using static Reflection.TypeExtensions;
+
 /// <summary>
 /// Represents unsigned right shift expression.
 /// </summary>
@@ -20,25 +22,42 @@ public sealed class UnsignedRightShiftExpression : CustomExpression
     /// <exception cref="ArgumentException"><paramref name="expr"/> doesn't support unsigned right shift operator.</exception>
     public UnsignedRightShiftExpression(Expression expr, Expression shiftAmount)
     {
+        ArgumentNullException.ThrowIfNull(expr);
+        ArgumentNullException.ThrowIfNull(shiftAmount);
+
         Left = expr;
         Right = shiftAmount;
 
-        var shiftOperatorInterface = typeof(IShiftOperators<,,>).MakeGenericType(expr.Type, shiftAmount.Type, expr.Type);
-        if (shiftOperatorInterface.IsAssignableFrom(expr.Type))
+        if (expr.Type is { IsPointer: false, IsByRefLike: false, IsInterface: false, IsVoid: false }
+            && shiftAmount.Type is { IsPointer: false, IsByRefLike: false, IsVoid: false })
         {
-            var map = expr.Type.GetInterfaceMap(shiftOperatorInterface);
-            var index = Array.FindIndex(map.InterfaceMethods, static candidate => candidate.Name is SpecialName);
-            if (index >= 0)
+            foreach (var iface in expr.Type.GetInterfaces())
             {
-                Method = map.TargetMethods[index];
-                return;
+                if (iface is { IsConstructedGenericType: true }
+                    && iface.GetGenericTypeDefinition() == typeof(IShiftOperators<,,>)
+                    && iface.GetGenericArguments() is [var self, var other, var result]
+                    && self == expr.Type && other == shiftAmount.Type && result == expr.Type)
+                {
+                    var map = expr.Type.GetInterfaceMap(iface);
+                    var index = Array.FindIndex(map.InterfaceMethods, static candidate => candidate.Name is SpecialName);
+                    if (index >= 0)
+                    {
+                        Method = map.TargetMethods[index];
+                        return;
+                    }
+                }
             }
         }
 
-        Method = expr.GetType().GetMethod(SpecialName, Flags, null, [], null) is { IsSpecialName: true } method
+        Method = expr.Type.GetMethod(SpecialName, Flags, null, [expr.Type, shiftAmount.Type], null) is { IsSpecialName: true } method
             ? method
             : throw new ArgumentException(ExceptionMessages.InterfaceNotImplemented(expr.Type, typeof(IShiftOperators<,,>)), nameof(expr));
     }
+
+    /// <summary>
+    /// Gets the type of this expression.
+    /// </summary>
+    public override Type Type => Method.ReturnType;
 
     /// <summary>
     /// Represents a method that implements unsigned right shift.

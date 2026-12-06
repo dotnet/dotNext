@@ -7,6 +7,7 @@ namespace DotNext.Buffers;
 
 using Runtime;
 using Runtime.CompilerServices;
+using static Runtime.ExceptionServices.ExceptionExtensions;
 
 /// <summary>
 /// Represents unified representation of the memory rented using various
@@ -272,6 +273,16 @@ public partial struct MemoryOwner<T> : IMemoryOwner<T>, ISupplier<Memory<T>>, IS
             ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual((uint)index, (uint)length, nameof(index));
 
             return ref Unsafe.Add(ref DataRef, index);
+        }
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal void EnsureAtLeastLength(int value)
+    {
+        if (length < value)
+        {
+            Dispose();
+            InsufficientMemoryException.Throw();
         }
     }
 

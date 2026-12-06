@@ -45,11 +45,11 @@ internal static class ExceptionMessages
 
     internal static string InvalidRethrow => (string)Resources.Get();
 
-    internal static string TypeExpected(Type type)
+    internal static string ExpressionTypeExpected(Type type)
         => Resources.Get().Format(type.FullName);
 
-    internal static string TypeExpected<T>()
-        => TypeExpected(typeof(T));
+    internal static string ExpressionTypeExpected<T>()
+        => ExpressionTypeExpected(typeof(T));
 
     internal static string InvalidFragmentRendering => (string)Resources.Get();
 
@@ -71,4 +71,6 @@ internal static class ExceptionMessages
     internal static string VariableNameIsNullOrEmpty => (string)Resources.Get();
 
     internal static string RecordTypeExpected(Type type) => Resources.Get().Format(type);
+
+    internal static string ReferenceTypeExpected(Type type) => Resources.Get().Format(type.FullName);
 }

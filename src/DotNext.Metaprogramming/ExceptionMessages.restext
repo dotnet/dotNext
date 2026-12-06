@@ -1,4 +1,4 @@
-﻿AbstractDelegate=Delegate type should not be abstract
+AbstractDelegate=Delegate type should not be abstract
 MissingGetAwaiterMethod=Type {0} should have GetAwaiter() instance public method
 MissingGetResultMethod=Type {0} should have GetResult() instance public method
 InterfaceNotImplemented=Type {0} doesn't implement interface {1}
@@ -26,3 +26,4 @@ CollectionExpected=Type {0} should have Length/Count property, indexer or Slice 
 AsyncEnumerableExpected=Collection expression doesn't implement IAsyncEnumerable<T>
 VariableNameIsNullOrEmpty=Local variable must have a name
 RecordTypeExpected=Type {0} is not a record type
+ReferenceTypeExpected=Type {0} is not a reference type

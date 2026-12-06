@@ -8,18 +8,26 @@ internal static class BufferReader
     {
         internal SequencePosition Append(in ReadOnlySequence<byte> input)
         {
-            var position = input.Start;
-            for (int consumedBytes, remainingBytes;
-                 (remainingBytes = parser.RemainingBytes) > 0
-                 && input.TryGet(ref position, out var block, advance: false) && !block.IsEmpty;
-                 position = input.GetPosition(consumedBytes, position))
+            SequencePosition position = input.Start, next;
+            for (int remainingBytes; (remainingBytes = parser.RemainingBytes) > 0; position = next)
             {
-                block %= remainingBytes;
-                parser.Apply(block.Span);
-                consumedBytes = block.Length;
+                next = position;
+                if (!input.TryGet(ref next, out var block, advance: true))
+                    break;
+
+                if (block.Length > remainingBytes)
+                {
+                    parser.Apply(block.Span.Slice(0, remainingBytes));
+                    next = input.GetPosition(remainingBytes, position);
+                }
+                else if (!block.IsEmpty)
+                {
+                    parser.Apply(block.Span);
+                }
             }
 
-            return position;
+            // TryGet sets position to default after the last segment; preserve input.End for callers
+            return position.GetObject() is null ? input.End : position;
         }
 
         internal void EndOfStream()

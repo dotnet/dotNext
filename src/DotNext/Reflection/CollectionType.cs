@@ -24,6 +24,12 @@ public static class CollectionType
     /// <returns>Type of items in the collection; or <see langword="null"/> if <paramref name="collectionType"/> is not a generic collection.</returns>
     public static Type? GetItemType([DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.Interfaces | DynamicallyAccessedMemberTypes.PublicMethods)] this Type collectionType, out Type? enumerableInterface)
     {
+        if (collectionType.IsArray)
+        {
+            enumerableInterface = collectionType.FindGenericInstance(typeof(IEnumerable<>)) ?? typeof(IEnumerable);
+            return collectionType.GetElementType();
+        }
+
         enumerableInterface = collectionType.FindGenericInstance(typeof(IEnumerable<>));
         if (enumerableInterface is not null)
             return enumerableInterface.GetGenericArguments()[0];
@@ -57,7 +63,7 @@ public static class CollectionType
         /// Obtains type of items in the collection type.
         /// </summary>
         /// <value>Type of items in the collection; or <see langword="null"/> if <paramref name="collectionType"/> is not a generic collection.</value>
-        public Type? ItemType => collectionType.GetItemType(out _);
+        public Type? ItemType => collectionType.IsArray ? collectionType.GetElementType() : collectionType.GetItemType(out _);
     }
 
     /// <summary>

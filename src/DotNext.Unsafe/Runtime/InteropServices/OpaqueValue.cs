@@ -31,6 +31,10 @@ public readonly record struct OpaqueValue<T> : IDisposable
     /// <summary>
     /// Creates a copy of the value or reference and makes it available from within the unmanaged code.
     /// </summary>
+    /// <remarks>
+    /// When <typeparamref name="T"/> is <see cref="GCHandle"/> or a pointer type such as <see cref="Pointer{T}"/>,
+    /// this constructor wraps the existing handle or address without taking ownership of its lifetime.
+    /// </remarks>
     /// <param name="value">The value that can be accessed from the unmanaged code.</param>
     public OpaqueValue(T? value)
     {
@@ -69,8 +73,14 @@ public readonly record struct OpaqueValue<T> : IDisposable
     /// <summary>
     /// Returns the cleanup action of the <see cref="CallConvCdecl"/> calling convention that releases the opaque value.
     /// </summary>
+    /// <remarks>
+    /// The returned callback has the same effect as <see cref="Dispose"/> method.
+    /// </remarks>
     /// <param name="opaque">The opaque value.</param>
-    /// <returns>The cleanup action that can be called from the unmanaged code.</returns>
+    /// <returns>
+    /// The cleanup action that can be called from the unmanaged code; or <see langword="null"/> if <paramref name="opaque"/>
+    /// is unallocated or does not own its underlying storage.
+    /// </returns>
     [CLSCompliant(false)]
     public static unsafe explicit operator delegate*unmanaged[Cdecl]<nint, void>(OpaqueValue<T> opaque)
         => (delegate*unmanaged[Cdecl]<nint, void>)opaque.GetCleaner<CallConvCdecl, OpaqueValueCleaner>();
@@ -78,8 +88,14 @@ public readonly record struct OpaqueValue<T> : IDisposable
     /// <summary>
     /// Returns the cleanup action of the <see cref="CallConvStdcall"/> calling convention that releases the opaque value.
     /// </summary>
+    /// <remarks>
+    /// The returned callback has the same effect as <see cref="Dispose"/> method.
+    /// </remarks>
     /// <param name="opaque">The opaque value.</param>
-    /// <returns>The cleanup action that can be called from the unmanaged code.</returns>
+    /// <returns>
+    /// The cleanup action that can be called from the unmanaged code; or <see langword="null"/> if <paramref name="opaque"/>
+    /// is unallocated or does not own its underlying storage.
+    /// </returns>
     [CLSCompliant(false)]
     public static unsafe explicit operator delegate*unmanaged[Stdcall]<nint, void>(OpaqueValue<T> opaque)
         => (delegate*unmanaged[Stdcall]<nint, void>)opaque.GetCleaner<CallConvStdcall, OpaqueValueCleaner>();
@@ -91,7 +107,10 @@ public readonly record struct OpaqueValue<T> : IDisposable
     /// The returned callback has the same effect as <see cref="Dispose"/> method.
     /// </remarks>
     /// <param name="opaque">The opaque value.</param>
-    /// <returns>The cleanup action that can be called from the unmanaged code.</returns>
+    /// <returns>
+    /// The cleanup action that can be called from the unmanaged code; or <see langword="null"/> if <paramref name="opaque"/>
+    /// is unallocated or does not own its underlying storage.
+    /// </returns>
     [CLSCompliant(false)]
     public static unsafe explicit operator delegate*unmanaged<nint, void>(OpaqueValue<T> opaque)
         => (delegate*unmanaged<nint, void>)opaque.GetCleaner<CallConvAuto, OpaqueValueCleaner>();
@@ -100,7 +119,7 @@ public readonly record struct OpaqueValue<T> : IDisposable
 
     private unsafe void* GetCleaner<TConvention, TCleaner>()
         where TConvention : class, new()
-        where TCleaner : struct, ICleaner<TConvention>, allows ref struct
+        where TCleaner : struct, ICleaner<TConvention>
     {
         if (IsNotAllocated)
             return null;
@@ -118,7 +137,8 @@ public readonly record struct OpaqueValue<T> : IDisposable
     /// Releases the underlying storage for the value.
     /// </summary>
     /// <remarks>
-    /// This method is not idempotent and should not be called twice.
+    /// This method is not idempotent and should not be called twice. It has no effect if the opaque value is unallocated
+    /// or does not own its underlying storage (such as <see cref="GCHandle"/> or pointer types).
     /// </remarks>
     public void Dispose()
     {
@@ -141,7 +161,7 @@ public readonly record struct OpaqueValue<T> : IDisposable
     }
 
     /// <inheritdoc/>
-    public override string ToString() => handle.ToString();
+    public override string ToString() => ((nuint)handle).ToString("X");
 }
 
 /// <summary>
@@ -159,6 +179,9 @@ public static class OpaqueValueType
         /// <summary>
         /// Gets mutable reference to the value.
         /// </summary>
+        /// <exception cref="NotSupportedException">
+        /// <typeparamref name="T"/> is <see cref="GCHandle"/> or a pointer type such as <see cref="Pointer{T}"/>.
+        /// </exception>
         public unsafe ref T Value
         {
             get
@@ -211,13 +234,24 @@ public static class OpaqueReferenceType
         /// Gets or sets the value of the reference type.
         /// </summary>
         /// <value>The extracted value; or <see langword="null"/> if <paramref name="opaque"/> is not allocated.</value>
+        /// <exception cref="ArgumentNullException"><paramref name="value"/> is <see langword="null"/>.</exception>
+        /// <exception cref="InvalidOperationException"><paramref name="opaque"/> is not allocated.</exception>
         [DisallowNull]
         public T? Value
         {
             get => GCHandle<object>.FromIntPtr(opaque.handle) is { IsAllocated: true, Target: T target }
                 ? target
                 : null;
-            set => GCHandle<object>.FromIntPtr(opaque.handle).Target = value ?? throw new ArgumentNullException(nameof(value));
+            set
+            {
+                ArgumentNullException.ThrowIfNull(value);
+
+                var handle = GCHandle<object>.FromIntPtr(opaque.handle);
+                if (!handle.IsAllocated)
+                    throw new InvalidOperationException();
+
+                handle.Target = value;
+            }
         }
     }
 
@@ -228,14 +262,20 @@ public static class OpaqueReferenceType
     extension(OpaqueValue<GCHandle> opaque)
     {
         /// <summary>
-        /// Gets the referenced value.
+        /// Gets or sets the referenced value.
         /// </summary>
+        /// <value>The referenced object; or <see langword="null"/> if <paramref name="opaque"/> is not allocated.</value>
+        /// <exception cref="InvalidOperationException"><paramref name="opaque"/> is not allocated.</exception>
         public object? Value
         {
-            get => opaque.AsHandle().Target;
+            get => opaque.handle is not 0 && opaque.AsHandle() is { IsAllocated: true, Target: var target }
+                ? target
+                : null;
             set
             {
-                var handle = opaque.AsHandle();
+                if (opaque.handle is 0 || opaque.AsHandle() is not { IsAllocated: true } handle)
+                    throw new InvalidOperationException();
+
                 handle.Target = value;
             }
         }
@@ -278,7 +318,7 @@ internal unsafe interface ICleaner<TConvention> : ICleaner
     public new static abstract void* FreeAligned { get; }
 }
 
-file readonly unsafe ref struct OpaqueValueCleaner : ICleaner<CallConvCdecl>, ICleaner<CallConvStdcall>, ICleaner<CallConvAuto>
+file readonly unsafe struct OpaqueValueCleaner : ICleaner<CallConvCdecl>, ICleaner<CallConvStdcall>, ICleaner<CallConvAuto>
 {
     static void* ICleaner<CallConvCdecl>.FreeRef
     {

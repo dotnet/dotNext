@@ -180,14 +180,54 @@ public sealed class AtomicContainerTests : Test
     {
         var atomic = new Atomic<long>();
         False(atomic.IsWriteLockHeld);
-        using (var scope = atomic.EnterLock())
+        var scope = atomic.EnterLock();
+        try
         {
             True(atomic.IsWriteLockHeld);
+            True(scope.IsValid);
             scope.Value = 42L;
+        }
+        finally
+        {
+            scope.Dispose();
+        }
+
+        False(scope.IsValid);
+        False(atomic.IsWriteLockHeld);
+        Equal(42L, atomic.Value);
+    }
+
+    [Fact]
+    public static void WriteLockScopeDoubleDispose()
+    {
+        var atomic = new Atomic<long>();
+        var scope1 = atomic.EnterLock();
+        var scope1Copy = scope1;
+        True(scope1.IsValid);
+        True(scope1Copy.IsValid);
+        scope1.Value = 42L;
+        scope1Copy.Dispose();
+        False(scope1.IsValid);
+        False(scope1Copy.IsValid);
+        False(atomic.IsWriteLockHeld);
+
+        using (var scope2 = atomic.EnterLock())
+        {
+            True(atomic.IsWriteLockHeld);
+            True(scope2.IsValid);
+            False(scope1.IsValid);
+            scope1.Dispose();
+            True(atomic.IsWriteLockHeld);
+            True(scope2.IsValid);
+            scope2.Value = 43L;
         }
 
         False(atomic.IsWriteLockHeld);
-        Equal(42L, atomic.Value);
+        Equal(43L, atomic.Value);
+
+        Atomic<long>.WriteLockScope empty = default;
+        False(empty.IsValid);
+        empty.Dispose();
     }
 
     [Fact]

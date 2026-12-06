@@ -37,7 +37,7 @@ public struct UnmanagedMemory<T>() : IUnmanagedMemory
     /// </summary>
     public void Dispose()
     {
-        Pointer<T>.Free(Pointer);
+        Pointer.Free();
         this = default;
     }
 

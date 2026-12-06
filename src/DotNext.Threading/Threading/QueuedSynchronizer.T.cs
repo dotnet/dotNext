@@ -233,21 +233,32 @@ public abstract class QueuedSynchronizer<TContext> : QueuedSynchronizer
         where T : struct, IEquatable<T>
         where TBuilder : struct, ITaskBuilder<T>, allows ref struct
     {
-        bool acquired;
-        if (builder.IsCompleted)
+        try
         {
-            // nothing to do
-        }
-        else if (!(acquired = TryAcquireCore(context)) && GetAcquisitionException(context) is { } factory)
-        {
-            factory.As<ITaskBuilderConsumer>().Complete(ref builder);
-        }
-        else if (Acquire<T, TBuilder, WaitNode>(ref builder, acquired) is { } node)
-        {
-            node.Context = context;
-        }
+            bool acquired;
+            if (builder.IsCompleted)
+            {
+                // nothing to do
+            }
+            else if (IsDisposingOrDisposed)
+            {
+                builder.CompleteAsDisposed(GetType().Name);
+            }
+            else if (!(acquired = TryAcquireCore(context)) && GetAcquisitionException(context) is { } factory)
+            {
+                factory.As<ITaskBuilderConsumer>().Complete(ref builder);
+            }
+            else if (Acquire<T, TBuilder, WaitNode>(ref builder, acquired) is { } node)
+            {
+                node.Context = context;
+            }
 
-        return builder.Build();
+            return builder.Build();
+        }
+        finally
+        {
+            builder.Dispose();
+        }
     }
 
     private bool TryAcquireCore(TContext context)

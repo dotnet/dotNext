@@ -56,4 +56,6 @@ internal static class ExceptionMessages
     internal static string MissingWalPage(uint pageIndex) => Resources.Get().Format(pageIndex);
 
     internal static string StateMachineIsNotRestored => (string)Resources.Get();
+
+    internal static string InvalidEntryTerm(long actualTerm, long expectedTerm) => Resources.Get().Format(actualTerm, expectedTerm);
 }

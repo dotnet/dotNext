@@ -1,4 +1,4 @@
-﻿using System.Diagnostics;
+using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
@@ -219,7 +219,7 @@ public class AsyncSharedLock : QueuedSynchronizer, IAsyncDisposable
                 : remainingLocks + 1L;
         }
 
-        internal readonly bool IsStrongLockHeld => remainingLocks < 0L;
+        internal readonly bool IsStrongLockHeld => RemainingLocks < 0L;
 
         internal readonly bool IsStrongLockAllowed => remainingLocks == Threshold;
 

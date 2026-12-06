@@ -44,7 +44,8 @@ public ref struct BufferWriterSlimEncodingInterpolatedStringHandler : IInterpola
         this.buffer = buffer;
         this.provider = provider;
         
-        writer.InternalGetSpan(IInterpolatedStringHandler.EstimateUtf8BufferSize(literalLength, formattedCount));
+        if (!writer.IsBounded)
+            writer.InternalGetSpan(IInterpolatedStringHandler.EstimateUtf8BufferSize(literalLength, formattedCount));
     }
 
     /// <summary>
@@ -64,12 +65,12 @@ public ref struct BufferWriterSlimEncodingInterpolatedStringHandler : IInterpola
     /// <typeparam name="T">The type of the value to write.</typeparam>
     /// <param name="value">The value to write.</param>
     /// <param name="format">The format string.</param>
-    public void AppendFormatted<T>(T value, string? format)
+    public void AppendFormatted<T>(T value, string? format = null)
         => count += IInterpolatedStringHandler.AppendFormatted(
+            value,
             writer,
             encoder,
             buffer,
-            value,
             format,
             provider);
 
@@ -78,7 +79,7 @@ public ref struct BufferWriterSlimEncodingInterpolatedStringHandler : IInterpola
     /// </summary>
     /// <param name="value">The span to write.</param>
     public void AppendFormatted(scoped ReadOnlySpan<char> value)
-        => count += IInterpolatedStringHandler.AppendFormatted(writer, encoder, value);
+        => count += IInterpolatedStringHandler.AppendFormatted(value, writer, encoder);
 
     /// <summary>
     /// Writes the specified string of chars to the handler.
@@ -103,10 +104,10 @@ public ref struct BufferWriterSlimEncodingInterpolatedStringHandler : IInterpola
     /// <param name="format">The format string.</param>
     public void AppendFormatted<T>(T value, int alignment, string? format = null)
         => count += IInterpolatedStringHandler.AppendFormatted(
+            value,
             writer,
             encoder,
             buffer,
-            value,
             alignment,
             format,
             provider);

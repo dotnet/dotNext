@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Numerics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using System.Runtime.Intrinsics;
 using System.Runtime.Intrinsics.X86;
 
 namespace DotNext.Numerics;
@@ -39,7 +40,7 @@ public static partial class Number
         /// <param name="position">The position of the bit within the receiver.</param>
         /// <returns><see langword="true"/> if the bit at <paramref name="position"/> is set; otherwise, <see langword="false"/>.</returns>
         /// <exception cref="ArgumentOutOfRangeException"><paramref name="position"/> is negative.</exception>
-        public bool IsBitSet(int position)
+        public bool IsBitSet(int position) // TODO: Migrate to extension indexer
         {
             ArgumentOutOfRangeException.ThrowIfNegative(position);
 
@@ -70,27 +71,35 @@ public static partial class Number
         /// <returns>A value of type <typeparamref name="T"/> restored from the vector of bits.</returns>
         public static unsafe T FromBits(ReadOnlySpan<bool> bits)
         {
-            var sizeInBits = sizeof(T) * 8;
+            var sizeInBits = get_MaxByteCount<T>() * 8;
 
-            if (Bmi2.X64.IsSupported && sizeInBits <= bits.Length)
-                return UsingBmi2(ref Unsafe.As<bool, byte>(ref MemoryMarshal.GetReference(bits)));
-            
-            if (Vector.IsHardwareAccelerated && Vector<byte>.Count >= 8 && sizeInBits <= bits.Length)
-                return Vectorized(ref Unsafe.As<bool, byte>(ref MemoryMarshal.GetReference(bits)));
+            if (BitConverter.IsLittleEndian && get_IsBuiltInInteger<T>() && sizeInBits <= bits.Length)
+            {
+                if (Vector128.IsHardwareAccelerated)
+                    return Vectorized(ref Unsafe.As<bool, byte>(ref MemoryMarshal.GetReference(bits)));
 
-            return SoftwareFallback(bits);
-            
+                if (Bmi2.X64.IsSupported)
+                    return UsingBmi2(ref Unsafe.As<bool, byte>(ref MemoryMarshal.GetReference(bits)));
+            }
+
+            return SoftwareFallback(bits % sizeInBits);
+
             static T UsingBmi2(ref byte bits)
             {
                 Debug.Assert(Bmi2.X64.IsSupported);
+                Debug.Assert(BitConverter.IsLittleEndian);
+
+                const ulong nonZeroHighBitsMask = 0x7F7F_7F7F_7F7F_7F7FUL;
+                const ulong msbMask = 0x8080_8080_8080_8080UL;
 
                 var result = T.Zero;
 
                 for (var i = 0; i < sizeof(T); i++)
                 {
-                    var data = Unsafe.ReadUnaligned<ulong>(in Unsafe.Add(ref bits, i * sizeof(ulong)));
-                    var octet = Bmi2.X64.ParallelBitExtract(data, ExtractDepositBitMask);
-                    result |= T.CreateTruncating(octet) << (i * sizeof(ulong));
+                    var data = Unsafe.ReadUnaligned<ulong>(in Unsafe.Add(ref bits, i * 8));
+                    var normalized = ((data & nonZeroHighBitsMask) + nonZeroHighBitsMask) | data;
+                    var octet = Bmi2.X64.ParallelBitExtract(normalized, msbMask);
+                    result |= T.CreateTruncating(octet) << (i * 8);
                 }
 
                 return result;
@@ -98,17 +107,35 @@ public static partial class Number
 
             static T Vectorized(ref byte bits)
             {
-                Debug.Assert(Vector.IsHardwareAccelerated);
+                Debug.Assert(Vector128.IsHardwareAccelerated);
+                Debug.Assert(BitConverter.IsLittleEndian);
 
                 var result = T.Zero;
-                var bitMask = Vector.CreateScalar(VectorBitMask);
+                var bitIndex = 0;
+                var sizeInBits = sizeof(T) * 8;
 
-                for (var i = 0; i < sizeof(T); i++)
+                if (Vector256.IsHardwareAccelerated)
                 {
-                    var data = Vector.CreateScalar(Unsafe.ReadUnaligned<ulong>(in Unsafe.Add(ref bits, i * sizeof(ulong))));
-                    var vec = Vector.AsVectorByte(bitMask) * Vector.AsVectorByte(data);
-                    var octet = Vector.Sum(vec);
-                    result |= T.CreateTruncating(octet) << (i * sizeof(ulong));
+                    for (; bitIndex + Vector256<byte>.Count <= sizeInBits; bitIndex += Vector256<byte>.Count)
+                    {
+                        var data = Vector256.LoadUnsafe(in Unsafe.Add(ref bits, bitIndex));
+                        var mask = (~Vector256.Equals(data, Vector256<byte>.Zero)).ExtractMostSignificantBits();
+                        result |= T.CreateTruncating(mask) << bitIndex;
+                    }
+                }
+
+                for (; bitIndex + Vector128<byte>.Count <= sizeInBits; bitIndex += Vector128<byte>.Count)
+                {
+                    var data = Vector128.LoadUnsafe(in Unsafe.Add(ref bits, bitIndex));
+                    var mask = (~Vector128.Equals(data, Vector128<byte>.Zero)).ExtractMostSignificantBits();
+                    result |= T.CreateTruncating(mask) << bitIndex;
+                }
+
+                for (; bitIndex < sizeInBits; bitIndex += 8)
+                {
+                    var data = Vector128.CreateScalar(Unsafe.ReadUnaligned<ulong>(in Unsafe.Add(ref bits, bitIndex))).AsByte();
+                    var octet = (~Vector128.Equals(data, Vector128<byte>.Zero)).ExtractMostSignificantBits();
+                    result |= T.CreateTruncating(octet) << bitIndex;
                 }
 
                 return result;
@@ -117,7 +144,7 @@ public static partial class Number
             static T SoftwareFallback(ReadOnlySpan<bool> bits)
             {
                 var result = T.Zero;
-                
+
                 for (var position = 0; position < bits.Length; position++)
                 {
                     if (bits[position])
@@ -132,46 +159,51 @@ public static partial class Number
         /// Converts a value to a set of bits.
         /// </summary>
         /// <param name="bits">A buffer to be modified.</param>
-        /// <exception cref="ArgumentOutOfRangeException"><paramref name="bits"/> has not enough length.</exception>
         public unsafe void GetBits(Span<bool> bits)
         {
-            var sizeInBits = sizeof(T) * 8;
+            var sizeInBits = get_MaxByteCount<T>() * 8;
 
-            if (Bmi2.X64.IsSupported && sizeInBits <= bits.Length)
+            if (BitConverter.IsLittleEndian && get_IsBuiltInInteger<T>() && sizeInBits <= bits.Length)
             {
-                UsingBmi2(ref Unsafe.As<T, byte>(ref number),
-                    (uint)sizeof(T),
-                    ref Unsafe.As<bool, byte>(ref MemoryMarshal.GetReference(bits)));
+                if (Bmi2.X64.IsSupported)
+                {
+                    UsingBmi2(ref Unsafe.As<T, byte>(ref number),
+                        (uint)sizeof(T),
+                        ref Unsafe.As<bool, byte>(ref MemoryMarshal.GetReference(bits)));
+                    return;
+                }
+
+                if (Vector.IsHardwareAccelerated && Vector<byte>.Count >= 8)
+                {
+                    Vectorized(ref Unsafe.As<T, byte>(ref number),
+                        (uint)sizeof(T),
+                        ref Unsafe.As<bool, byte>(ref MemoryMarshal.GetReference(bits)));
+                    return;
+                }
             }
-            else if (Vector.IsHardwareAccelerated && Vector<byte>.Count >= 8 && sizeInBits <= bits.Length)
-            {
-                Vectorized(ref Unsafe.As<T, byte>(ref number),
-                    (uint)sizeof(T),
-                    ref Unsafe.As<bool, byte>(ref MemoryMarshal.GetReference(bits)));
-            }
-            else
-            {
-                SoftwareFallback(number, bits % sizeInBits);
-            }
+
+            SoftwareFallback(number, bits % sizeInBits);
 
             static void UsingBmi2(ref byte bytes, nuint length, ref byte bits)
             {
                 Debug.Assert(Bmi2.X64.IsSupported);
+                Debug.Assert(BitConverter.IsLittleEndian);
 
                 for (nuint i = 0; i < length; i++)
                 {
                     ulong inputByte = Unsafe.Add(ref bytes, i);
                     var bitVector = Bmi2.X64.ParallelBitDeposit(inputByte, ExtractDepositBitMask);
-                    Unsafe.WriteUnaligned(ref Unsafe.Add(ref bits, i * sizeof(ulong)), bitVector);
+                    Unsafe.WriteUnaligned(ref Unsafe.Add(ref bits, i * 8), bitVector);
                 }
             }
-        
+
             static void Vectorized(ref byte bytes, nuint length, ref byte bits)
             {
                 Debug.Assert(Vector.IsHardwareAccelerated);
-        
+                Debug.Assert(BitConverter.IsLittleEndian);
+
                 var bitMask = Vector.AsVectorByte(Vector.CreateScalarUnsafe(VectorBitMask));
-        
+
                 for (nuint i = 0; i < length; i++)
                 {
                     var inputByte = Vector.Create(Unsafe.Add(ref bytes, i));

@@ -1,4 +1,4 @@
-﻿using System.Diagnostics;
+using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using System.Diagnostics.Metrics;
 
@@ -24,7 +24,7 @@ internal interface IChannel
 
     DirectoryInfo Location { get; }
 
-    void GetOrCreatePartition(ref ChannelCursor cursor, [NotNull] ref Partition? partition, in FileStreamFactory factory, bool deleteOnDispose);
+    void GetOrCreatePartition(ChannelCursor cursor, [NotNull] ref Partition? partition, in FileStreamFactory factory, bool deleteOnDispose);
 
     Task Completion { get; }
 

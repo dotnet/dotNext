@@ -1,4 +1,4 @@
-﻿namespace DotNext.Net.Cluster.Consensus.Raft;
+namespace DotNext.Net.Cluster.Consensus.Raft;
 
 using Buffers.Binary;
 using IO.Log;

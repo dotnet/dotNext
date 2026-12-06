@@ -162,4 +162,140 @@ public sealed class StringInterpolationTests : Test
 
         Equal($"{x,4:X} = {y,-3:X}", e.GetString(actual.Span));
     }
+
+    [Theory]
+    [InlineData(0, "UTF-8")]
+    [InlineData(4, "UTF-8")]
+    [InlineData(0, "UTF-16LE")]
+    [InlineData(4, "UTF-16LE")]
+    public static void EncodeUnalignedInterpolatedValues(int bufferSize, string encoding)
+    {
+        Span<char> buffer = stackalloc char[bufferSize];
+        var writer = new ArrayBufferWriter<byte>();
+        var e = Encoding.GetEncoding(encoding);
+        var encoder = e.GetEncoder();
+
+        var guid = Guid.Parse("12345678-1234-1234-1234-1234567890ab");
+        var styles = NumberStyles.AllowLeadingWhite | NumberStyles.AllowTrailingWhite;
+        const int number = 123456789;
+        var dt = new DateTime(2026, 11, 30, 12, 34, 56, DateTimeKind.Utc);
+
+        writer.Interpolate(encoder, buffer, CultureInfo.InvariantCulture, $"{number} | {guid} | {styles} | {dt:O}");
+        Equal($"{number} | {guid} | {styles} | {dt:O}".ToString(CultureInfo.InvariantCulture), e.GetString(writer.WrittenSpan));
+
+        using var owner = StringInterpolation.Interpolate(MemoryAllocator<byte>.Default, encoder, buffer, CultureInfo.InvariantCulture, $"{number} | {guid} | {styles}");
+        Equal($"{number} | {guid} | {styles}".ToString(CultureInfo.InvariantCulture), e.GetString(owner.Span));
+    }
+
+    [Fact]
+    public static void InterpolateNullableAndBoxedEnums()
+    {
+        NumberStyles? nullableSet = NumberStyles.AllowLeadingWhite;
+        NumberStyles? nullableNull = null;
+        Enum baseEnum = NumberStyles.AllowTrailingWhite;
+        object boxedEnum = NumberStyles.AllowDecimalPoint;
+
+        var charWriter = new ArrayBufferWriter<char>();
+        charWriter.Interpolate($"{nullableSet} | {nullableNull} | {baseEnum} | {boxedEnum} | {nullableSet,18}");
+        Equal($"{nullableSet} | {nullableNull} | {baseEnum} | {boxedEnum} | {nullableSet,18}", charWriter.WrittenSpan.ToString());
+
+        var byteWriter = new ArrayBufferWriter<byte>();
+        byteWriter.Interpolate(Encoding.UTF8.GetEncoder(), [], $"{nullableSet} | {nullableNull} | {baseEnum} | {boxedEnum} | {nullableSet,18}");
+        Equal($"{nullableSet} | {nullableNull} | {baseEnum} | {boxedEnum} | {nullableSet,18}", Encoding.UTF8.GetString(byteWriter.WrittenSpan));
+    }
+
+    [Fact]
+    public static void InterpolateZeroAndMinAlignment()
+    {
+        var charWriter = new ArrayBufferWriter<char>();
+        charWriter.Interpolate($"{12345,0}|{NumberStyles.AllowLeadingWhite,0}");
+        Equal("12345|AllowLeadingWhite", charWriter.WrittenSpan.ToString());
+
+        var byteWriter = new ArrayBufferWriter<byte>();
+        byteWriter.Interpolate(Encoding.UTF8.GetEncoder(), [], $"{12345,0}|{NumberStyles.AllowLeadingWhite,0}");
+        Equal("12345|AllowLeadingWhite", Encoding.UTF8.GetString(byteWriter.WrittenSpan));
+
+        var utf16Writer = new ArrayBufferWriter<byte>();
+        utf16Writer.Interpolate(Encoding.Unicode.GetEncoder(), [], $"{12345,0}|{NumberStyles.AllowLeadingWhite,0}");
+        Equal("12345|AllowLeadingWhite", Encoding.Unicode.GetString(utf16Writer.WrittenSpan));
+
+        Throws<OverflowException>(() =>
+        {
+            var handler = new BufferWriterInterpolatedStringHandler(0, 1, new ArrayBufferWriter<char>());
+            handler.AppendFormatted(1, int.MinValue);
+        });
+
+        Throws<OverflowException>(() =>
+        {
+            var handler = new BufferWriterEncodingInterpolatedStringHandler(0, 1, new ArrayBufferWriter<byte>(), Encoding.UTF8.GetEncoder());
+            handler.AppendFormatted(1, int.MinValue);
+        });
+    }
+
+    [Fact]
+    public static void Utf8EncoderDetectionAndNonAsciiAlignment()
+    {
+        var culture = CultureInfo.GetCultureInfo("fr-FR");
+        const double value = 1234.5;
+        var expected = string.Create(culture, $"{value,10:N1}|{value,-10:N1}");
+
+        // UTF8, UTF8NoBom, and strict UTF8Encoding should all produce identical output
+        foreach (var encoding in new[] { Encoding.UTF8, Encoding.UTF8NoBom, new UTF8Encoding(false, true), Encoding.Unicode })
+        {
+            var writer = new ArrayBufferWriter<byte>();
+            writer.Interpolate(encoding.GetEncoder(), [], culture, $"{value,10:N1}|{value,-10:N1}");
+            Equal(expected, encoding.GetString(writer.WrittenSpan));
+        }
+    }
+
+    [Fact]
+    public static void BoundedBufferWriterSlimInterpolation()
+    {
+        var charBuffer = new BufferWriterSlim<char>(stackalloc char[16]) { IsBounded = true };
+        charBuffer.Interpolate($"x={42}");
+        Equal("x=42", charBuffer.ToString());
+
+        var byteBuffer = new BufferWriterSlim<byte>(stackalloc byte[16]) { IsBounded = true };
+        byteBuffer.Interpolate(Encoding.UTF8.GetEncoder(), [], $"x={42}");
+        Equal("x=42", Encoding.UTF8.GetString(byteBuffer.WrittenSpan));
+    }
+
+    [Fact]
+    public static void SmallAndEmptyInitialSpanBufferWriter()
+    {
+        var charWriter = new SmallInitialSpanWriter<char>(initialSpanSize: 1);
+        charWriter.Interpolate($"{12345678}|{NumberStyles.AllowLeadingWhite}");
+        Equal("12345678|AllowLeadingWhite", charWriter.WrittenSpan.ToString());
+
+        var byteWriter = new SmallInitialSpanWriter<byte>(initialSpanSize: 1);
+        byteWriter.Interpolate(Encoding.UTF8.GetEncoder(), [], $"{12345678}|{NumberStyles.AllowLeadingWhite}");
+        Equal("12345678|AllowLeadingWhite", Encoding.UTF8.GetString(byteWriter.WrittenSpan));
+
+        var emptyCharWriter = new SmallInitialSpanWriter<char>(initialSpanSize: 0);
+        var charHandler = new BufferWriterInterpolatedStringHandler(0, 2, emptyCharWriter);
+        charHandler.AppendFormatted(12345678);
+        charHandler.AppendFormatted(NumberStyles.AllowLeadingWhite);
+        Equal("12345678AllowLeadingWhite", emptyCharWriter.WrittenSpan.ToString());
+
+        var emptyByteWriter = new SmallInitialSpanWriter<byte>(initialSpanSize: 0);
+        var byteHandler = new BufferWriterEncodingInterpolatedStringHandler(0, 2, emptyByteWriter, Encoding.UTF8.GetEncoder());
+        byteHandler.AppendFormatted(12345678);
+        byteHandler.AppendFormatted(NumberStyles.AllowLeadingWhite);
+        Equal("12345678AllowLeadingWhite", Encoding.UTF8.GetString(emptyByteWriter.WrittenSpan));
+    }
+
+    private sealed class SmallInitialSpanWriter<T>(int initialSpanSize) : IBufferWriter<T>
+    {
+        private readonly ArrayBufferWriter<T> inner = new();
+
+        public ReadOnlySpan<T> WrittenSpan => inner.WrittenSpan;
+
+        public void Advance(int count) => inner.Advance(count);
+
+        public Memory<T> GetMemory(int sizeHint = 0)
+            => sizeHint is 0 ? inner.GetMemory(1).Slice(0, initialSpanSize) : inner.GetMemory(sizeHint);
+
+        public Span<T> GetSpan(int sizeHint = 0)
+            => sizeHint is 0 ? inner.GetSpan(1).Slice(0, initialSpanSize) : inner.GetSpan(sizeHint);
+    }
 }

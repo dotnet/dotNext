@@ -33,47 +33,9 @@ public static class PartitionerExtensions
     }
 }
 
-file sealed class ReadOnlySequencePartitioner<T> : OrderablePartitioner<T>
+file sealed class ReadOnlySequencePartitioner<T>(in ReadOnlySequence<T> sequence, bool loadBalance) : OrderablePartitioner<T>(true, !loadBalance, true)
 {
-    private sealed class SegmentProvider(in ReadOnlySequence<T> sequence) : IEnumerable<KeyValuePair<long, T>>
-    {
-        private readonly Lock syncRoot = new();
-        private long runningIndex;
-        private ReadOnlySequence<T>.Enumerator enumerator = sequence.GetEnumerator();
-        
-        private ReadOnlyMemory<T> NextSegment(out long startIndex)
-        {
-            lock (syncRoot)
-            {
-                startIndex = runningIndex;
-                var result = enumerator.MoveNext() ? enumerator.Current : ReadOnlyMemory<T>.Empty;
-                runningIndex += result.Length;
-                return result;
-            }
-        }
-
-        public IEnumerator<KeyValuePair<long, T>> GetEnumerator()
-        {
-            ReadOnlyMemory<T> segment;
-
-            do
-            {
-                segment = NextSegment(out var startIndex);
-
-                for (nint i = 0; i < segment.Length; i++, startIndex++)
-                    yield return new(startIndex, Unsafe.Add(ref MemoryMarshal.GetReference(segment.Span), i));
-            }
-            while (!segment.IsEmpty);
-        }
-
-        IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
-    }
-
-    private readonly ReadOnlySequence<T> sequence;
-
-    internal ReadOnlySequencePartitioner(in ReadOnlySequence<T> sequence, bool loadBalance)
-        : base(true, !loadBalance, true)
-        => this.sequence = sequence;
+    private readonly ReadOnlySequence<T> sequence = sequence;
 
     private static IEnumerator<KeyValuePair<long, T>> CreatePartition(long startIndex, in ReadOnlySequence<T> partition)
     {
@@ -133,7 +95,7 @@ file sealed class ReadOnlySequencePartitioner<T> : OrderablePartitioner<T>
     }
 
     public override IEnumerable<KeyValuePair<long, T>> GetOrderableDynamicPartitions()
-        => new SegmentProvider(sequence);
+        => new SegmentProvider<T>(sequence);
 
     public override IList<IEnumerator<T>> GetPartitions(int partitionCount)
     {
@@ -156,4 +118,38 @@ file sealed class ReadOnlySequencePartitioner<T> : OrderablePartitioner<T>
     }
 
     public override bool SupportsDynamicPartitions => !KeysOrderedAcrossPartitions;
+}
+
+file sealed class SegmentProvider<T>(in ReadOnlySequence<T> sequence) : IEnumerable<KeyValuePair<long, T>>
+{
+    private readonly Lock syncRoot = new();
+    private long runningIndex;
+    private ReadOnlySequence<T>.Enumerator enumerator = sequence.GetEnumerator();
+        
+    private ReadOnlyMemory<T> NextSegment(out long startIndex)
+    {
+        lock (syncRoot)
+        {
+            startIndex = runningIndex;
+            var result = enumerator.MoveNext() ? enumerator.Current : ReadOnlyMemory<T>.Empty;
+            runningIndex += result.Length;
+            return result;
+        }
+    }
+
+    public IEnumerator<KeyValuePair<long, T>> GetEnumerator()
+    {
+        ReadOnlyMemory<T> segment;
+
+        do
+        {
+            segment = NextSegment(out var startIndex);
+
+            for (nint i = 0; i < segment.Length; i++, startIndex++)
+                yield return new(startIndex, Unsafe.Add(ref MemoryMarshal.GetReference(segment.Span), i));
+        }
+        while (!segment.IsEmpty);
+    }
+
+    IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
 }

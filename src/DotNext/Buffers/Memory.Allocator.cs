@@ -75,20 +75,25 @@ public static partial class Memory
         /// <returns>The allocated memory.</returns>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public MemoryOwner<T> AllocateAtLeast(int length)
-            => allocator.Invoke(length);
+        {
+            var result = allocator.Invoke(length);
+            result.EnsureAtLeastLength(length);
+            return result;
+        }
 
         /// <summary>
         /// Allocates memory of <paramref name="length"/> size.
         /// </summary>
         /// <param name="length">The number of items in the rented memory.</param>
-        /// <returns>The allocated memory.</returns>]
+        /// <returns>The allocated memory.</returns>
         public MemoryOwner<T> AllocateExactly(int length)
         {
             var result = allocator(length);
+            result.EnsureAtLeastLength(length);
             result.Truncate(length);
             return result;
         }
-        
+
         /// <summary>
         /// Gets the array allocator.
         /// </summary>
