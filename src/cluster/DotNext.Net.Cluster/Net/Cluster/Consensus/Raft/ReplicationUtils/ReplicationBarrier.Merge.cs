@@ -9,7 +9,7 @@ partial class ReplicationBarrier
 
     private MemberResult Merge(int quorum, bool hasConsensus)
     {
-        using var indexBuffer = (uint)quorum < (uint)SpanOwner<long>.StackallocThreshold
+        using var indexBuffer = (uint)quorum <= (uint)SpanOwner<long>.StackallocThreshold
             ? stackalloc long[quorum]
             : new SpanOwner<long>(quorum);
 
