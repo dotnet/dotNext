@@ -45,7 +45,7 @@ public interface IRaftCluster : IReplicationCluster<IRaftLogEntry>, IPeerMesh<IR
     CancellationToken LeadershipToken { get; }
 
     /// <summary>
-    /// Gets the ticket that can be passed to <see cref="ConfirmLeadershipAsync(LeadershipTicket, CancellationToken)"/>
+    /// Gets the ticket that can be passed to <see cref="ConfirmLeadershipAsync"/>
     /// to confirm later that the local node is still the leader.
     /// </summary>
     /// <value>
