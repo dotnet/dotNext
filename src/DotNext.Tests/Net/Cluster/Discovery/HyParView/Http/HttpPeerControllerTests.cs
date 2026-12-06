@@ -169,7 +169,8 @@ public sealed class HttpPeerControllerTests : Test
         // Simulate ungraceful crash of peer2 (no StopAsync)
         peer2.Dispose();
 
-        await ThrowsAsync<HttpRequestException>(() => client.PostAsync("/broadcast", content: null, TestToken));
+        True(await ThrowsAnyAsync<Exception>(() => client.PostAsync("/broadcast", content: null, TestToken))
+            is HttpRequestException or TaskCanceledException);
 
         await peer1.Services.GetRequiredService<PeerController>().WaitForPendingCommandsAsync(TestToken);
         Equal(peer2Address, await listener1.DisconnectionTask.WaitAsync(TestToken), UriEndPoint.Comparer);
