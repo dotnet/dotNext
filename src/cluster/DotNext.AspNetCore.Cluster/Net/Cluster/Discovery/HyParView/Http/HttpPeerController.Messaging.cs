@@ -68,7 +68,7 @@ internal partial class HttpPeerController
     {
         var client = GetOrCreatePeer((UriEndPoint)peer);
 
-        using var request = new HttpRequestMessage
+        using var request = new ProtocolRequestMessage
         {
             Method = HttpMethod.Post,
             Version = client.DefaultRequestVersion,
@@ -82,4 +82,6 @@ internal partial class HttpPeerController
         using var response = await client.SendAsync(request, token).ConfigureAwait(false);
         response.EnsureSuccessStatusCode();
     }
+    
+    private sealed class ProtocolRequestMessage : HttpRequestMessage;
 }

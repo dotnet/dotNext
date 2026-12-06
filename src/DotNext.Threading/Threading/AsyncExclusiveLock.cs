@@ -1,4 +1,4 @@
-﻿using System.Diagnostics;
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 
 namespace DotNext.Threading;
@@ -40,7 +40,7 @@ public class AsyncExclusiveLock : QueuedSynchronizer, IAsyncDisposable
     /// <exception cref="ObjectDisposedException">This object has been disposed.</exception>
     public bool TryAcquire()
     {
-        ObjectDisposedException.ThrowIf(IsDisposed, this);
+        ObjectDisposedException.ThrowIf(IsDisposingOrDisposed, this);
         TryAcquire(new LockManager(ref acquired), out var lockTaken).Dispose();
         return lockTaken;
     }
@@ -65,6 +65,8 @@ public class AsyncExclusiveLock : QueuedSynchronizer, IAsyncDisposable
     /// <exception cref="LockRecursionException">The lock is already acquired by the current thread.</exception>
     public bool TryAcquire(TimeSpan timeout, CancellationToken token = default)
     {
+        ObjectDisposedException.ThrowIf(IsDisposingOrDisposed, this);
+
         if (IsLockHeldByCurrentThread)
             throw new LockRecursionException();
         
@@ -78,7 +80,10 @@ public class AsyncExclusiveLock : QueuedSynchronizer, IAsyncDisposable
             result = false;
         }
 
-        return IsLockHeldByCurrentThread = result;
+        if (result)
+            IsLockHeldByCurrentThread = true;
+
+        return result;
     }
 
     /// <summary>

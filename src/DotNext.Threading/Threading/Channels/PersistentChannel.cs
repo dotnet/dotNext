@@ -1,4 +1,4 @@
-﻿using System.Diagnostics;
+using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using System.Threading.Channels;
 
@@ -11,12 +11,12 @@ using IO;
 /// </summary>
 /// <typeparam name="TInput">Specifies the type of data that may be written to the channel.</typeparam>
 /// <typeparam name="TOutput">Specifies the type of data that may be read from the channel.</typeparam>
-public abstract class PersistentChannel<TInput, TOutput> : Channel<TInput, TOutput>, IChannelWriter<TInput>, IChannelReader<TOutput>, IDisposable
+public abstract class PersistentChannel<TInput, TOutput> : Channel<TInput, TOutput>, IChannelWriter<TInput>, IChannelReader<TOutput>
     where TInput : notnull
     where TOutput : notnull
 {
     private readonly int maxCount;
-    private readonly IAsyncEvent readTrigger;
+    private readonly ChannelSynchronizer sync;
     private readonly int bufferSize;
     private readonly DirectoryInfo location;
     private readonly TaskCompletionSource completionTask;
@@ -26,17 +26,33 @@ public abstract class PersistentChannel<TInput, TOutput> : Channel<TInput, TOutp
     /// Initializes a new persistent channel with the specified options.
     /// </summary>
     /// <param name="options">The options of the channel.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="options"/> is <see langword="null"/>.</exception>
     protected PersistentChannel(PersistentChannelOptions options)
     {
+        ArgumentNullException.ThrowIfNull(options);
+
         maxCount = options.PartitionCapacity;
         bufferSize = options.BufferSize;
         location = new(options.Location);
         location.Create();
-        var writer = new PersistentChannelWriter<TInput>(this, options.SingleWriter, options.InitialPartitionSize);
-        var reader = new PersistentChannelReader<TOutput>(this, options.SingleReader, options.ReliableEnumeration);
+
+        var writer = default(PersistentChannelWriter<TInput>);
+        var reader = default(PersistentChannelReader<TOutput>);
+        try
+        {
+            writer = new(this, options.SingleWriter, options.InitialPartitionSize);
+            reader = new(this, options.SingleReader, options.ReliableEnumeration);
+            sync = new(writer.Position - reader.Position);
+        }
+        catch
+        {
+            writer?.Dispose();
+            reader?.Dispose();
+            throw;
+        }
+
         Reader = reader;
         Writer = writer;
-        readTrigger = new AsyncCounter(writer.Position - reader.Position);
         completionTask = new(TaskCreationOptions.RunContinuationsAsynchronously);
         measurementTags = options.MeasurementTags;
         IChannel.SetTags(ref measurementTags, location.FullName);
@@ -51,8 +67,9 @@ public abstract class PersistentChannel<TInput, TOutput> : Channel<TInput, TOutp
     {
         get
         {
-            double result = ((Reader as IChannelInfo)?.Position ?? 0D) / ((Writer as IChannelInfo)?.Position ?? 0D);
-            return double.IsNaN(result) ? 1D : result;
+            var written = (Writer as IChannelInfo)?.Position ?? 0D;
+            var read = (Reader as IChannelInfo)?.Position ?? 0D;
+            return written <= 0D ? 1D : read / written;
         }
     }
 
@@ -69,7 +86,7 @@ public abstract class PersistentChannel<TInput, TOutput> : Channel<TInput, TOutp
     Task IChannel.Completion => completionTask.Task;
 
     /// <inheritdoc />
-    void IChannelReader<TOutput>.RollbackRead() => readTrigger.Signal();
+    void IChannelReader<TOutput>.RollbackRead() => sync.Signal();
 
     /// <inheritdoc />
     DirectoryInfo IChannel.Location => location;
@@ -78,10 +95,20 @@ public abstract class PersistentChannel<TInput, TOutput> : Channel<TInput, TOutp
     ref readonly TagList IChannel.MeasurementTags => ref measurementTags;
 
     /// <inheritdoc />
-    void IChannelWriter<TInput>.MessageReady()
+    bool IChannelWriter<TInput>.IsCompleted => sync.IsCompleted;
+
+    /// <inheritdoc />
+    bool IChannelWriter<TInput>.TryBeginWrite() => sync.TryBeginWrite();
+
+    /// <inheritdoc />
+    void IChannelWriter<TInput>.EndWrite(bool committed)
     {
-        readTrigger.Signal();
-        IChannel.WriteRateMeter.Add(1, measurementTags);
+        sync.EndWrite(committed, out var completeTask, out var completionError);
+        if (committed)
+            IChannel.WriteRateMeter.Add(1, measurementTags);
+
+        if (completeTask)
+            SetCompletion(completionError);
     }
 
     /// <inheritdoc />
@@ -90,30 +117,49 @@ public abstract class PersistentChannel<TInput, TOutput> : Channel<TInput, TOutp
 
     /// <inheritdoc />
     bool IChannelWriter<TInput>.TryComplete(Exception? e)
-        => e is null ? completionTask.TrySetResult() : completionTask.TrySetException(e);
+    {
+        if (!sync.TryComplete(e, out var completeTask))
+            return false;
+
+        if (completeTask)
+            SetCompletion(e);
+
+        return true;
+    }
+
+    private void SetCompletion(Exception? e)
+    {
+        if (e is null)
+            completionTask.TrySetResult();
+        else
+            completionTask.TrySetException(e);
+    }
 
     /// <inheritdoc />
-    Task IChannelReader<TOutput>.WaitToReadAsync(CancellationToken token)
-        => readTrigger.WaitAsync(token).AsTask();
+    ValueTask<bool> IChannelReader<TOutput>.WaitToReadAsync(CancellationToken token)
+        => sync.WaitToReadAsync(token);
 
     private Partition CreateTopicStream(long partition, in FileStreamFactory factory, out bool created)
         => new(location, partition, in factory, bufferSize, out created);
 
     /// <inheritdoc />
-    void IChannel.GetOrCreatePartition(ref ChannelCursor state, [NotNull] ref Partition? partition, in FileStreamFactory factory, bool deleteOnDispose)
+    void IChannel.GetOrCreatePartition(ChannelCursor state, [NotNull] ref Partition? partition, in FileStreamFactory factory, bool deleteOnDispose)
     {
         var partitionNumber = state.Position / maxCount;
-        var p = partition;
-        bool created;
 
-        if (p is null)
+        if (partition is not { } p)
         {
-            p = CreateTopicStream(partitionNumber, in factory, out created);
+            if (deleteOnDispose && partitionNumber > 0L)
+            {
+                var previousFile = Partition.GetFileName(location, partitionNumber - 1L);
+                if (File.Exists(previousFile))
+                    File.Delete(previousFile);
+            }
 
-            if (created)
+            p = CreateTopicStream(partitionNumber, in factory, out var created);
+
+            if (created || state.Position % maxCount is 0L)
                 state.Reset();
-            else
-                state.Adjust(p.Stream);
         }
         else if (p.PartitionNumber != partitionNumber)
         {
@@ -122,10 +168,11 @@ public abstract class PersistentChannel<TInput, TOutput> : Channel<TInput, TOutp
             p.Dispose();
             if (deleteOnDispose)
                 File.Delete(fileName);
-            p = CreateTopicStream(partitionNumber, factory, out created);
+            p = CreateTopicStream(partitionNumber, in factory, out _);
             state.Reset();
         }
 
+        state.Adjust(p.Stream);
         partition = p;
     }
 
@@ -158,7 +205,7 @@ public abstract class PersistentChannel<TInput, TOutput> : Channel<TInput, TOutp
     {
         if (disposing)
         {
-            readTrigger.Dispose();
+            sync.Dispose();
             (Reader as IDisposable)?.Dispose();
             (Writer as IDisposable)?.Dispose();
             completionTask.TrySetException(new ObjectDisposedException(GetType().Name));
@@ -173,9 +220,4 @@ public abstract class PersistentChannel<TInput, TOutput> : Channel<TInput, TOutp
         Dispose(true);
         GC.SuppressFinalize(this);
     }
-
-    /// <summary>
-    /// Releases file handles associated with this channel.
-    /// </summary>
-    ~PersistentChannel() => Dispose(false);
 }

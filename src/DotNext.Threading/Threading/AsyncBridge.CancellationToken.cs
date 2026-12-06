@@ -5,10 +5,10 @@ namespace DotNext.Threading;
 using Collections.Concurrent;
 using Tasks;
 
-public static partial class AsyncBridge
+static partial class AsyncBridge
 {
     private static readonly IObjectPool<CancellationTokenValueTask> TokenPool = new UnboundedObjectPool<CancellationTokenValueTask>();
-    
+
     private sealed class CancellationTokenValueTask : ValueTaskCompletionSource
     {
         internal new bool CompleteAsCanceled;
@@ -16,14 +16,8 @@ public static partial class AsyncBridge
         protected override void AfterConsumed()
         {
             Reset();
-            if (Interlocked.Increment(ref poolSize) > maxPoolSize)
-            {
-                Interlocked.Decrement(ref poolSize);
-            }
-            else
-            {
+            if (TryBumpPoolSize())
                 TokenPool.Return(this);
-            }
         }
 
         protected override Exception? GetCancellationException(CancellationToken token)

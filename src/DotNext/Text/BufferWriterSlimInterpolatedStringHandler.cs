@@ -31,7 +31,8 @@ public ref struct BufferWriterSlimInterpolatedStringHandler : IInterpolatedStrin
         this.buffer = new(ref buffer);
         this.provider = provider;
 
-        buffer.InternalGetSpan(IInterpolatedStringHandler.EstimateUtf16BufferSize(literalLength, formattedCount));
+        if (!buffer.IsBounded)
+            buffer.InternalGetSpan(IInterpolatedStringHandler.EstimateUtf16BufferSize(literalLength, formattedCount));
     }
 
     /// <summary>

@@ -1,4 +1,4 @@
-﻿namespace DotNext.Threading;
+namespace DotNext.Threading;
 
 public sealed class AtomicTests : Test
 {

@@ -1,4 +1,4 @@
-﻿using System.Linq.Expressions;
+using System.Linq.Expressions;
 using System.Runtime.ExceptionServices;
 
 namespace DotNext.Runtime.CompilerServices;

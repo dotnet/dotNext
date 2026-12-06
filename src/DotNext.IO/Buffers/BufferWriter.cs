@@ -1,7 +1,6 @@
 using System.Buffers;
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
-using System.Text;
 
 namespace DotNext.Buffers;
 
@@ -14,7 +13,7 @@ using EncodingContext = DotNext.Text.EncodingContext;
 /// </summary>
 public static class BufferWriter
 {
-    private const int MaxBufferSize = int.MaxValue / 2;
+    internal const int MaxBufferSize = int.MaxValue / 2;
 
     /// <param name="writer">The buffer writer.</param>
     /// <typeparam name="T">The type of the elements in the sequence.</typeparam>
@@ -24,9 +23,12 @@ public static class BufferWriter
         /// Writes the sequence of elements to the buffer.
         /// </summary>
         /// <param name="value">The sequence of elements to be written.</param>
+        /// <exception cref="ArgumentNullException">The receiver is <see langword="null"/>.</exception>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public void Write(in ReadOnlySequence<T> value)
         {
+            ArgumentNullException.ThrowIfNull(writer);
+
             if (value.IsSingleSegment)
             {
                 writer.Write(value.FirstSpan);
@@ -82,7 +84,8 @@ public static class BufferWriter
     private static int WriteLength<TWriter>(TWriter writer, int length, LengthFormat lengthFormat)
         where TWriter : IBufferWriter<byte>, allows ref struct
     {
-        var bytesWritten = writer.GetSpan(lengthFormat.MaxByteCount).WriteLength(length, lengthFormat);
+        var lengthSize = lengthFormat.GetLengthSize(length);
+        var bytesWritten = writer.GetSpanChecked(lengthSize).WriteLength(length, lengthFormat);
         writer.Advance(bytesWritten);
         return bytesWritten;
     }
@@ -106,12 +109,18 @@ public static class BufferWriter
             byteCount = context.Encoding.GetByteCount(chars);
             result = WriteLength(writer, byteCount, lengthFormat.GetValueOrDefault());
 
-            buffer = writer.GetSpan(byteCount);
-            byteCount = context.TryGetEncoder()?.GetBytes(chars, buffer, flush: true)
-                        ?? context.Encoding.GetBytes(chars, buffer);
+            if (byteCount > 0)
+            {
+                buffer = writer.GetSpanChecked(byteCount);
+                byteCount = context.Encode(chars, buffer);
 
-            result += byteCount;
-            writer.Advance(byteCount);
+                result = checked(result + byteCount);
+                writer.Advance(byteCount);
+            }
+        }
+        else if (chars.IsEmpty)
+        {
+            result = 0;
         }
         else
         {
@@ -121,11 +130,16 @@ public static class BufferWriter
 
             // the encoder can keep the bytes produced by the fallback if the buffer is full, even if all chars are used
             int charsUsed, bytesWritten;
-            for (var completed = chars.IsEmpty; !completed; chars = chars.Slice(charsUsed), result += bytesWritten)
+            for (var completed = false; !completed; chars = chars.Slice(charsUsed), result = checked(result + bytesWritten))
             {
-                buffer = writer.GetSpan(byteCount);
-                encoder.Convert(chars, buffer, flush: true, out charsUsed, out bytesWritten, out completed);
-                writer.Advance(bytesWritten);
+                buffer = writer.GetSpanChecked(byteCount);
+
+                var flush = chars.Length <= buffer.Length / byteCount;
+                encoder.Convert(chars, buffer, flush, out charsUsed, out bytesWritten, out completed);
+                completed &= flush;
+
+                if (bytesWritten > 0)
+                    writer.Advance(bytesWritten);
             }
         }
 
@@ -140,9 +154,15 @@ public static class BufferWriter
     /// <param name="context">The encoding context.</param>
     /// <param name="lengthFormat">String length encoding format; or <see langword="null"/> to prevent encoding of string length.</param>
     /// <returns>The number of written bytes.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="writer"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="lengthFormat"/> is invalid.</exception>
     public static int Encode(this IBufferWriter<byte> writer, ReadOnlySpan<char> chars, in EncodingContext context,
         LengthFormat? lengthFormat = null)
-        => Encode<IBufferWriter<byte>>(writer, chars, in context, lengthFormat);
+    {
+        ArgumentNullException.ThrowIfNull(writer);
+
+        return Encode<IBufferWriter<byte>>(writer, chars, in context, lengthFormat);
+    }
 
     /// <summary>
     /// Encodes string using the specified encoding.
@@ -152,24 +172,31 @@ public static class BufferWriter
     /// <param name="context">The encoding context.</param>
     /// <param name="lengthFormat">String length encoding format; or <see langword="null"/> to prevent encoding of string length.</param>
     /// <returns>The number of written bytes.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="lengthFormat"/> is invalid.</exception>
+    /// <exception cref="InsufficientMemoryException"><paramref name="writer"/> has not enough free space to place encoded bytes.</exception>
     public static int Encode(this ref SpanWriter<byte> writer, scoped ReadOnlySpan<char> chars, in EncodingContext context,
         LengthFormat? lengthFormat = null)
     {
         var expectedLength = context.Encoding.GetByteCount(chars);
-        var result = lengthFormat.HasValue
-            ? writer.WriteLength(expectedLength, lengthFormat.GetValueOrDefault())
-            : 0;
+        var lengthSize = lengthFormat?.GetLengthSize(expectedLength) ?? 0;
 
-        var bytesWritten = context.TryGetEncoder()?.GetBytes(chars, writer.RemainingSpan, flush: true)
-                           ?? context.Encoding.GetBytes(chars, writer.RemainingSpan);
-
-        if (bytesWritten != expectedLength)
+        var totalSize = checked(lengthSize + expectedLength);
+        if (writer.FreeCapacity < totalSize)
             throw new InsufficientMemoryException();
 
-        result += bytesWritten;
-        writer.Advance(bytesWritten);
+        if (lengthSize > 0)
+            writer.WriteLength(expectedLength, lengthFormat.GetValueOrDefault());
 
-        return result;
+        if (expectedLength > 0)
+        {
+            var bytesWritten = context.Encode(chars, writer.RemainingSpan);
+            Debug.Assert(bytesWritten == expectedLength);
+
+            writer.Advance(bytesWritten);
+            totalSize = checked(lengthSize + bytesWritten);
+        }
+
+        return totalSize;
     }
 
     /// <summary>
@@ -179,16 +206,18 @@ public static class BufferWriter
     /// <param name="value">A sequence of bytes to be written.</param>
     /// <param name="lengthFormat">A format of the buffer length to be written.</param>
     /// <returns>A number of bytes written.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="lengthFormat"/> is invalid.</exception>
+    /// <exception cref="InsufficientMemoryException"><paramref name="writer"/> has not enough free space to place <paramref name="value"/>.</exception>
     public static int Write(this ref SpanWriter<byte> writer, scoped ReadOnlySpan<byte> value, LengthFormat lengthFormat)
     {
-        var result = writer.WriteLength(value.Length, lengthFormat);
-        checked
-        {
-            writer += value;
-        }
+        var lengthSize = lengthFormat.GetLengthSize(value.Length);
+        var totalSize = checked(lengthSize + value.Length);
+        if (writer.FreeCapacity < totalSize)
+            throw new InsufficientMemoryException();
 
-        result += value.Length;
-        return result;
+        writer.WriteLength(value.Length, lengthFormat);
+        writer.Write(value);
+        return totalSize;
     }
 
     /// <summary>
@@ -199,6 +228,7 @@ public static class BufferWriter
     /// <param name="context">The encoding context.</param>
     /// <param name="lengthFormat">String length encoding format; or <see langword="null"/> to prevent encoding of string length.</param>
     /// <returns>The number of written bytes.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="lengthFormat"/> is invalid.</exception>
     public static int Encode(this ref BufferWriterSlim<byte> writer, scoped ReadOnlySpan<char> chars, in EncodingContext context,
         LengthFormat? lengthFormat = null)
         => Encode<BufferWriterSlim<byte>.Ref>(new(ref writer), chars, in context, lengthFormat);
@@ -210,13 +240,12 @@ public static class BufferWriter
     /// <param name="value">A sequence of bytes to be written.</param>
     /// <param name="lengthFormat">A format of the buffer length to be written.</param>
     /// <returns>A number of bytes written.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="lengthFormat"/> is invalid.</exception>
     public static int Write(this ref BufferWriterSlim<byte> writer, scoped ReadOnlySpan<byte> value, LengthFormat lengthFormat)
     {
         var result = WriteLength<BufferWriterSlim<byte>.Ref>(new(ref writer), value.Length, lengthFormat);
         writer += value;
-        result += value.Length;
-        
-        return result;
+        return checked(result + value.Length);
     }
 
     private static bool TryFormat<T>(IBufferWriter<byte> writer, T value, Span<char> buffer, in EncodingContext context, LengthFormat? lengthFormat, ReadOnlySpan<char> format, IFormatProvider? provider, out long bytesWritten)
@@ -228,13 +257,7 @@ public static class BufferWriter
             return false;
         }
 
-        ReadOnlySpan<char> result = buffer.Slice(0, charsWritten);
-        bytesWritten = lengthFormat.HasValue
-            ? writer.WriteLength(context.Encoding.GetByteCount(result), lengthFormat.GetValueOrDefault())
-            : 0L;
-
-        context.GetEncoder().Convert(result, writer, true, out var bytesUsed, out _);
-        bytesWritten += bytesUsed;
+        bytesWritten = Encode<IBufferWriter<byte>>(writer, buffer.Slice(0, charsWritten), in context, lengthFormat);
         return true;
     }
 
@@ -245,79 +268,124 @@ public static class BufferWriter
     /// <param name="writer">The buffer writer.</param>
     /// <param name="value">The type value to be written as string.</param>
     /// <param name="context">The context describing encoding of characters.</param>
-    /// <param name="lengthFormat">String length encoding format.</param>
+    /// <param name="lengthFormat">String length encoding format; or <see langword="null"/> to prevent encoding of string length.</param>
     /// <param name="format">The format of the value.</param>
     /// <param name="provider">The format provider.</param>
     /// <param name="allocator">The allocator of internal buffer of characters.</param>
     /// <returns>The number of written bytes.</returns>
-    [SkipLocalsInit]
+    /// <exception cref="ArgumentNullException"><paramref name="writer"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="lengthFormat"/> is invalid.</exception>
+    /// <exception cref="InsufficientMemoryException">Failed to allocate buffer for formatting <paramref name="value"/>.</exception>
     public static long Format<T>(this IBufferWriter<byte> writer, T value, in EncodingContext context, LengthFormat? lengthFormat, ReadOnlySpan<char> format = default, IFormatProvider? provider = null, MemoryAllocator<char>? allocator = null)
         where T : ISpanFormattable
     {
-        allocator ??= MemoryAllocator<char>.Default;
-        
-        // attempt to allocate char buffer on the stack
-        Span<char> charBuffer = stackalloc char[SpanOwner<char>.StackallocThreshold];
-        if (!TryFormat(writer, value, charBuffer, in context, lengthFormat, format, provider, out var bytesWritten))
+        ArgumentNullException.ThrowIfNull(writer);
+
+        return TryFormatFast(writer, value, in context, lengthFormat, format, provider, out var bytesWritten)
+            ? bytesWritten
+            : FormatSlow(writer, value, in context, lengthFormat, format, provider, allocator.DefaultIfNull);
+
+        static long FormatSlow(IBufferWriter<byte> writer, T value, in EncodingContext context, LengthFormat? lengthFormat,
+            ReadOnlySpan<char> format, IFormatProvider? provider, MemoryAllocator<char> allocator)
         {
-            for (var charBufferSize = charBuffer.Length << 1; ; charBufferSize = charBufferSize <= MaxBufferSize ? charBufferSize * 2 : throw new InsufficientMemoryException())
+            long bytesWritten;
+            for (var charBufferSize = SpanOwner<char>.StackallocThreshold << 1;; charBufferSize = Grow(charBufferSize))
             {
                 using var owner = allocator.AllocateAtLeast(charBufferSize);
                 if (TryFormat(writer, value, owner.Span, in context, lengthFormat, format, provider, out bytesWritten))
                     break;
 
-                charBufferSize = owner.Length;
+                charBufferSize = int.Max(charBufferSize, owner.Length);
             }
+
+            return bytesWritten;
         }
 
-        return bytesWritten;
+        [SkipLocalsInit]
+        static bool TryFormatFast(IBufferWriter<byte> writer, T value, in EncodingContext context, LengthFormat? lengthFormat,
+            ReadOnlySpan<char> format, IFormatProvider? provider, out long bytesWritten)
+        {
+            // attempt to allocate char buffer on the stack
+            Span<char> charBuffer = stackalloc char[SpanOwner<char>.StackallocThreshold];
+            return TryFormat(writer, value, charBuffer, in context, lengthFormat, format, provider, out bytesWritten);
+        }
     }
 
     /// <summary>
-    /// Encodes formatted value as a set of UTF-8 bytes using the specified encoding.
+    /// Encodes formatted value as a set of UTF-8 bytes.
     /// </summary>
     /// <typeparam name="T">The type of formattable value.</typeparam>
     /// <param name="writer">The buffer writer.</param>
     /// <param name="value">The type value to be written as string.</param>
-    /// <param name="lengthFormat">String length encoding format.</param>
+    /// <param name="lengthFormat">String length encoding format; or <see langword="null"/> to prevent encoding of string length.</param>
     /// <param name="format">The format of the value.</param>
     /// <param name="provider">The format provider.</param>
     /// <returns>The number of written bytes.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="writer"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="lengthFormat"/> is invalid.</exception>
     /// <exception cref="InsufficientMemoryException"><paramref name="writer"/> has not enough free space to place UTF-8 bytes.</exception>
     public static int Format<T>(this IBufferWriter<byte> writer, T value, LengthFormat? lengthFormat, ReadOnlySpan<char> format = default, IFormatProvider? provider = null)
         where T : IUtf8SpanFormattable
     {
-        var expectedLengthSize = lengthFormat?.MaxByteCount ?? 0;
+        ArgumentNullException.ThrowIfNull(writer);
+        var expectedLengthSize = lengthFormat?.MinByteCount ?? 0;
 
         int bytesWritten;
-        for (int bufferSize = 0; ; bufferSize = bufferSize <= MaxBufferSize ? bufferSize << 1 : throw new InsufficientMemoryException())
+        for (var bufferSize = expectedLengthSize; ; )
         {
-            var buffer = writer.GetSpan(bufferSize);
+            var buffer = writer.GetSpanChecked(bufferSize);
 
-            if (buffer.Length < expectedLengthSize || !value.TryFormat(buffer.Slice(expectedLengthSize), out bytesWritten, format, provider))
+            if (!value.TryFormat(buffer.Slice(expectedLengthSize), out bytesWritten, format, provider))
             {
-                bufferSize = buffer.Length;
+                bufferSize = Grow(buffer.Length);
                 continue;
             }
 
-            var actualLengthSize = lengthFormat.HasValue
-                ? buffer.Slice(0, expectedLengthSize).WriteLength(bytesWritten, lengthFormat.GetValueOrDefault())
-                : 0;
-
-            if (actualLengthSize < expectedLengthSize)
+            if (lengthFormat is { } fmt)
             {
-                Debug.Assert(lengthFormat is LengthFormat.Compressed);
+                var actualLengthSize = fmt.GetLengthSize(bytesWritten);
+                if (actualLengthSize > expectedLengthSize)
+                {
+                    Debug.Assert(fmt is LengthFormat.Compressed);
 
-                // this is possible for Compressed format only
-                buffer.Slice(expectedLengthSize).CopyTo(buffer.Slice(actualLengthSize));
+                    if (buffer.Length - actualLengthSize < bytesWritten)
+                    {
+                        bufferSize = (uint)actualLengthSize + (uint)bytesWritten is var requiredSize && requiredSize <= Array.MaxLength
+                            ? (int)requiredSize
+                            : throw new InsufficientMemoryException();
+                        continue;
+                    }
+
+                    buffer.Slice(expectedLengthSize, bytesWritten).CopyTo(buffer.Slice(actualLengthSize));
+                }
+
+                var written = buffer.WriteLength(bytesWritten, fmt);
+                Debug.Assert(written == actualLengthSize);
+                bytesWritten += actualLengthSize;
             }
 
-            writer.Advance(bytesWritten += actualLengthSize);
+            writer.Advance(bytesWritten);
             break;
         }
 
         return bytesWritten;
     }
+
+    private static Span<byte> GetSpanChecked<TWriter>(this TWriter writer, int length)
+        where TWriter : IBufferWriter<byte>, allows ref struct
+    {
+        var span = writer.GetSpan(length);
+        return span.Length >= length
+            ? span
+            : throw new InsufficientMemoryException();
+    }
+
+    internal static int Grow(int bufferSize) => bufferSize switch
+    {
+        0 => 1,
+        <= MaxBufferSize => bufferSize << 1,
+        _ => throw new InsufficientMemoryException(),
+    };
 
     /// <summary>
     /// Extends <see cref="IAsyncBinaryWriter"/> type.

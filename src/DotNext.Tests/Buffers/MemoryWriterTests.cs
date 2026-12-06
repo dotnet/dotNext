@@ -416,4 +416,119 @@ public sealed class MemoryWriterTests : Test
         new ArraySegment<int>([1, 2, 3]),
         ImmutableList.Create(1, 2, 3)
     ];
+
+    [Fact]
+    public static void InsertAtEndAndRemoveLastOnExactPool()
+    {
+        var pool = new ExactArrayPool<int>();
+        using var writer = new PoolingArrayBufferWriter<int>(pool) { Capacity = 4 };
+        writer.Write([1, 2]);
+
+        // In-place insert at end filling buffer to exact capacity
+        writer.Insert(2, [3, 4]);
+        Equal([1, 2, 3, 4], writer.WrittenMemory.Span);
+
+        // Overflow insert at end when position == buffer.Length
+        writer.Insert(4, [5, 6]);
+        Equal([1, 2, 3, 4, 5, 6], writer.WrittenMemory.Span);
+
+        // RemoveAt last element when position == buffer.Length (for exact pool)
+        var exactWriter = new PoolingArrayBufferWriter<int>(pool) { Capacity = 1 };
+        using (exactWriter)
+        {
+            exactWriter.Add(42);
+            IList<int> list = exactWriter;
+            list.RemoveAt(0);
+            Equal(0, exactWriter.WrittenCount);
+        }
+    }
+
+    [Fact]
+    public static void InsertMiddleOverflowPreservesTail()
+    {
+        var pool = new ExactArrayPool<int>();
+        using var writer = new PoolingArrayBufferWriter<int>(pool) { Capacity = 4 };
+        writer.Write([1, 4]);
+        writer.Insert(1, [2, 3, 99]);
+        Equal([1, 2, 3, 99, 4], writer.WrittenMemory.Span);
+    }
+
+    [Fact]
+    public static void OverwriteEdgeCases()
+    {
+        var pool = new ExactArrayPool<string>();
+        using var writer = new PoolingArrayBufferWriter<string>(pool);
+        writer.Overwrite(0);
+        Equal(0, writer.Capacity);
+
+        writer.Write(["a", "b", "c", "d"]);
+        writer.Overwrite(1, ["x"]);
+        Equal(["a", "x"], writer.WrittenMemory.Span);
+        writer.WrittenCount = 4;
+        Null(writer[2]);
+        Null(writer[3]);
+    }
+
+    [Fact]
+    public static void RemoveFirstClearsTailReferences()
+    {
+        using var writer = new PoolingArrayBufferWriter<string> { "a", "b", "c" };
+        writer.RemoveFirst(1);
+        Equal(["b", "c"], writer.WrittenMemory.Span);
+        writer.WrittenCount = 3;
+        Null(writer[2]);
+    }
+
+    [Fact]
+    public static void RewindAndWrittenCountClearReferencesAndCheckDisposed()
+    {
+        TestWriter(new PoolingBufferWriter<string>());
+        TestWriter(new PoolingArrayBufferWriter<string>());
+
+        static void TestWriter(BufferWriter<string> writer)
+        {
+            using (writer)
+            {
+                writer.Add("1");
+                writer.Add("2");
+                writer.Add("3");
+
+                writer.Rewind(1);
+                writer.WrittenCount = 3;
+                Equal("1", writer.WrittenMemory.Span[0]);
+                Equal("2", writer.WrittenMemory.Span[1]);
+                Null(writer.WrittenMemory.Span[2]);
+
+                writer.WrittenCount = 1;
+                writer.WrittenCount = 3;
+                Equal("1", writer.WrittenMemory.Span[0]);
+                Null(writer.WrittenMemory.Span[1]);
+                Null(writer.WrittenMemory.Span[2]);
+            }
+
+            Throws<ObjectDisposedException>(() => writer.WrittenCount = 0);
+            Throws<ObjectDisposedException>(() => writer.AddAll([]));
+        }
+    }
+
+    [Fact]
+    public static void AddAllNullThrows()
+    {
+        using var poolingWriter = new PoolingBufferWriter<int>();
+        Throws<ArgumentNullException>(() => poolingWriter.AddAll(null!));
+
+        using var arrayWriter = new PoolingArrayBufferWriter<int>();
+        Throws<ArgumentNullException>(() => arrayWriter.AddAll(null!));
+    }
+
+    private sealed class ExactArrayPool<T> : ArrayPool<T>
+    {
+        public override T[] Rent(int minimumLength) => minimumLength is 0 ? [] : new T[minimumLength];
+
+        public override void Return(T[] array, bool clearArray = false)
+        {
+            if (clearArray)
+                Array.Clear(array);
+        }
+    }
 }

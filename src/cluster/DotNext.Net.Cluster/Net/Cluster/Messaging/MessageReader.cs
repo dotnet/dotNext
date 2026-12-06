@@ -1,4 +1,4 @@
-﻿namespace DotNext.Net.Cluster.Messaging;
+namespace DotNext.Net.Cluster.Messaging;
 
 /// <summary>
 /// Represents asynchronous message reader.

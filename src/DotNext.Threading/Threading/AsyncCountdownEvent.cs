@@ -153,6 +153,12 @@ public class AsyncCountdownEvent : QueuedSynchronizer, IAsyncEvent
         return result;
     }
 
+    private protected sealed override void DrainWaitQueue(ref WaitQueueScope queue)
+    {
+        if (state.IsEmpty)
+            queue.SignalAll();
+    }
+
     private bool SignalAndResetCore(ref WaitQueueScope queue)
     {
         state.Decrement();
@@ -168,21 +174,33 @@ public class AsyncCountdownEvent : QueuedSynchronizer, IAsyncEvent
         where T : struct, IEquatable<T>
         where TBuilder : struct, ITaskBuilder<T>, IWaitQueueProvider, allows ref struct
     {
-        WaitQueueScope queue;
-        if (builder.IsCompleted)
+        var queue = default(WaitQueueScope);
+        try
         {
-            queue = default;
-            completedSynchronously = true;
-        }
-        else
-        {
-            queue = builder.CaptureWaitQueue();
-            completedSynchronously = Acquire<T, TBuilder, WaitNode>(ref builder, SignalAndResetCore(ref queue)) is null;
-        }
+            if (builder.IsCompleted)
+            {
+                completedSynchronously = true;
+            }
+            else if (IsDisposingOrDisposed)
+            {
+                completedSynchronously = false;
+                builder.CompleteAsDisposed(GetType().Name);
+            }
+            else
+            {
+                queue = builder.CaptureWaitQueue();
+                var signaled = SignalAndResetCore(ref queue);
+                Acquire<T, TBuilder, WaitNode>(ref builder, signaled);
+                completedSynchronously = signaled;
+            }
 
-        var task = builder.Build();
-        queue.ResumeSuspendedCallers();
-        return task;
+            return builder.Build();
+        }
+        finally
+        {
+            builder.Dispose();
+            queue.ResumeSuspendedCallers();
+        }
     }
 
     internal ValueTask<bool> SignalAndWaitAsync(out bool completedSynchronously, TimeSpan timeout, CancellationToken token)
@@ -208,10 +226,10 @@ public class AsyncCountdownEvent : QueuedSynchronizer, IAsyncEvent
     public bool Signal(long signalCount = 1L)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(signalCount, 1L);
-        ObjectDisposedException.ThrowIf(IsDisposed, this);
+        ObjectDisposedException.ThrowIf(IsDisposingOrDisposed, this);
 
         using var queue = CaptureWaitQueue();
-        if (state.Current is 0L)
+        if (state.Current < signalCount)
             throw new InvalidOperationException();
 
         state.Decrement(signalCount);
@@ -261,7 +279,11 @@ public class AsyncCountdownEvent : QueuedSynchronizer, IAsyncEvent
         public readonly bool IsEmpty => Current is 0L;
 
         internal void Decrement(long value = 1L)
-            => Current = long.Max(0L, Current - value);
+        {
+            Debug.Assert(Current >= value);
+
+            Current -= value;
+        }
     }
 
     [StructLayout(LayoutKind.Auto)]

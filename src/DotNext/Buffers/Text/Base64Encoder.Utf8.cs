@@ -1,31 +1,37 @@
 using System.Buffers;
 using System.Buffers.Text;
 using System.Diagnostics;
-using System.Runtime.InteropServices;
 
 namespace DotNext.Buffers.Text;
 
 using Buffers;
-using Runtime.InteropServices;
 
 public partial struct Base64Encoder
 {
     private void EncodeToUtf8Core<TWriter>(scoped ReadOnlySpan<byte> bytes, scoped TWriter writer, bool flush)
         where TWriter : IBufferWriter<byte>, allows ref struct
     {
+        if (bytes.Length < 3 && !flush)
+        {
+            bytes.CopyTo(Buffer);
+            reservedBufferSize = bytes.Length;
+            return;
+        }
+
         var charsWritten = Base64.GetMaxEncodedToUtf8Length(bytes.Length);
         var buffer = writer.GetSpan(charsWritten);
-
         switch (Base64.EncodeToUtf8(bytes, buffer, out var bytesRead, out charsWritten, (bytes.Length % 3) is 0 || flush))
         {
-            case OperationStatus.DestinationTooSmall or OperationStatus.Done:
+            case OperationStatus.Done:
                 Reset();
                 break;
             case OperationStatus.NeedMoreData:
                 reservedBufferSize = bytes.Length - bytesRead;
                 Debug.Assert(reservedBufferSize <= MaxBufferedDataSize);
-                bytes.Slice(bytesRead).CopyTo(MemoryMarshal.AsBytes(ref reservedBuffer));
+                bytes.Slice(bytesRead).CopyTo(Buffer);
                 break;
+            default:
+                throw new UnreachableException();
         }
 
         writer.Advance(charsWritten);
@@ -134,7 +140,7 @@ public partial struct Base64Encoder
     {
         int bytesWritten;
 
-        if (reservedBufferSize is 0 || output.IsEmpty)
+        if (reservedBufferSize is 0 || output.Length < MaxCharsToFlush)
         {
             bytesWritten = 0;
         }

@@ -49,15 +49,22 @@ partial class QueuedSynchronizer
         where TBuilder : struct, ITaskBuilder<T>, allows ref struct
         where TLockManager : struct, ILockManager<TNode>, allows ref struct
     {
-        switch (builder.IsCompleted)
+        try
         {
-            case true:
-                goto default;
-            case false when Acquire<T, TBuilder, TNode>(ref builder, TryAcquire(manager)) is { } node:
-                TLockManager.Initialize(node);
-                goto default;
-            default:
-                return builder.Build();
+            switch (builder.IsCompleted)
+            {
+                case true:
+                    goto default;
+                case false when Acquire<T, TBuilder, TNode>(ref builder, TryAcquire(manager)) is { } node:
+                    TLockManager.Initialize(node);
+                    goto default;
+                default:
+                    return builder.Build();
+            }
+        }
+        finally
+        {
+            builder.Dispose();
         }
     }
 
@@ -70,23 +77,25 @@ partial class QueuedSynchronizer
         where TBuilder : struct, ITaskBuilder<T>, IWaitQueueProvider, allows ref struct
         where TLockManager : struct, ILockManager<TNode>, allows ref struct
     {
-        WaitQueueScope scope;
-        if (builder.IsCompleted)
+        WaitQueueScope scope = default;
+        try
         {
-            scope = default;
+            if (!builder.IsCompleted)
+            {
+                scope = builder.CaptureWaitQueue();
+                scope.SignalAll(e);
+
+                if (Acquire<T, TBuilder, TNode>(ref builder, TryAcquire(manager)) is { } node)
+                    TLockManager.Initialize(node);
+            }
+
+            return builder.Build();
         }
-        else
+        finally
         {
-            scope = builder.CaptureWaitQueue();
-            scope.SignalAll(e);
-
-            if (Acquire<T, TBuilder, TNode>(ref builder, TryAcquire(manager)) is { } node)
-                TLockManager.Initialize(node);
+            builder.Dispose();
+            scope.ResumeSuspendedCallers();
         }
-
-        var task = builder.Build();
-        scope.ResumeSuspendedCallers();
-        return task;
     }
 
     private protected ValueTask Yield<TNode, TLockManager>(TLockManager manager, CancellationToken token)

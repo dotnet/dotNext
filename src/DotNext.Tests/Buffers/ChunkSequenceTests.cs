@@ -1,4 +1,4 @@
-﻿using System.Buffers;
+using System.Buffers;
 using System.Text;
 
 namespace DotNext.Buffers;
@@ -268,7 +268,70 @@ public sealed class ChunkSequenceTests : Test
             ReadOnlyMemory<byte>.Concat(new byte[] { 1, 2 }, new byte[] { 3, 4 }),
             1
         },
+        {
+            ReadOnlyMemory<byte>.Concat(new byte[] { 1, 2 }, new byte[] { 3, 4 }),
+            new ReadOnlySequence<byte>([1, 2, 3]),
+            1
+        },
+        {
+            new ReadOnlySequence<byte>([1, 2, 3]),
+            ReadOnlyMemory<byte>.Concat(new byte[] { 1, 2 }, new byte[] { 3, 4 }),
+            -1
+        },
+        {
+            ReadOnlyMemory<byte>.Concat(new byte[] { 1, 2 }, new byte[] { 3, 4 }),
+            new ReadOnlySequence<byte>([1, 2, 9]),
+            -6
+        },
+        {
+            new ReadOnlySequence<byte>([1, 2, 9]),
+            ReadOnlyMemory<byte>.Concat(new byte[] { 1, 2 }, new byte[] { 3, 4 }),
+            6
+        },
+        {
+            CreateSequenceWithEmptySegments(ReadOnlyMemory<byte>.Empty, new byte[] { 1, 2 }, ReadOnlyMemory<byte>.Empty, new byte[] { 3, 4 }, ReadOnlyMemory<byte>.Empty),
+            CreateSequenceWithEmptySegments(new byte[] { 1 }, ReadOnlyMemory<byte>.Empty, new byte[] { 2, 3, 4 }),
+            0
+        },
+        {
+            CreateSequenceWithEmptySegments(new byte[] { 1, 2 }, new byte[] { 3, 4 }),
+            CreateSequenceWithEmptySegments(new byte[] { 1, 2 }, new byte[] { 3, 4 }, ReadOnlyMemory<byte>.Empty),
+            0
+        },
+        {
+            CreateSequenceWithEmptySegments(ReadOnlyMemory<byte>.Empty, ReadOnlyMemory<byte>.Empty),
+            CreateSequenceWithEmptySegments(ReadOnlyMemory<byte>.Empty, ReadOnlyMemory<byte>.Empty),
+            0
+        },
+        {
+            CreateSequenceWithEmptySegments(ReadOnlyMemory<byte>.Empty, ReadOnlyMemory<byte>.Empty),
+            CreateSequenceWithEmptySegments(ReadOnlyMemory<byte>.Empty, new byte[] { 1 }),
+            -1
+        },
     };
+
+    private static ReadOnlySequence<byte> CreateSequenceWithEmptySegments(params ReadOnlyMemory<byte>[] segments)
+    {
+        TestSegment head = new(segments[0]), tail = head;
+        for (var i = 1; i < segments.Length; i++)
+        {
+            tail = tail.Append(segments[i]);
+        }
+
+        return new(head, 0, tail, tail.Memory.Length);
+    }
+
+    private sealed class TestSegment : ReadOnlySequenceSegment<byte>
+    {
+        internal TestSegment(ReadOnlyMemory<byte> memory) => Memory = memory;
+
+        internal TestSegment Append(ReadOnlyMemory<byte> memory)
+        {
+            var next = new TestSegment(memory) { RunningIndex = RunningIndex + Memory.Length };
+            Next = next;
+            return next;
+        }
+    }
 
     [Theory]
     [MemberData(nameof(SpanComparisonData))]
@@ -333,5 +396,55 @@ public sealed class ChunkSequenceTests : Test
             new byte[] { 1, 2, 3, 4, 5, 7 },
             -1
         },
+        {
+            new ReadOnlySequence<byte>([5, 6, 7]),
+            new byte[] { 1, 2 },
+            4
+        },
+        {
+            new ReadOnlySequence<byte>([1, 2, 3]),
+            new byte[] { 1, 2 },
+            1
+        },
+        {
+            ReadOnlyMemory<byte>.Concat(new byte[] { 1, 2 }, new byte[] { 3, 4 }),
+            new byte[] { 1, 2, 9 },
+            -6
+        },
+        {
+            ReadOnlyMemory<byte>.Concat(new byte[] { 1, 2 }, new byte[] { 3, 4 }),
+            new byte[] { 1, 2, 3 },
+            1
+        },
+        {
+            CreateSequenceWithEmptySegments(new byte[] { 1, 2 }, ReadOnlyMemory<byte>.Empty, new byte[] { 3 }, ReadOnlyMemory<byte>.Empty),
+            new byte[] { 1, 2, 3 },
+            0
+        },
+        {
+            CreateSequenceWithEmptySegments(new byte[] { 1, 2 }, ReadOnlyMemory<byte>.Empty, new byte[] { 3 }),
+            new byte[] { 1, 2 },
+            1
+        },
     };
+
+    [Fact]
+    public static void TryGetBlockTest()
+    {
+        var sequence = ReadOnlyMemory<byte>.Concat(new byte[] { 1, 2, 3 }, new byte[] { 4, 5 });
+
+        Throws<ArgumentOutOfRangeException>(() => sequence.TryGetBlock(-1, out _));
+
+        True(sequence.TryGetBlock(0, out var block));
+        True(block.IsEmpty);
+
+        True(sequence.TryGetBlock(2, out block));
+        Equal([1, 2], block.ToArray());
+
+        True(sequence.TryGetBlock(3, out block));
+        Equal([1, 2, 3], block.ToArray());
+
+        False(sequence.TryGetBlock(4, out block));
+        True(block.IsEmpty);
+    }
 }

@@ -47,4 +47,10 @@ partial interface IInterpolatedStringHandler
 
         return alignment;
     }
+
+    private static int EstimateCharBufferSize(int literalLength, int formattedCount, [ConstantExpected] byte bufferItemSize)
+    {
+        var length = (long.Max(0, literalLength) + long.Max(0, formattedCount) * CharsPerPlaceholder) * bufferItemSize;
+        return (int)long.Min(length, Array.MaxLength);
+    }
 }

@@ -1,7 +1,6 @@
-﻿namespace DotNext.Net.Cluster.Consensus.Raft;
+namespace DotNext.Net.Cluster.Consensus.Raft;
 
 using Membership;
-using Runtime;
 using BoxedClusterMemberId = Runtime.BoxedValue<ClusterMemberId>;
 
 /// <summary>

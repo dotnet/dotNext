@@ -64,6 +64,8 @@ public partial class SparseBufferWriter<T> : Disposable, IGrowableBuffer<T>, ISu
     /// <param name="pool">Memory pool used to allocate memory chunks.</param>
     public SparseBufferWriter(MemoryPool<T> pool)
     {
+        ArgumentNullException.ThrowIfNull(pool);
+
         chunkSize = -1;
         allocator = pool.ToAllocator();
         unsafe
@@ -147,6 +149,9 @@ public partial class SparseBufferWriter<T> : Disposable, IGrowableBuffer<T>, ISu
     public unsafe void Write(ReadOnlySpan<T> input)
     {
         ObjectDisposedException.ThrowIf(IsDisposed, this);
+        if (input.IsEmpty)
+            return;
+
         if (last is null)
             first = last = new PooledMemoryChunk(allocator, chunkSize);
 
@@ -212,6 +217,8 @@ public partial class SparseBufferWriter<T> : Disposable, IGrowableBuffer<T>, ISu
     /// <exception cref="ObjectDisposedException">The builder has been disposed.</exception>
     public void Write(in ReadOnlySequence<T> sequence, bool copyMemory = true)
     {
+        ObjectDisposedException.ThrowIf(IsDisposed, this);
+
         foreach (var segment in sequence)
             Write(segment, copyMemory);
     }
@@ -280,7 +287,6 @@ public partial class SparseBufferWriter<T> : Disposable, IGrowableBuffer<T>, ISu
     {
         ObjectDisposedException.ThrowIf(IsDisposed, this);
         ReleaseChunks();
-        length = 0L;
     }
 
     /// <inheritdoc />
@@ -295,7 +301,7 @@ public partial class SparseBufferWriter<T> : Disposable, IGrowableBuffer<T>, ISu
         => TryGetWrittenContent(out var segment) ? new ReadOnlySequence<T>(segment) : Memory.Concat(this);
     
     /// <inheritdoc cref="IFunctional.DynamicInvoke"/>
-    void IFunctional.DynamicInvoke(ref readonly Variant args, int count, scoped Variant result)
+    void IFunctional.DynamicInvoke(ref readonly Variant args, int count, Variant result)
     {
         switch (count)
         {
@@ -325,6 +331,8 @@ public partial class SparseBufferWriter<T> : Disposable, IGrowableBuffer<T>, ISu
         }
 
         first = last = null;
+        length = 0L;
+        chunkIndex = 0;
     }
 
     /// <inheritdoc />
@@ -367,9 +375,29 @@ public partial class SparseBufferWriter<T> : Disposable, IGrowableBuffer<T>, ISu
 
 file static class SparseBufferWriter
 {
-    internal static int LinearGrowth(int chunkSize, ref int chunkIndex) => int.Max(chunkSize * ++chunkIndex, chunkSize);
+    internal static int LinearGrowth(int chunkSize, ref int chunkIndex)
+    {
+        var nextIndex = chunkIndex + 1;
+        if ((long)chunkSize * nextIndex is var result && result <= Array.MaxLength)
+        {
+            chunkIndex = nextIndex;
+            return (int)result;
+        }
 
-    internal static int ExponentialGrowth(int chunkSize, ref int chunkIndex) => int.Max(chunkSize << ++chunkIndex, chunkSize);
+        return int.Max(chunkSize, Array.MaxLength);
+    }
+
+    internal static int ExponentialGrowth(int chunkSize, ref int chunkIndex)
+    {
+        var nextIndex = chunkIndex + 1;
+        if (nextIndex < 31 && (long)chunkSize << nextIndex is var result && result <= Array.MaxLength)
+        {
+            chunkIndex = nextIndex;
+            return (int)result;
+        }
+
+        return int.Max(chunkSize, Array.MaxLength);
+    }
 
     internal static int NoGrowth(int chunkSize, ref int chunkIndex)
     {

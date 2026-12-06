@@ -26,12 +26,12 @@ public static class PointerExtensions
         /// <exception cref="NullPointerException">This pointer is equal to zero.</exception>
         /// <exception cref="ArgumentException">The stream is not writable.</exception>
         /// <exception cref="ArgumentOutOfRangeException"><paramref name="count"/> is less than zero.</exception>
-        [CLSCompliant(false)]
         public unsafe void WriteTo(Stream destination, long count)
         {
             if (receiver.IsNull)
                 NullPointerException.Throw();
 
+            ArgumentOutOfRangeException.ThrowIfNegative(count);
             if (!destination.CanWrite)
                 throw new ArgumentException(ExceptionMessages.StreamNotWritable, nameof(destination));
 
@@ -53,6 +53,9 @@ public static class PointerExtensions
         /// <exception cref="OperationCanceledException">The operation has been canceled.</exception>
         public unsafe ValueTask WriteToAsync(Stream destination, long count, CancellationToken token = default)
         {
+            if (count < 0L)
+                return ValueTask.FromException(new ArgumentOutOfRangeException(nameof(count)));
+
             if (receiver.IsNull)
                 return ValueTask.FromException(new NullPointerException());
 

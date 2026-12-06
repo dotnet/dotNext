@@ -59,7 +59,7 @@ public partial class TypeMap<TValue> : ITypeMap<TValue>
     {
         var index = TypeSlot<TKey>.Index;
         if ((uint)index >= (uint)entries.Length)
-            Array.Resize(ref entries, index + 1);
+            Array.Grow(ref entries, index);
 
         return ref this[index];
     }
@@ -71,6 +71,7 @@ public partial class TypeMap<TValue> : ITypeMap<TValue>
     /// <param name="exists"><see langword="true"/> if the association exists; <see langword="false"/> if the association is created.</param>
     /// <returns>The reference to the value associated with the type.</returns>
     public ref TValue? GetValueRefOrAddDefault<TKey>(out bool exists)
+        where TKey : allows ref struct
     {
         ref var holder = ref EnsureSlotAllocated<TKey>();
         exists = holder.HasValue;
@@ -83,7 +84,7 @@ public partial class TypeMap<TValue> : ITypeMap<TValue>
     /// </summary>
     /// <typeparam name="TKey">The type acting as a key.</typeparam>
     /// <param name="value">The value associated with the type.</param>
-    /// <exception cref="GenericArgumentException">A value associated with <typeparamref name="TKey"/> is already exist.</exception>
+    /// <exception cref="GenericArgumentException">A value associated with <typeparamref name="TKey"/> already exists.</exception>
     public void Add<TKey>(TValue value)
         where TKey : allows ref struct
     {
@@ -156,18 +157,17 @@ public partial class TypeMap<TValue> : ITypeMap<TValue>
         where TKey : allows ref struct
     {
         var index = TypeSlot<TKey>.Index;
-        if ((uint)index >= (uint)entries.Length)
-            goto fail;
-
-        ref var holder = ref this[index];
-        if (holder.HasValue)
+        if ((uint)index < (uint)entries.Length)
         {
-            holder.HasValue = false;
-            holder.Value = default;
-            return true;
+            ref var holder = ref this[index];
+            if (holder.HasValue)
+            {
+                holder.HasValue = false;
+                holder.Value = default;
+                return true;
+            }
         }
 
-        fail:
         return false;
     }
 
@@ -269,6 +269,8 @@ public partial class TypeMap : ITypeMap
     /// <inheritdoc cref="ITypeMap.Add{T}(T)"/>
     public void Add<T>([DisallowNull] T value)
     {
+        ArgumentNullException.ThrowIfNull<T>(value);
+
         ref var holder = ref this[EnsureCapacity<T>()];
         if (holder is not null)
             throw new GenericArgumentException<T>(ExceptionMessages.KeyAlreadyExists);
@@ -278,11 +280,17 @@ public partial class TypeMap : ITypeMap
 
     /// <inheritdoc cref="ITypeMap.Set{T}(T)"/>
     public void Set<T>([DisallowNull] T value)
-        => this[EnsureCapacity<T>()] = value;
+    {
+        ArgumentNullException.ThrowIfNull<T>(value);
+
+        this[EnsureCapacity<T>()] = value;
+    }
 
     /// <inheritdoc cref="ITypeMap.Set{T}(T, out T)"/>
     public bool Set<T>([DisallowNull] T newValue, [NotNullWhen(true)] out T? oldValue)
     {
+        ArgumentNullException.ThrowIfNull<T>(newValue);
+
         ref var holder = ref this[EnsureCapacity<T>()];
 
         var currentValue = holder;
@@ -312,7 +320,7 @@ public partial class TypeMap : ITypeMap
         bool result;
         if ((uint)index < (uint)entries.Length)
         {
-            ref var holder = ref Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(entries), index);
+            ref var holder = ref this[index];
             result = holder is not null;
             holder = null;
         }
@@ -330,7 +338,7 @@ public partial class TypeMap : ITypeMap
         var index = TypeSlot<T>.Index;
         if ((uint)index < (uint)entries.Length)
         {
-            ref var holder = ref Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(entries), index);
+            ref var holder = ref this[index];
             var currentValue = holder;
 
             if (currentValue is T)
@@ -372,7 +380,7 @@ public partial class TypeMap : ITypeMap
     {
         var index = TypeSlot<T>.Index;
         if ((uint)index >= (uint)entries.Length)
-            Array.Resize(ref entries, index + 1);
+            Array.Grow(ref entries, index);
 
         return index;
     }

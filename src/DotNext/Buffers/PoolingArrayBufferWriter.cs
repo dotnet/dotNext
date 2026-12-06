@@ -60,7 +60,8 @@ public sealed class PoolingArrayBufferWriter<T>(ArrayPool<T>? pool = null) : Buf
     private void RemoveAt(int index)
     {
         Debug.Assert(buffer.Length > 0);
-        CopyFast(buffer, index + 1, buffer, index, position - index - 1);
+        if (index < position - 1)
+            CopyFast(buffer, index + 1, buffer, index, position - index - 1);
 
         if (RuntimeHelpers.IsReferenceOrContainsReferences<T>())
             buffer[position - 1] = default!;
@@ -102,7 +103,8 @@ public sealed class PoolingArrayBufferWriter<T>(ArrayPool<T>? pool = null) : Buf
     /// </summary>
     /// <param name="index">The zero-based index at which the new elements should be inserted.</param>
     /// <param name="items">The span whose elements should be inserted into this buffer.</param>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="index"/> the index is invalid.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="index"/> is invalid.</exception>
+    /// <exception cref="InsufficientMemoryException">The size of the internal buffer becomes greater than <see cref="Array.MaxLength"/>.</exception>
     /// <exception cref="ObjectDisposedException">This writer has been disposed.</exception>
     public void Insert(int index, params ReadOnlySpan<T> items)
     {
@@ -118,17 +120,24 @@ public sealed class PoolingArrayBufferWriter<T>(ArrayPool<T>? pool = null) : Buf
         }
         else if ((uint)position + (uint)items.Length <= Array.GetLength(buffer))
         {
-            CopyFast(buffer, index, buffer, index + items.Length, position - index);
+            if (index < position)
+                CopyFast(buffer, index, buffer, index + items.Length, position - index);
         }
         else
         {
             Debug.Assert(buffer.Length > 0);
 
-            var newBuffer = pool.Rent(buffer.Length + items.Length);
-            CopyFast(buffer, newBuffer, index);
-            CopyFast(buffer, index, newBuffer, index + items.Length, buffer.Length - index);
+            if ((uint)position + (uint)items.Length > (uint)Array.MaxLength)
+                throw new InsufficientMemoryException();
+
+            var newBuffer = pool.Rent((int)uint.Min((uint)buffer.Length + (uint)items.Length, (uint)Array.MaxLength));
+            if (index > 0)
+                CopyFast(buffer, newBuffer, index);
+            if (index < position)
+                CopyFast(buffer, index, newBuffer, index + items.Length, position - index);
             ReturnBuffer();
             buffer = newBuffer;
+            PoolingArrayBufferWriter.AllocationMeter.Record(newBuffer.LongLength, measurementTags);
         }
 
         items.CopyTo(buffer.AsSpan(index));
@@ -143,7 +152,8 @@ public sealed class PoolingArrayBufferWriter<T>(ArrayPool<T>? pool = null) : Buf
     /// </summary>
     /// <param name="index">The zero-based index at which the new elements should be rewritten.</param>
     /// <param name="items">The span whose elements should be added into this buffer.</param>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="index"/> the index is invalid.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="index"/> is invalid.</exception>
+    /// <exception cref="InsufficientMemoryException">The size of the internal buffer becomes greater than <see cref="Array.MaxLength"/>.</exception>
     /// <exception cref="ObjectDisposedException">This writer has been disposed.</exception>
     public void Overwrite(int index, params ReadOnlySpan<T> items)
     {
@@ -152,21 +162,31 @@ public sealed class PoolingArrayBufferWriter<T>(ArrayPool<T>? pool = null) : Buf
 
         if (buffer is [])
         {
+            if (items is [])
+                return;
+
             buffer = pool.Rent(items.Length);
         }
         else if ((uint)index + (uint)items.Length <= Array.GetLength(buffer))
         {
-            if (RuntimeHelpers.IsReferenceOrContainsReferences<T>())
-                Array.Clear(buffer, index, position - index);
+            var newPosition = index + items.Length;
+            if (RuntimeHelpers.IsReferenceOrContainsReferences<T>() && newPosition < position)
+                Array.Clear(buffer, newPosition, position - newPosition);
         }
         else
         {
             Debug.Assert(buffer is not []);
 
-            var newBuffer = pool.Rent(index + items.Length);
-            CopyFast(buffer, newBuffer, index);
+            var newLength = (uint)index + (uint)items.Length;
+            if (newLength > (uint)Array.MaxLength)
+                throw new InsufficientMemoryException();
+
+            var newBuffer = pool.Rent((int)newLength);
+            if (index > 0)
+                CopyFast(buffer, newBuffer, index);
             ReturnBuffer();
             buffer = newBuffer;
+            PoolingArrayBufferWriter.AllocationMeter.Record(newBuffer.LongLength, measurementTags);
         }
 
         items.CopyTo(buffer.AsSpan(index));
@@ -188,31 +208,18 @@ public sealed class PoolingArrayBufferWriter<T>(ArrayPool<T>? pool = null) : Buf
     {
         get => buffer.Length;
 
-        init
+        init => buffer = value switch
         {
-            switch (value)
-            {
-                case < 0:
-                    throw new ArgumentOutOfRangeException(nameof(value));
-                case > 0:
-                    buffer = pool.Rent(value);
-                    break;
-            }
-        }
+            < 0 => throw new ArgumentOutOfRangeException(nameof(value)),
+            > 0 => pool.Rent(value),
+            _ => []
+        };
     }
 
-    /// <summary>
-    /// Gets the data written to the underlying buffer so far.
-    /// </summary>
-    /// <exception cref="ObjectDisposedException">This writer has been disposed.</exception>
-    public override ReadOnlyMemory<T> WrittenMemory
-    {
-        get
-        {
-            ObjectDisposedException.ThrowIf(IsDisposed, this);
-            return new(buffer, 0, position);
-        }
-    }
+    private ArraySegment<T> GetWrittenArray() => new(buffer, 0, position);
+
+    [DebuggerBrowsable(DebuggerBrowsableState.Never)]
+    private protected override Memory<T> WrittenBuffer => GetWrittenArray();
 
     /// <summary>
     /// Gets the data written to the underlying array so far.
@@ -223,7 +230,7 @@ public sealed class PoolingArrayBufferWriter<T>(ArrayPool<T>? pool = null) : Buf
         get
         {
             ObjectDisposedException.ThrowIf(IsDisposed, this);
-            return new(buffer, 0, position);
+            return GetWrittenArray();
         }
     }
 
@@ -295,6 +302,8 @@ public sealed class PoolingArrayBufferWriter<T>(ArrayPool<T>? pool = null) : Buf
     /// </summary>
     /// <param name="sizeHint">The minimum length of the returned memory.</param>
     /// <returns>The memory block of at least the size <paramref name="sizeHint"/>.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="sizeHint"/> is less than zero.</exception>
+    /// <exception cref="InsufficientMemoryException">The requested buffer size is not available.</exception>
     /// <exception cref="OutOfMemoryException">The requested buffer size is not available.</exception>
     /// <exception cref="ObjectDisposedException">This writer has been disposed.</exception>
     public override Memory<T> GetMemory(int sizeHint = 0)
@@ -305,6 +314,8 @@ public sealed class PoolingArrayBufferWriter<T>(ArrayPool<T>? pool = null) : Buf
     /// </summary>
     /// <param name="sizeHint">The minimum length of the returned memory.</param>
     /// <returns>The memory block of at least the size <paramref name="sizeHint"/>.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="sizeHint"/> is less than zero.</exception>
+    /// <exception cref="InsufficientMemoryException">The requested buffer size is not available.</exception>
     /// <exception cref="OutOfMemoryException">The requested buffer size is not available.</exception>
     /// <exception cref="ObjectDisposedException">This writer has been disposed.</exception>
     public override Span<T> GetSpan(int sizeHint = 0)
@@ -321,6 +332,8 @@ public sealed class PoolingArrayBufferWriter<T>(ArrayPool<T>? pool = null) : Buf
     /// </summary>
     /// <param name="sizeHint">The minimum length of the returned memory.</param>
     /// <returns>The memory block of at least the size <paramref name="sizeHint"/>.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="sizeHint"/> is less than zero.</exception>
+    /// <exception cref="InsufficientMemoryException">The requested buffer size is not available.</exception>
     /// <exception cref="OutOfMemoryException">The requested buffer size is not available.</exception>
     /// <exception cref="ObjectDisposedException">This writer has been disposed.</exception>
     public ArraySegment<T> GetArray(int sizeHint = 0)
@@ -330,6 +343,7 @@ public sealed class PoolingArrayBufferWriter<T>(ArrayPool<T>? pool = null) : Buf
     public override void AddAll(ICollection<T> items)
     {
         ObjectDisposedException.ThrowIf(IsDisposed, this);
+        ArgumentNullException.ThrowIfNull(items);
 
         var count = items.Count;
         if (count <= 0)
@@ -399,10 +413,10 @@ public sealed class PoolingArrayBufferWriter<T>(ArrayPool<T>? pool = null) : Buf
             Debug.Assert(buffer is not []);
 
             var newSize = position - count;
-            var newBuffer = pool.Rent(newSize);
-            Array.Copy(buffer, count, newBuffer, 0, newSize);
-            ReturnBuffer();
-            buffer = newBuffer;
+            CopyFast(buffer, count, buffer, 0, newSize);
+            if (RuntimeHelpers.IsReferenceOrContainsReferences<T>())
+                Array.Clear(buffer, newSize, count);
+
             position = newSize;
         }
     }

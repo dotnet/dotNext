@@ -1,4 +1,3 @@
-using System.Buffers;
 using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
@@ -9,40 +8,6 @@ using Buffers;
 
 partial interface IInterpolatedStringHandler
 {
-    private static int UnsafeWriteEnum<T, TWriter>(T value, TWriter writer, ReadOnlySpan<char> format = default)
-        where TWriter : IBufferWriter<char>, allows ref struct
-    {
-        var span = writer.GetSpan();
-        int charsWritten;
-
-        for (int sizeHint;
-             !UnsafeTryFormatEnum(value, span, out charsWritten, format);
-             span = writer.GetSpan(sizeHint))
-        {
-            sizeHint = span.Length;
-            sizeHint = sizeHint <= MaxBufferSize ? sizeHint << 1 : throw new InsufficientMemoryException();
-        }
-
-        writer.Advance(charsWritten);
-        return charsWritten;
-    }
-
-    private static int UnsafeWriteEnum<T, TWriter>(T value, TWriter writer, ReadOnlySpan<char> format, int alignment, bool leftAlign)
-        where TWriter : IBufferWriter<char>, allows ref struct
-    {
-        for (var bufferSize = alignment;;
-             bufferSize = bufferSize <= MaxBufferSize ? bufferSize << 1 : throw new InsufficientMemoryException())
-        {
-            var span = writer.GetSpan(bufferSize);
-            if (UnsafeTryFormatEnum(value, span, out var charsWritten, format))
-            {
-                alignment = Align(span, WhitespaceUtf16, alignment, charsWritten, leftAlign);
-                writer.Advance(alignment);
-                return alignment;
-            }
-        }
-    }
-
     private static bool UnsafeTryFormatEnum<TEnum>(TEnum value,
         Span<char> destination,
         out int charsWritten,
@@ -64,7 +29,7 @@ partial interface IInterpolatedStringHandler
     
     private static string UnsafeEnumToString<T>(T value)
     {
-        Debug.Assert(value is Enum);
+        Debug.Assert(typeof(T).IsEnum);
 
         const int initialBufferSize = 32;
         return UnsafeEnumToStringOnStack(value) ?? UnsafeEnumToStringExtraSpace(value);

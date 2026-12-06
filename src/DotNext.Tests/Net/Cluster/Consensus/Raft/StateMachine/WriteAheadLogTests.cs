@@ -465,4 +465,110 @@ public sealed class WriteAheadLogTests : Test
         config = await storage.LoadConfigurationAsync(TestToken);
         Contains(address, config.Members);
     }
+
+    [Fact]
+    public static async Task RejectLowerTermOnTailAppend()
+    {
+        var dir = GetTempPath();
+        await using var wal = new WriteAheadLog(new() { Location = dir }, IStateMachine.CreateNoOp());
+
+        Equal(1L, await wal.AppendAsync(new EmptyLogEntry { Term = 10L }, TestToken));
+
+        var ex = await ThrowsAsync<TermViolationException>(wal.AppendAsync(new EmptyLogEntry { Term = 9L }, TestToken).AsTask);
+        Equal(9L, ex.ActualTerm);
+        Equal(10L, ex.ExpectedTerm);
+        Equal(1L, wal.LastEntryIndex);
+
+        ex = await ThrowsAsync<TermViolationException>(wal.AppendAsync(new BinaryLogEntry { Term = 9L, Content = new byte[] { 1 } }, TestToken).AsTask);
+        Equal(9L, ex.ActualTerm);
+        Equal(10L, ex.ExpectedTerm);
+
+        ex = await ThrowsAsync<TermViolationException>(wal.AppendAsync(new TestLogEntry("stale") { Term = 9L }, TestToken).AsTask);
+        Equal(9L, ex.ActualTerm);
+        Equal(10L, ex.ExpectedTerm);
+
+        ex = await ThrowsAsync<TermViolationException>(wal.AppendAsync(new EmptyLogEntry { Term = 9L }, 2L, TestToken).AsTask);
+        Equal(9L, ex.ActualTerm);
+        Equal(10L, ex.ExpectedTerm);
+
+        ex = await ThrowsAsync<TermViolationException>(wal.AppendAsync(new LogEntryList(new EmptyLogEntry { Term = 10L }, new EmptyLogEntry { Term = 9L }), 2L, token: TestToken).AsTask);
+        Equal(9L, ex.ActualTerm);
+        Equal(10L, ex.ExpectedTerm);
+
+        // Overwrite of uncommitted entry at index 1 with lower term must succeed and update lastTerm
+        await wal.AppendAsync(new EmptyLogEntry { Term = 9L }, 1L, TestToken);
+        Equal(1L, wal.LastEntryIndex);
+        Equal(2L, await wal.AppendAsync(new EmptyLogEntry { Term = 9L }, TestToken));
+
+        ex = await ThrowsAsync<TermViolationException>(wal.AppendAsync(new EmptyLogEntry { Term = 8L }, TestToken).AsTask);
+        Equal(8L, ex.ActualTerm);
+        Equal(9L, ex.ExpectedTerm);
+    }
+
+    [Fact]
+    public static async Task RestoreLastTermOnRestart()
+    {
+        var options = new WriteAheadLog.Options { Location = GetTempPath() };
+
+        await using (var wal = new WriteAheadLog(options, IStateMachine.CreateNoOp()))
+        {
+            Equal(1L, await wal.AppendAsync(new EmptyLogEntry { Term = 10L }, TestToken));
+            Equal(1L, await wal.CommitAsync(1L, TestToken));
+            Equal(2L, await wal.AppendAsync(new EmptyLogEntry { Term = 12L }, TestToken));
+        }
+
+        // Uncommitted tail term 12 must be restored synchronously
+        await using (var wal = new WriteAheadLog(options, IStateMachine.CreateNoOp()))
+        {
+            var ex = await ThrowsAsync<TermViolationException>(wal.AppendAsync(new EmptyLogEntry { Term = 11L }, TestToken).AsTask);
+            Equal(11L, ex.ActualTerm);
+            Equal(12L, ex.ExpectedTerm);
+
+            // Overwrite uncommitted index 2 with term 11 and commit
+            await wal.AppendAsync(new EmptyLogEntry { Term = 11L }, 2L, TestToken);
+            Equal(1L, await wal.CommitAsync(2L, TestToken));
+        }
+
+        // Committed tail term 11 must be restored synchronously
+        await using (var wal = new WriteAheadLog(options, IStateMachine.CreateNoOp()))
+        {
+            var ex = await ThrowsAsync<TermViolationException>(wal.AppendAsync(new EmptyLogEntry { Term = 10L }, TestToken).AsTask);
+            Equal(10L, ex.ActualTerm);
+            Equal(11L, ex.ExpectedTerm);
+            Equal(3L, await wal.AppendAsync(new EmptyLogEntry { Term = 11L }, TestToken));
+        }
+    }
+
+    [Fact]
+    public static async Task RestoreLastTermFromSnapshotOnRestart()
+    {
+        var dir = GetTempPath();
+        Memory<byte> buffer = new byte[sizeof(long)];
+
+        await using (var stateMachine = new SumStateMachine(new(dir)))
+        await using (var wal = new WriteAheadLog(new() { Location = dir }, stateMachine))
+        {
+            long index = 0L;
+            for (var i = 0L; i < 5L; i++)
+            {
+                BinaryPrimitives.WriteInt64LittleEndian(buffer.Span, i);
+                index = await wal.AppendAsync(new BinaryLogEntry { Term = 15L, Content = buffer }, TestToken);
+            }
+
+            await wal.CommitAsync(index, TestToken);
+            await wal.WaitForApplyAsync(index, TestToken);
+        }
+
+        await using (var stateMachine = new SumStateMachine(new(dir)))
+        {
+            await stateMachine.RestoreAsync(TestToken);
+            await using var wal = new WriteAheadLog(new() { Location = dir }, stateMachine);
+
+            var ex = await ThrowsAsync<TermViolationException>(wal.AppendAsync(new EmptyLogEntry { Term = 14L }, TestToken).AsTask);
+            Equal(14L, ex.ActualTerm);
+            Equal(15L, ex.ExpectedTerm);
+
+            Equal(6L, await wal.AppendAsync(new EmptyLogEntry { Term = 15L }, TestToken));
+        }
+    }
 }

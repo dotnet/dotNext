@@ -182,7 +182,7 @@ partial class ExpressionBuilder
         /// <param name="right">The right operand.</param>
         /// <returns>Binary expression.</returns>
         public static BinaryExpression operator checked *(Expression left, Expression right)
-            => Expression.Multiply(left, right);
+            => Expression.MultiplyChecked(left, right);
 
         /// <summary>
         /// Constructs binary arithmetic division expression.

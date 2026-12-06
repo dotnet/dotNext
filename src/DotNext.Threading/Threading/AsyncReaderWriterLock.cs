@@ -1,4 +1,4 @@
-﻿using System.Diagnostics;
+using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using System.Runtime.InteropServices;
 
@@ -104,7 +104,7 @@ public partial class AsyncReaderWriterLock : QueuedSynchronizer, IAsyncDisposabl
     /// <exception cref="ObjectDisposedException">This object has been disposed.</exception>
     public bool TryEnterReadLock()
     {
-        ObjectDisposedException.ThrowIf(IsDisposed, this);
+        ObjectDisposedException.ThrowIf(IsDisposingOrDisposed, this);
         TryAcquire(new ReadLockManager(ref state), out var lockTaken).Dispose();
         return lockTaken;
     }
@@ -127,6 +127,8 @@ public partial class AsyncReaderWriterLock : QueuedSynchronizer, IAsyncDisposabl
     private bool TryEnter<TLockManager>(TLockManager manager, TimeSpan timeout, CancellationToken token)
         where TLockManager : struct, ILockManager<WaitNode>, allows ref struct
     {
+        ObjectDisposedException.ThrowIf(IsDisposingOrDisposed, this);
+
         if (IsLockHeldByCurrentThread)
             throw new LockRecursionException();
 
@@ -142,7 +144,10 @@ public partial class AsyncReaderWriterLock : QueuedSynchronizer, IAsyncDisposabl
             result = false;
         }
 
-        return IsLockHeldByCurrentThread = result;
+        if (result)
+            IsLockHeldByCurrentThread = true;
+
+        return result;
     }
 
     /// <summary>
@@ -204,7 +209,7 @@ public partial class AsyncReaderWriterLock : QueuedSynchronizer, IAsyncDisposabl
     /// <exception cref="ObjectDisposedException">This object has been disposed.</exception>
     public bool TryEnterWriteLock(LockStamp stamp)
     {
-        ObjectDisposedException.ThrowIf(IsDisposed, this);
+        ObjectDisposedException.ThrowIf(IsDisposingOrDisposed, this);
 
         TryAcquire(new ProtectedWriteLockManager(ref state, stamp), out var acquired).Dispose();
         return acquired;
@@ -221,7 +226,7 @@ public partial class AsyncReaderWriterLock : QueuedSynchronizer, IAsyncDisposabl
     /// <exception cref="ObjectDisposedException">This object has been disposed.</exception>
     public bool TryEnterWriteLock()
     {
-        ObjectDisposedException.ThrowIf(IsDisposed, this);
+        ObjectDisposedException.ThrowIf(IsDisposingOrDisposed, this);
         TryAcquire(new WriteLockManager(ref state), out var lockTaken).Dispose();
         return lockTaken;
     }
@@ -354,26 +359,46 @@ public partial class AsyncReaderWriterLock : QueuedSynchronizer, IAsyncDisposabl
         where T : struct, IEquatable<T>
         where TBuilder : struct, ITaskBuilder<T>, IWaitQueueProvider, allows ref struct
     {
-        WaitQueueScope queue;
-        if (builder.IsCompleted)
+        var queue = default(WaitQueueScope);
+        try
         {
-            queue = default;
-        }
-        else if (state.HasNoReadLocks)
-        {
-            queue = default;
-            builder.Complete<DefaultExceptionFactory<SynchronizationLockException>>();
-        }
-        else
-        {
-            queue = builder.CaptureWaitQueue();
-            if (Acquire<T, TBuilder, WaitNode>(ref builder, TryUpgradeToWriteLock(ref queue)) is { } node)
-                WriteLockManager.Initialize(node);
-        }
+            if (builder.IsCompleted)
+            {
+                // nothing to do
+            }
+            else if (IsDisposingOrDisposed)
+            {
+                if (IsDisposing && !state.HasNoReadLocks)
+                {
+                    queue = builder.CaptureWaitQueue();
+                    state.ExitReadLock();
+                    IsLockHeldByCurrentThread = false;
+                    DrainWaitQueue(ref queue);
 
-        var task = builder.Build();
-        queue.ResumeSuspendedCallers();
-        return task;
+                    if (IsReadyToDispose)
+                        Dispose(true);
+                }
+
+                builder.CompleteAsDisposed(GetType().Name);
+            }
+            else if (state.HasNoReadLocks)
+            {
+                builder.Complete<DefaultExceptionFactory<SynchronizationLockException>>();
+            }
+            else
+            {
+                queue = builder.CaptureWaitQueue();
+                if (Acquire<T, TBuilder, WaitNode>(ref builder, TryUpgradeToWriteLock(ref queue)) is { } node)
+                    WriteLockManager.Initialize(node);
+            }
+
+            return builder.Build();
+        }
+        finally
+        {
+            builder.Dispose();
+            queue.ResumeSuspendedCallers();
+        }
     }
 
     /// <summary>
@@ -584,7 +609,7 @@ public partial class AsyncReaderWriterLock : QueuedSynchronizer, IAsyncDisposabl
         var queue = CaptureWaitQueue();
         try
         {
-            if (state.IsWriteLockAllowed())
+            if (!state.IsWriteLockHeld)
                 throw new SynchronizationLockException(ExceptionMessages.NotInLock);
 
             state.DowngradeFromWriteLock();
@@ -718,10 +743,10 @@ public partial class AsyncReaderWriterLock : QueuedSynchronizer, IAsyncDisposabl
 
         internal void DowngradeFromWriteLock()
         {
+            readLocks = 1L;
             version++;
 
             Debug.Assert(ulong.IsEvenInteger(version));
-            readLocks = 1L;
         }
 
         internal void ExitLock()

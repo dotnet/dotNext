@@ -1,4 +1,4 @@
-﻿using System.Buffers;
+using System.Buffers;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 
@@ -340,5 +340,125 @@ public sealed class PointerTests : Test
 
         ptr = default;
         False(ptr.IsStackAllocated);
+    }
+
+    [Fact]
+    public static void CheckedOperators()
+    {
+        var ptr = new Pointer<int>(new nuint(40U));
+        Equal(new nuint(48U), checked(ptr + 2));
+        Equal(new nuint(48U), checked(ptr + 2L));
+        Equal(new nuint(48U), checked(ptr + (nint)2));
+        Equal(new nuint(48U), checked(ptr + (nuint)2));
+
+        Equal(new nuint(32U), checked(ptr - 2));
+        Equal(new nuint(32U), checked(ptr - 2L));
+        Equal(new nuint(32U), checked(ptr - (nint)2));
+        Equal(new nuint(32U), checked(ptr - (nuint)2));
+
+        Equal(new nuint(32U), checked(ptr + (-2)));
+        Equal(new nuint(48U), checked(ptr - (-2)));
+
+        var inc = ptr;
+        Equal(new nuint(44U), checked(++inc));
+        Equal(new nuint(40U), checked(--inc));
+
+        var high = new Pointer<int>((nuint)nint.MaxValue + 1U);
+        Equal((nuint)nint.MaxValue + 5U, checked(high + 1));
+        Equal((nuint)nint.MaxValue - 3U, checked(high - 1));
+
+        var nearMax = new Pointer<int>(nuint.MaxValue - 3U);
+        Throws<OverflowException>(() => checked(nearMax + 1));
+        Throws<OverflowException>(() => checked(nearMax + 1U));
+        Throws<OverflowException>(() => checked(nearMax + 1L));
+        Throws<OverflowException>(() => checked(nearMax + (nint)1));
+        Throws<OverflowException>(() => checked(++nearMax));
+
+        var nearZero = new Pointer<int>(new nuint(2U));
+        Throws<OverflowException>(() => checked(nearZero - 1));
+        Throws<OverflowException>(() => checked(nearZero - 1U));
+        Throws<OverflowException>(() => checked(nearZero - 1L));
+        Throws<OverflowException>(() => checked(nearZero - (nint)1));
+        Throws<OverflowException>(() => checked(--nearZero));
+        Throws<OverflowException>(() => checked(nearZero + (-1)));
+        Throws<OverflowException>(() => checked(nearMax - (-1)));
+    }
+
+    [Fact]
+    public static unsafe void OverlappingCopyTo()
+    {
+        Pointer<int> ptr = stackalloc int[4] { 1, 2, 3, 4 };
+        ptr.CopyTo(ptr + 1, 3U);
+        Equal(1, ptr[0]);
+        Equal(1, ptr[1]);
+        Equal(2, ptr[2]);
+        Equal(3, ptr[3]);
+
+        (ptr + 1).CopyTo(ptr, 3U);
+        Equal(1, ptr[0]);
+        Equal(2, ptr[1]);
+        Equal(3, ptr[2]);
+        Equal(3, ptr[3]);
+    }
+
+    [Fact]
+    public static void CompareHighAddresses()
+    {
+        var low = new Pointer<int>(new nuint(10U));
+        var high = new Pointer<int>((nuint)nint.MaxValue + 1U);
+        IComparable<Pointer<int>> comparableHigh = high;
+        IComparable<Pointer<int>> comparableLow = low;
+
+        True(high > low);
+        True(comparableHigh.CompareTo(low) > 0);
+        True(comparableLow.CompareTo(high) < 0);
+        True(comparableHigh.CompareTo(Pointer<int>.Null) > 0);
+    }
+
+    [Fact]
+    public static unsafe void EnumeratorBehavior()
+    {
+        Pointer<int> ptr = stackalloc int[2] { 10, 20 };
+
+        var empty = ptr.GetEnumerator(0U);
+        False(empty.MoveNext());
+
+        var enumerator = ptr.GetEnumerator(2U);
+        True(enumerator.MoveNext());
+        Equal(10, enumerator.Current);
+        True(enumerator.MoveNext());
+        Equal(20, enumerator.Current);
+        False(enumerator.MoveNext());
+        False(enumerator.MoveNext());
+
+        enumerator.Reset();
+        True(enumerator.MoveNext());
+        Equal(10, enumerator.Current);
+    }
+
+    [Fact]
+    public static async Task ArgumentValidation()
+    {
+        var nullPtr = Pointer<int>.Null;
+        Throws<ArgumentOutOfRangeException>(() => nullPtr.AsSpan(-1));
+        Throws<ArgumentOutOfRangeException>(() => nullPtr.ToMemoryOwner(-1));
+        Throws<NullPointerException>(() => nullPtr.BitwiseCompare(nullPtr, 1U));
+
+        using var ms = new MemoryStream();
+        var validPtr = new Pointer<int>(new nint(42));
+        Throws<ArgumentOutOfRangeException>(() => validPtr.WriteTo(ms, -1L));
+        await ThrowsAsync<ArgumentOutOfRangeException>(() => validPtr.WriteToAsync(ms, -1L, TestToken).AsTask());
+    }
+
+    [Fact]
+    public static void CrossTypeEqualsAndFormatting()
+    {
+        var address = (nuint)nint.MaxValue + 1U;
+        var intPtr = new Pointer<int>(address);
+        var bytePtr = new Pointer<byte>(address);
+
+        True(intPtr.Equals((object)bytePtr));
+        Equal(intPtr.ToString(), $"{intPtr}");
+        Equal(address.ToString("D"), $"{intPtr:D}");
     }
 }

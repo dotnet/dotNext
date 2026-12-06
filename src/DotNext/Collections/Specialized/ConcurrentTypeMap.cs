@@ -7,6 +7,7 @@ namespace DotNext.Collections.Specialized;
 using Concurrent;
 using Runtime;
 using Threading;
+using static Runtime.CompilerServices.AdvancedHelpers;
 
 /// <summary>
 /// Represents thread-safe implementation of <see cref="ITypeMap{TValue}"/> interface.
@@ -25,20 +26,11 @@ public partial class ConcurrentTypeMap<TValue> : ITypeMap<TValue>
     {
         ArgumentOutOfRangeException.ThrowIfNegative(capacity);
 
-        entries = new()
-        {
-            Array = UseReferenceEntry
-                ? CreateEntries<ReferenceEntry>(capacity)
-                : CreateEntries<GenericEntry>(capacity)
-        };
+        var array = capacity is 0 ? [] : new Entry[capacity];
+        foreach (ref var entry in array.AsSpan())
+            entry = CreateEntry();
 
-        static TEntry[] CreateEntries<TEntry>(int capacity)
-            where TEntry : Entry, new()
-        {
-            var array = capacity is 0 ? [] : new TEntry[capacity];
-            Span.Initialize(array);
-            return array;
-        }
+        entries = new() { Array = array };
     }
 
     /// <summary>
@@ -65,7 +57,7 @@ public partial class ConcurrentTypeMap<TValue> : ITypeMap<TValue>
     public bool TryAdd<TKey>(TValue value)
         where TKey : allows ref struct
     {
-        var entry = entries.Get<Initializer>(TypeSlot<TKey>.Index);
+        var entry = entries.Get<Factory>(TypeSlot<TKey>.Index);
         return UseReferenceEntry
             ? Unsafe.As<ReferenceEntry>(entry).TrySet(value)
             : Unsafe.As<GenericEntry>(entry).TrySet(value);
@@ -79,7 +71,7 @@ public partial class ConcurrentTypeMap<TValue> : ITypeMap<TValue>
     public void Set<TKey>(TValue value)
         where TKey : allows ref struct
     {
-        var entry = entries.Get<Initializer>(TypeSlot<TKey>.Index);
+        var entry = entries.Get<Factory>(TypeSlot<TKey>.Index);
         if (UseReferenceEntry)
         {
             Unsafe.As<ReferenceEntry>(entry).Set(value);
@@ -111,12 +103,12 @@ public partial class ConcurrentTypeMap<TValue> : ITypeMap<TValue>
     /// </summary>
     /// <typeparam name="TKey">The type acting as a key.</typeparam>
     /// <param name="value">The value associated with the type.</param>
-    /// <param name="added"><see langword="true"/> if the value is added; <see langword="false"/> if the value is already exist.</param>
+    /// <param name="added"><see langword="true"/> if the value is added; <see langword="false"/> if the value already exists.</param>
     /// <returns>The existing value; or <paramref name="value"/> if added.</returns>
     public TValue GetOrAdd<TKey>(TValue value, out bool added)
         where TKey : allows ref struct
     {
-        var entry = entries.Get<Initializer>(TypeSlot<TKey>.Index);
+        var entry = entries.Get<Factory>(TypeSlot<TKey>.Index);
         return UseReferenceEntry
             ? Unsafe.As<ReferenceEntry>(entry).GetOrSet(value, out added)
             : Unsafe.As<GenericEntry>(entry).GetOrSet(value, out added);
@@ -133,7 +125,7 @@ public partial class ConcurrentTypeMap<TValue> : ITypeMap<TValue>
     public bool AddOrUpdate<TKey>(TValue value)
         where TKey : allows ref struct
     {
-        var entry = entries.Get<Initializer>(TypeSlot<TKey>.Index);
+        var entry = entries.Get<Factory>(TypeSlot<TKey>.Index);
         return UseReferenceEntry
             ? Unsafe.As<ReferenceEntry>(entry).SetOrUpdate(value)
             : Unsafe.As<GenericEntry>(entry).SetOrUpdate(value);
@@ -149,7 +141,7 @@ public partial class ConcurrentTypeMap<TValue> : ITypeMap<TValue>
     public bool Set<TKey>(TValue newValue, [MaybeNullWhen(false)] out TValue oldValue)
         where TKey : allows ref struct
     {
-        var entry = entries.Get<Initializer>(TypeSlot<TKey>.Index);
+        var entry = entries.Get<Factory>(TypeSlot<TKey>.Index);
         return UseReferenceEntry
             ? Unsafe.As<ReferenceEntry>(entry).Set(newValue, out oldValue)
             : Unsafe.As<GenericEntry>(entry).Set(newValue, out oldValue);
@@ -209,19 +201,24 @@ public partial class ConcurrentTypeMap<TValue> : ITypeMap<TValue>
     /// </summary>
     public void Clear()
     {
-        var entriesCopy = entries.Array;
-        if (UseReferenceEntry)
+        foreach (var entry in entries.Array)
         {
-            Array.ForEach(Unsafe.As<ReferenceEntry[]>(entriesCopy), static entry => entry.Unset());
-        }
-        else
-        {
-            Array.ForEach(Unsafe.As<GenericEntry[]>(entriesCopy), static entry => entry.Unset());
+            if (UseReferenceEntry)
+            {
+                Unsafe.As<ReferenceEntry>(entry).Unset();
+            }
+            else
+            {
+                Unsafe.As<GenericEntry>(entry).Unset();
+            }
         }
     }
 
     private static bool UseReferenceEntry
         => RuntimeHelpers.IsReferenceOrContainsReferences<TValue>() && Unsafe.SizeOf<TValue>() == nint.Size;
+
+    private static Entry CreateEntry()
+        => UseReferenceEntry ? new ReferenceEntry() : new GenericEntry();
 
     internal abstract class Entry
     {
@@ -248,13 +245,15 @@ public partial class ConcurrentTypeMap<TValue> : ITypeMap<TValue>
     {
         private object value = Sentinel.Instance;
 
-        public override bool HasValue => Volatile.Read(in value) != Sentinel.Instance;
+        public override bool HasValue => !ReferenceEquals(Volatile.Read(in value), Sentinel.Instance);
 
         public override bool TrySet(TValue newValue)
-            => value == Sentinel.Instance && Interlocked.CompareExchange(
-                ref value,
-                Unsafe.As<TValue, object>(ref newValue),
-                Sentinel.Instance) == Sentinel.Instance;
+            => ReferenceEquals(Volatile.Read(in value), Sentinel.Instance) && ReferenceEquals(
+                Interlocked.CompareExchange(
+                    ref value,
+                    Unsafe.As<TValue, object>(ref newValue),
+                    Sentinel.Instance),
+                Sentinel.Instance);
 
         public override void Set(TValue newValue)
             => Volatile.Write(ref value, Unsafe.As<TValue, object>(ref newValue));
@@ -267,12 +266,12 @@ public partial class ConcurrentTypeMap<TValue> : ITypeMap<TValue>
             // 1. Make GET cheaper
             // 2. Make ADD more expensive
             // So, GET can be done with a simple read. If it's successful, CompareExchange is not needed.
-            var result = value;
-            if (result == Sentinel.Instance)
+            var result = Volatile.Read(in value);
+            if (ReferenceEquals(result, Sentinel.Instance))
             {
                 result = Interlocked.CompareExchange(ref value, Unsafe.As<TValue, object>(ref newValue), Sentinel.Instance);
 
-                if (result == Sentinel.Instance)
+                if (ReferenceEquals(result, Sentinel.Instance))
                 {
                     isSet = true;
                     return newValue;
@@ -284,7 +283,7 @@ public partial class ConcurrentTypeMap<TValue> : ITypeMap<TValue>
         }
 
         public override bool SetOrUpdate(TValue newValue)
-            => Interlocked.Exchange(ref value, Unsafe.As<TValue, object>(ref newValue)) == Sentinel.Instance;
+            => ReferenceEquals(Interlocked.Exchange(ref value, Unsafe.As<TValue, object>(ref newValue)), Sentinel.Instance);
 
         public override bool Set(TValue newValue, [MaybeNullWhen(false)] out TValue oldValue)
         {
@@ -299,12 +298,12 @@ public partial class ConcurrentTypeMap<TValue> : ITypeMap<TValue>
 
         public override bool Unset([MaybeNullWhen(false)] out TValue oldValue)
         {
-            var valueCopy = value;
+            var valueCopy = Volatile.Read(in value);
             bool removed;
-            if (valueCopy != Sentinel.Instance)
+            if (!ReferenceEquals(valueCopy, Sentinel.Instance))
             {
                 valueCopy = Interlocked.Exchange(ref value, Sentinel.Instance);
-                removed = valueCopy != Sentinel.Instance;
+                removed = !ReferenceEquals(valueCopy, Sentinel.Instance);
                 if (removed)
                 {
                     oldValue = Unsafe.As<object, TValue>(ref valueCopy);
@@ -325,7 +324,7 @@ public partial class ConcurrentTypeMap<TValue> : ITypeMap<TValue>
         public override bool TryGet([MaybeNullWhen(false)] out TValue existingValue)
         {
             var valueCopy = Volatile.Read(in value);
-            var hasValue = valueCopy != Sentinel.Instance;
+            var hasValue = !ReferenceEquals(valueCopy, Sentinel.Instance);
             existingValue = hasValue
                 ? Unsafe.As<object, TValue>(ref valueCopy)
                 : default;
@@ -335,7 +334,7 @@ public partial class ConcurrentTypeMap<TValue> : ITypeMap<TValue>
 
         public override void Unset()
         {
-            if (value != Sentinel.Instance)
+            if (!ReferenceEquals(Volatile.Read(in value), Sentinel.Instance))
             {
                 Interlocked.Exchange(ref value, Sentinel.Instance);
             }
@@ -364,17 +363,41 @@ public partial class ConcurrentTypeMap<TValue> : ITypeMap<TValue>
         {
             var optional = new Optional<TValue>(newValue);
             atomic.Swap(ref optional);
-            return optional.TryGet(out oldValue);
+            if (optional.IsUndefined)
+            {
+                oldValue = default;
+                return false;
+            }
+
+            oldValue = optional.ValueOrDefault!;
+            return true;
         }
 
         public override bool Unset([MaybeNullWhen(false)] out TValue oldValue)
         {
             atomic.Clear(out var optional);
-            return optional.TryGet(out oldValue);
+            if (optional.IsUndefined)
+            {
+                oldValue = default;
+                return false;
+            }
+
+            oldValue = optional.ValueOrDefault!;
+            return true;
         }
 
         public override bool TryGet([MaybeNullWhen(false)] out TValue existingValue)
-            => atomic.Value.TryGet(out existingValue);
+        {
+            atomic.Read(out var optional);
+            if (optional.IsUndefined)
+            {
+                existingValue = default;
+                return false;
+            }
+
+            existingValue = optional.ValueOrDefault!;
+            return true;
+        }
 
         public override void Unset() => atomic.Clear();
 
@@ -382,12 +405,9 @@ public partial class ConcurrentTypeMap<TValue> : ITypeMap<TValue>
     }
 
     [StructLayout(LayoutKind.Auto)]
-    private readonly ref struct Initializer : ConcurrentGrowableArray<Entry>.IElementInitializer
+    private readonly ref struct Factory : ConcurrentGrowableArray<Entry>.IElementFactory
     {
-        static Entry ConcurrentGrowableArray<Entry>.IElementInitializer.Create()
-            => UseReferenceEntry
-                ? new ReferenceEntry()
-                : new GenericEntry();
+        static Entry ConcurrentGrowableArray<Entry>.IElementFactory.Create() => CreateEntry();
     }
 }
 
@@ -402,14 +422,48 @@ public partial class ConcurrentTypeMap : ITypeMap
 
         public ref Atomic<Optional<T>> Get<T>()
         {
-            IAtomic newAtomic;
-            return ref BoxedValue<Atomic<Optional<T>>>.UnsafeUnbox(
-                atomic ?? Interlocked.CompareExchange(ref atomic, newAtomic = new Atomic<Optional<T>>(), null) ?? newAtomic);
+            if (Volatile.Read(in atomic) is not { } current)
+            {
+                IAtomic newAtomic = new Atomic<Optional<T>>();
+                current = Interlocked.CompareExchange(ref atomic, newAtomic, null) ?? newAtomic;
+            }
+
+            return ref BoxedValue<Atomic<Optional<T>>>.UnsafeUnbox(current);
         }
 
-        public void Clear() => Interlocked.Exchange(ref atomic, null)?.Reset();
+        private BoxedValue<Atomic<Optional<T>>>? TryGet<T>()
+            => Unsafe.Unbox<IAtomic, Atomic<Optional<T>>>(Volatile.Read(in atomic));
 
-        public object? Unwrap() => atomic?.Unwrap();
+        public bool Contains<T>()
+            => TryGet<T>() is { Value.IsUndefined: false };
+
+        public void TryGet<T>(out Optional<T> result)
+        {
+            if (TryGet<T>() is { } current)
+            {
+                current.Value.Read(out result);
+            }
+            else
+            {
+                result = Optional<T>.None;
+            }
+        }
+
+        public void Remove<T>(out Optional<T> result)
+        {
+            if (TryGet<T>() is { } current)
+            {
+                current.Value.Clear(out result);
+            }
+            else
+            {
+                result = Optional<T>.None;
+            }
+        }
+
+        public void Clear() => Volatile.Read(in atomic)?.Reset();
+
+        public object? Unwrap() => Volatile.Read(in atomic)?.Unwrap();
     }
 
     private ConcurrentGrowableArray<Entry> entries;
@@ -443,7 +497,11 @@ public partial class ConcurrentTypeMap : ITypeMap
     /// <param name="value">The value to be added.</param>
     /// <returns><see langword="true"/> if the value is added; otherwise, <see langword="false"/>.</returns>
     public bool TryAdd<T>([DisallowNull] T value)
-        => entries.Get(TypeSlot<T>.Index).Get<T>().TrySet(value);
+    {
+        ArgumentNullException.ThrowIfNull<T>(value);
+
+        return entries.Get(TypeSlot<T>.Index).Get<T>().TrySet(value);
+    }
 
     /// <inheritdoc />
     void ITypeMap.Add<T>([DisallowNull] T value)
@@ -454,21 +512,29 @@ public partial class ConcurrentTypeMap : ITypeMap
 
     /// <inheritdoc cref="ITypeMap.Set{T}(T)"/>
     public void Set<T>([DisallowNull] T value)
-        => entries.Get(TypeSlot<T>.Index).Get<T>().Value = value;
+    {
+        ArgumentNullException.ThrowIfNull<T>(value);
+
+        entries.Get(TypeSlot<T>.Index).Get<T>().Value = value;
+    }
 
     /// <inheritdoc cref="IReadOnlyTypeMap.Contains{T}"/>
     public bool Contains<T>()
-        => entries.TryGet(TypeSlot<T>.Index, out var entry) && !entry.Get<T>().IsUndefined;
+        => entries.TryGet(TypeSlot<T>.Index, out var entry) && entry.Contains<T>();
 
     /// <summary>
     /// Attempts to add a new value or returns existing value, atomically.
     /// </summary>
     /// <typeparam name="T">The type of the value.</typeparam>
     /// <param name="value">The value to be added.</param>
-    /// <param name="added"><see langword="true"/> if the value is added; <see langword="false"/> if the value is already exist.</param>
+    /// <param name="added"><see langword="true"/> if the value is added; <see langword="false"/> if the value already exists.</param>
     /// <returns>The existing value; or <paramref name="value"/> if added.</returns>
     public T GetOrAdd<T>([DisallowNull] T value, out bool added)
-        => entries.Get(TypeSlot<T>.Index).Get<T>().GetOrSet(value, out added);
+    {
+        ArgumentNullException.ThrowIfNull<T>(value);
+
+        return entries.Get(TypeSlot<T>.Index).Get<T>().GetOrSet(value, out added);
+    }
 
     /// <summary>
     /// Adds a new value or updates existing one, atomically.
@@ -480,6 +546,8 @@ public partial class ConcurrentTypeMap : ITypeMap
     /// </returns>
     public bool AddOrUpdate<T>([DisallowNull] T value)
     {
+        ArgumentNullException.ThrowIfNull<T>(value);
+
         var optional = new Optional<T>(value);
         entries.Get(TypeSlot<T>.Index).Get<T>().Swap(ref optional);
         return optional.IsUndefined;
@@ -488,6 +556,8 @@ public partial class ConcurrentTypeMap : ITypeMap
     /// <inheritdoc cref="ITypeMap.Set{T}(T, out T)"/>
     public bool Set<T>([DisallowNull] T newValue, [NotNullWhen(true)] out T? oldValue)
     {
+        ArgumentNullException.ThrowIfNull<T>(newValue);
+
         var optional = new Optional<T>(newValue);
         entries.Get(TypeSlot<T>.Index).Get<T>().Swap(ref optional);
         return optional.TryGet(out oldValue);
@@ -504,7 +574,7 @@ public partial class ConcurrentTypeMap : ITypeMap
         Optional<T> result;
         if (entries.TryGet(TypeSlot<T>.Index, out var entry))
         {
-            entry.Get<T>().Clear(out result);
+            entry.Remove(out result);
         }
         else
         {
@@ -529,7 +599,7 @@ public partial class ConcurrentTypeMap : ITypeMap
         Optional<T> optional;
         if (entries.TryGet(TypeSlot<T>.Index, out var entry))
         {
-            entry.Get<T>().Read(out optional);
+            entry.TryGet(out optional);
         }
         else
         {

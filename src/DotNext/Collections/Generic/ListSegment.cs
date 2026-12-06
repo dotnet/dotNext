@@ -1,4 +1,4 @@
-﻿using System.Collections;
+using System.Collections;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
@@ -147,7 +147,7 @@ public readonly struct ListSegment<T> : IList<T>, IReadOnlyList<T>
 
         if (enumerator << startIndex)
             return enumerator.Limit(Count);
-        
+
         enumerator.Dispose();
         return Enumerable.Empty<T>().GetEnumerator();
     }

@@ -83,14 +83,7 @@ public partial struct UserDataStorage
         }
 
         private ref Atomic<Optional<TValue>> EnsureSlotAllocated<TValue>(int index)
-            => ref BoxedValue<Atomic<Optional<TValue>>>.UnsafeUnbox(values.Get<OptionalInitializer<TValue>>(index));
-        
-        [StructLayout(LayoutKind.Auto)]
-        private readonly ref struct OptionalInitializer<TValue> : ConcurrentGrowableArray<IAtomic>.IElementInitializer
-        {
-            static IAtomic ConcurrentGrowableArray<IAtomic>.IElementInitializer.Create()
-                => new Atomic<Optional<TValue>>();
-        }
+            => ref BoxedValue<Atomic<Optional<TValue>>>.UnsafeUnbox(values.Get<OptionalFactory<TValue>>(index));
     }
     
     // represents specialized dictionary to store all user data associated with the single object
@@ -231,4 +224,11 @@ public partial struct UserDataStorage
         ConditionalWeakTable<object, BackingStorage> newStorage;
         return partition ?? Interlocked.CompareExchange(ref partition, newStorage = [], null) ?? newStorage;
     }
+}
+
+[StructLayout(LayoutKind.Auto)]
+file readonly ref struct OptionalFactory<TValue> : ConcurrentGrowableArray<IAtomic>.IElementFactory
+{
+    static IAtomic ConcurrentGrowableArray<IAtomic>.IElementFactory.Create()
+        => new Atomic<Optional<TValue>>();
 }

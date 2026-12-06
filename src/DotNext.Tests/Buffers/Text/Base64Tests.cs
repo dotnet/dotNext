@@ -423,4 +423,160 @@ public sealed class Base64Tests : Test
 
         True(thrown);
     }
+
+    [Fact]
+    public static void DecodeOneCharAtATimeUtf8()
+    {
+        var expected = RandomBytes(17);
+        var base64 = Encoding.UTF8.GetBytes(Convert.ToBase64String(expected));
+        var decoder = new Base64Decoder();
+        var writer = new ArrayBufferWriter<byte>();
+
+        foreach (var b in base64)
+        {
+            decoder.DecodeFromUtf8([b], writer);
+            decoder.DecodeFromUtf8([], writer);
+        }
+
+        False(decoder.NeedMoreData);
+        Equal(expected, writer.WrittenSpan);
+    }
+
+    [Fact]
+    public static void DecodeOneCharAtATimeUtf16()
+    {
+        var expected = RandomBytes(17);
+        var base64 = Convert.ToBase64String(expected);
+        var decoder = new Base64Decoder();
+        var writer = new ArrayBufferWriter<byte>();
+
+        foreach (var ch in base64)
+        {
+            decoder.DecodeFromUtf16([ch], writer);
+            decoder.DecodeFromUtf16([], writer);
+        }
+
+        False(decoder.NeedMoreData);
+        Equal(expected, writer.WrittenSpan);
+    }
+
+    [Fact]
+    public static void DecodeTwoBytesAtATimeToMemoryOwner()
+    {
+        var expected = RandomBytes(9);
+        var base64 = Convert.ToBase64String(expected);
+        var utf8 = Encoding.UTF8.GetBytes(base64);
+
+        var utf8Decoder = new Base64Decoder();
+        using var utf8Result = new MemoryStream();
+        for (var i = 0; i < utf8.Length; i += 2)
+        {
+            using var chunk = utf8Decoder.DecodeFromUtf8(utf8.AsSpan(i, Math.Min(2, utf8.Length - i)));
+            utf8Result.Write(chunk.Span);
+        }
+
+        False(utf8Decoder.NeedMoreData);
+        Equal(expected, utf8Result.ToArray());
+
+        var utf16Decoder = new Base64Decoder();
+        using var utf16Result = new MemoryStream();
+        for (var i = 0; i < base64.Length; i += 2)
+        {
+            using var chunk = utf16Decoder.DecodeFromUtf16(base64.AsSpan(i, Math.Min(2, base64.Length - i)));
+            utf16Result.Write(chunk.Span);
+        }
+
+        False(utf16Decoder.NeedMoreData);
+        Equal(expected, utf16Result.ToArray());
+    }
+
+    [Fact]
+    public static void RejectTrailingDataAfterSplitPaddingUtf8()
+    {
+        var decoder = new Base64Decoder();
+        var writer = new ArrayBufferWriter<byte>();
+        decoder.DecodeFromUtf8("AA="u8, writer);
+        True(decoder.NeedMoreData);
+
+        Throws<FormatException>(() => decoder.DecodeFromUtf8("=AAAA"u8, writer));
+    }
+
+    [Fact]
+    public static void RejectTrailingDataAfterSplitPaddingUtf16()
+    {
+        var decoder = new Base64Decoder();
+        var writer = new ArrayBufferWriter<byte>();
+        decoder.DecodeFromUtf16("AA=", writer);
+        True(decoder.NeedMoreData);
+
+        Throws<FormatException>(() => decoder.DecodeFromUtf16("=AAAA", writer));
+        Throws<FormatException>(() => new Base64Decoder().DecodeFromUtf16("AA==A"));
+    }
+
+    [Theory]
+    [InlineData("AAAA\r\nBBBB")]
+    [InlineData("AA==    ")]
+    [InlineData("    ")]
+    [InlineData("A B C D ")]
+    public static void RejectWhitespaceUtf16(string malformed)
+    {
+        var decoder = new Base64Decoder();
+        Throws<FormatException>(() => decoder.DecodeFromUtf16(malformed));
+    }
+
+    [Fact]
+    public static void PreserveDecoderStateOnInvalidUtf16()
+    {
+        var decoder = new Base64Decoder();
+        var writer = new ArrayBufferWriter<byte>();
+
+        var thrown = false;
+        try
+        {
+            decoder.DecodeFromUtf16("!!!!!", writer);
+        }
+        catch (FormatException)
+        {
+            thrown = true;
+        }
+
+        True(thrown);
+        False(decoder.NeedMoreData);
+
+        decoder.DecodeFromUtf16("AAAA", writer);
+        False(decoder.NeedMoreData);
+        Equal<byte>([0, 0, 0], writer.WrittenSpan);
+    }
+
+    [Fact]
+    public static void FlushWithInsufficientOutputBuffer()
+    {
+        var utf8Encoder = new Base64Encoder();
+        var utf8Writer = new ArrayBufferWriter<byte>();
+        utf8Encoder.EncodeToUtf8([1, 2], utf8Writer, flush: false);
+        True(utf8Encoder.HasBufferedData);
+
+        Span<byte> shortUtf8 = stackalloc byte[3];
+        Equal(0, utf8Encoder.Flush(shortUtf8));
+        True(utf8Encoder.HasBufferedData);
+
+        Span<byte> fullUtf8 = stackalloc byte[Base64Encoder.MaxCharsToFlush];
+        Equal(4, utf8Encoder.Flush(fullUtf8));
+        False(utf8Encoder.HasBufferedData);
+        Equal("AQI="u8, fullUtf8);
+
+        var utf16Encoder = new Base64Encoder();
+        var utf16Writer = new ArrayBufferWriter<char>();
+        utf16Encoder.EncodeToUtf16([1, 2], utf16Writer, flush: false);
+        True(utf16Encoder.HasBufferedData);
+
+        Span<char> shortUtf16 = stackalloc char[3];
+        Equal(0, utf16Encoder.Flush(shortUtf16));
+        True(utf16Encoder.HasBufferedData);
+
+        Span<char> fullUtf16 = stackalloc char[Base64Encoder.MaxCharsToFlush];
+        Equal(4, utf16Encoder.Flush(fullUtf16));
+        False(utf16Encoder.HasBufferedData);
+        Equal("AQI=", fullUtf16);
+    }
 }

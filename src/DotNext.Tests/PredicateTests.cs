@@ -1,4 +1,4 @@
-﻿namespace DotNext;
+namespace DotNext;
 
 public sealed class PredicateTests : Test
 {

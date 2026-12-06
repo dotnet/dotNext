@@ -1,4 +1,4 @@
-﻿using System.IO.MemoryMappedFiles;
+using System.IO.MemoryMappedFiles;
 
 namespace DotNext.IO.MemoryMappedFiles;
 

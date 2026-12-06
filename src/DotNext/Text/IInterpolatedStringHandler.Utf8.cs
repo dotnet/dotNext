@@ -10,7 +10,7 @@ partial interface IInterpolatedStringHandler
 {
     private const byte WhitespaceUtf8 = (byte)WhitespaceUtf16;
     
-    protected static int AppendFormatted<TWriter>(TWriter writer, Encoder encoder, ReadOnlySpan<char> value)
+    protected static int AppendFormatted<TWriter>(ReadOnlySpan<char> value, TWriter writer, Encoder encoder)
         where TWriter : IBufferWriter<byte>, allows ref struct
     {
         int bytesWritten;
@@ -28,51 +28,72 @@ partial interface IInterpolatedStringHandler
         return bytesWritten;
     }
 
-    protected static int AppendFormatted<T, TWriter>(TWriter writer, Encoder encoder, Span<char> buffer, T value, string? format, IFormatProvider? provider)
+    protected static int AppendFormatted<T, TWriter>(T value, TWriter writer, Encoder encoder, Span<char> buffer, string? format, IFormatProvider? provider)
         where TWriter : IBufferWriter<byte>, allows ref struct
     {
-        int bufferSize, bytesWritten = 0;
+        if (typeof(T).IsEnum)
+            return UnsafeWriteEnumUtf8(value, writer, encoder, buffer, format);
+
+        var bytesWritten = 0;
         switch (value)
         {
             case IUtf8SpanFormattable when encoder.IsUtf8:
-                for (bufferSize = 0; ; bufferSize = bufferSize <= MaxBufferSize ? bufferSize << 1 : throw new InsufficientMemoryException())
+                var span = writer.GetSpan();
+                for (int sizeHint; !((IUtf8SpanFormattable)value).TryFormat(span, out bytesWritten, format, provider); span = writer.GetSpan(sizeHint))
                 {
-                    var span = writer.GetSpan(bufferSize);
-
-                    // constrained call avoiding boxing for value types
-                    if (((IUtf8SpanFormattable)value).TryFormat(span, out bytesWritten, format, provider))
-                    {
-                        writer.Advance(bytesWritten);
-                        break;
-                    }
+                    sizeHint = int.Max(1, span.Length);
+                    sizeHint = sizeHint <= MaxBufferSize ? sizeHint << 1 : throw new InsufficientMemoryException();
                 }
 
+                writer.Advance(bytesWritten);
                 break;
             case ISpanFormattable:
-                for (bufferSize = 0; ; bufferSize = bufferSize <= MaxBufferSize ? bufferSize << 1 : throw new InsufficientMemoryException())
+                int bufferSize;
+                for (bufferSize = int.Max(1, buffer.Length); ; bufferSize = bufferSize <= MaxBufferSize ? bufferSize << 1 : throw new InsufficientMemoryException())
                 {
                     using var tempBuffer = bufferSize <= buffer.Length
                         ? buffer
                         : new SpanOwner<char>(bufferSize, exactSize: false);
 
+                    var tempSpan = tempBuffer.Span;
+
                     // constrained call avoiding boxing for value types
-                    if (((ISpanFormattable)value).TryFormat(tempBuffer.Span, out bytesWritten, format, provider))
+                    if (((ISpanFormattable)value).TryFormat(tempSpan, out var charsWritten, format, provider))
                     {
-                        bytesWritten = AppendFormatted(writer, encoder, tempBuffer.Span.Slice(0, bytesWritten));
+                        bytesWritten = AppendFormatted(tempSpan.Slice(0, charsWritten), writer, encoder);
                         break;
                     }
+
+                    bufferSize = int.Max(bufferSize, tempSpan.Length);
                 }
 
                 break;
             case IFormattable:
-                bytesWritten = AppendFormatted(writer, encoder, ((IFormattable)value).ToString(format, provider)); // constrained call avoiding boxing for value types
+                bytesWritten = AppendFormatted(((IFormattable)value).ToString(format, provider), writer, encoder); // constrained call avoiding boxing for value types
                 break;
             case not null:
-                bytesWritten = AppendFormatted(writer, encoder, ToStringNonBoxing(value));
+                bytesWritten = AppendFormatted(ToStringNonBoxing(value), writer, encoder);
                 break;
         }
 
         return bytesWritten;
+        
+        static int UnsafeWriteEnumUtf8(T value, TWriter writer, Encoder encoder, Span<char> buffer, ReadOnlySpan<char> format)
+        {
+            for (var bufferSize = int.Max(1, buffer.Length);;
+                 bufferSize = bufferSize <= MaxBufferSize ? bufferSize << 1 : throw new InsufficientMemoryException())
+            {
+                using var tempBuffer = bufferSize <= buffer.Length
+                    ? buffer
+                    : new SpanOwner<char>(bufferSize, exactSize: false);
+
+                var tempSpan = tempBuffer.Span;
+                if (UnsafeTryFormatEnum(value, tempSpan, out var charsWritten, format))
+                    return AppendFormatted(tempSpan.Slice(0, charsWritten), writer, encoder);
+
+                bufferSize = int.Max(bufferSize, tempSpan.Length);
+            }
+        }
     }
 
     protected static int AppendFormatted<TWriter>(TWriter writer, Encoder encoder, Span<char> buffer, scoped ReadOnlySpan<char> value, int alignment)
@@ -81,7 +102,7 @@ partial interface IInterpolatedStringHandler
         bool leftAlign;
 
         if (leftAlign = alignment < 0)
-            alignment = -alignment;
+            checked { alignment = -alignment; }
 
         return AppendFormatted(writer, encoder, buffer, value, alignment, leftAlign);
     }
@@ -95,7 +116,7 @@ partial interface IInterpolatedStringHandler
         var padding = alignment - value.Length;
         if (padding <= 0)
         {
-            return AppendFormatted(writer, encoder, value);
+            return AppendFormatted(value, writer, encoder);
         }
 
         using var tempBuffer = alignment <= buffer.Length
@@ -110,49 +131,75 @@ partial interface IInterpolatedStringHandler
         filler.Fill(WhitespaceUtf16);
         value.CopyTo(span);
 
-        return AppendFormatted(writer, encoder, span);
+        return AppendFormatted(span, writer, encoder);
     }
 
-    protected static int AppendFormatted<T, TWriter>(TWriter writer, Encoder encoder, Span<char> buffer, T value, int alignment, string? format, IFormatProvider? provider)
+    protected static int AppendFormatted<T, TWriter>(T value, TWriter writer, Encoder encoder, Span<char> buffer, int alignment, string? format, IFormatProvider? provider)
         where TWriter : IBufferWriter<byte>, allows ref struct
     {
-        int bufferSize, bytesWritten = 0;
         bool leftAlign;
 
         if (leftAlign = alignment < 0)
-            alignment = -alignment;
+            checked { alignment = -alignment; }
 
+        if (typeof(T).IsEnum)
+            return UnsafeWriteEnumUtf8(value, writer, encoder, buffer, alignment, leftAlign, format);
+
+        var bytesWritten = 0;
         switch (value)
         {
             case IUtf8SpanFormattable when encoder.IsUtf8:
-                for (bufferSize = alignment; ; bufferSize = bufferSize <= MaxBufferSize ? bufferSize << 1 : throw new InsufficientMemoryException())
+                int bufferSize;
+                for (bufferSize = int.Max(1, alignment); ;)
                 {
                     var span = writer.GetSpan(bufferSize);
                     if (((IUtf8SpanFormattable)value).TryFormat(span, out bytesWritten, format, provider))
                     {
-                        bytesWritten = Align(span, WhitespaceUtf8, alignment, bytesWritten, leftAlign);
+                        if (alignment > 0)
+                        {
+                            var charCount = bytesWritten > 0 ? Encoding.UTF8.GetCharCount(span.Slice(0, bytesWritten)) : 0;
+                            var padding = alignment - charCount;
+                            if (padding > 0)
+                            {
+                                var totalBytes = checked(bytesWritten + padding);
+                                if (totalBytes > span.Length)
+                                {
+                                    bufferSize = totalBytes;
+                                    continue;
+                                }
+
+                                bytesWritten = Align(span, WhitespaceUtf8, totalBytes, bytesWritten, leftAlign);
+                            }
+                        }
+
                         writer.Advance(bytesWritten);
                         break;
                     }
+
+                    bufferSize = int.Max(bufferSize, span.Length);
+                    bufferSize = bufferSize <= MaxBufferSize ? bufferSize << 1 : throw new InsufficientMemoryException();
                 }
 
                 break;
             case ISpanFormattable:
-                for (bufferSize = alignment; ; bufferSize = bufferSize <= MaxBufferSize ? bufferSize * 2 : throw new InsufficientMemoryException())
+                for (bufferSize = int.Max(1, int.Max(alignment, buffer.Length)); ; bufferSize = bufferSize <= MaxBufferSize ? bufferSize << 1 : throw new InsufficientMemoryException())
                 {
                     using var tempBuffer = bufferSize <= buffer.Length
                         ? buffer
-                        : new SpanOwner<char>(bufferSize, false);
-                    
+                        : new SpanOwner<char>(bufferSize, exactSize: false);
+
                     var span = tempBuffer.Span;
 
-                    if (((ISpanFormattable)value).TryFormat(span, out bytesWritten, format, provider))
+                    if (((ISpanFormattable)value).TryFormat(span, out var charsWritten, format, provider))
                     {
-                        bytesWritten = AppendFormatted(writer,
-                            encoder,
-                            span.Slice(0, Align(span, WhitespaceUtf16, alignment, bytesWritten, leftAlign)));
+                        bytesWritten = AppendFormatted(
+                            span.Slice(0, Align(span, WhitespaceUtf16, alignment, charsWritten, leftAlign)),
+                            writer,
+                            encoder);
                         break;
                     }
+
+                    bufferSize = int.Max(bufferSize, span.Length);
                 }
 
                 break;
@@ -165,12 +212,31 @@ partial interface IInterpolatedStringHandler
         }
 
         return bytesWritten;
+
+        static int UnsafeWriteEnumUtf8(T value, TWriter writer, Encoder encoder, Span<char> buffer, int alignment, bool leftAlign,
+            ReadOnlySpan<char> format)
+        {
+            for (var bufferSize = int.Max(1, int.Max(alignment, buffer.Length));;
+                 bufferSize = bufferSize <= MaxBufferSize ? bufferSize << 1 : throw new InsufficientMemoryException())
+            {
+                using var tempBuffer = bufferSize <= buffer.Length
+                    ? buffer
+                    : new SpanOwner<char>(bufferSize, exactSize: false);
+
+                var span = tempBuffer.Span;
+                if (UnsafeTryFormatEnum(value, span, out var charsWritten, format))
+                {
+                    return AppendFormatted(
+                        span.Slice(0, Align(span, WhitespaceUtf16, alignment, charsWritten, leftAlign)),
+                        writer,
+                        encoder);
+                }
+
+                bufferSize = int.Max(bufferSize, span.Length);
+            }
+        }
     }
 
     protected static int EstimateUtf8BufferSize(int literalLength, int formattedCount)
-    {
-        const long maxBytesPerChar = 4;
-        var length = literalLength * maxBytesPerChar + formattedCount * CharsPerPlaceholder * maxBytesPerChar;
-        return int.CreateSaturating(length);
-    }
+        => EstimateCharBufferSize(literalLength, formattedCount, bufferItemSize: 4);
 }

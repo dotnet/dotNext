@@ -388,7 +388,7 @@ public sealed class BufferWriterSlimTests : Test
     private static void EncodeDecode<T>(ReadOnlySpan<T> values)
         where T : struct, IBinaryInteger<T>
     {
-        Span<byte> buffer = stackalloc byte[Leb128<T>.MaxSizeInBytes];
+        Span<byte> buffer = stackalloc byte[Leb128<T>.MaxByteCount];
         var writer = new BufferWriterSlim<byte>(buffer);
         var reader = new SpanReader<byte>(buffer);
 
@@ -564,5 +564,217 @@ public sealed class BufferWriterSlimTests : Test
         using var owner = writer.DetachOrCopyBuffer();
         True(writer.Capacity is 0);
         True(owner.IsEmpty);
+    }
+
+    [Fact]
+    public static void TryDetachEmptyInitialCapacityBuffer()
+    {
+        using var writer = new BufferWriterSlim<int>(initialCapacity: 64);
+        False(writer.Capacity is 0);
+        False(writer.TryDetachBuffer(out var owner));
+        True(owner.IsEmpty);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public static void CopyCollectionViaSpanOwnerTrimsLength(bool usePooledMemory)
+    {
+        IEnumerable<int> items = [10, 20, 30, 40, 50];
+        using var owner = Collections.Generic.Collection.Copy(items, stackalloc int[2], usePooledMemory);
+        Equal([10, 20, 30, 40, 50], owner.Span);
+    }
+
+    [Fact]
+    public static void AdvanceOverflowThrows()
+    {
+        var writer = new BufferWriterSlim<byte>(stackalloc byte[8]);
+        writer.Add(1);
+
+        var thrown = false;
+        try
+        {
+            writer.Advance(int.MaxValue);
+        }
+        catch (InvalidOperationException)
+        {
+            thrown = true;
+        }
+
+        True(thrown);
+        Equal(1, writer.WrittenCount);
+    }
+
+    [Fact]
+    public static void PopAndWrittenCountClearBufferIfReferenceType()
+    {
+        var buffer = new InlineArray3<string>();
+        var writer = new BufferWriterSlim<string>(buffer);
+
+        writer.Add("1");
+        writer.Add("2");
+        writer.Add("3");
+
+        True(writer.TryPop(out var popped));
+        Equal("3", popped);
+        writer.WrittenCount = 3;
+        Equal("1", writer[0]);
+        Equal("2", writer[1]);
+        Null(writer[2]);
+
+        writer[2] = "3";
+        Span<string> dest = new string[2];
+        True(writer.TryPop(dest));
+        Equal(["2", "3"], dest);
+        writer.WrittenCount = 3;
+        Equal("1", writer[0]);
+        Null(writer[1]);
+        Null(writer[2]);
+
+        writer[1] = "2";
+        writer.WrittenCount = 1;
+        writer.WrittenCount = 3;
+        Equal("1", writer[0]);
+        Null(writer[1]);
+        Null(writer[2]);
+    }
+
+    [Fact]
+    public static async Task CopyToAsyncEmptyWriter()
+    {
+        await TestCopyToAsync(new BufferWriterSlim<int>());
+        await TestCopyToAsync(new BufferWriterSlim<int>(0, MemoryAllocator<int>.ByteArrayPool));
+        await TestCopyToAsync(new BufferWriterSlim<int>() { IsBounded = true });
+
+        static ValueTask TestCopyToAsync<TWriter>(TWriter writer)
+            where TWriter : IGrowableBuffer<int>, allows ref struct
+        {
+            try
+            {
+                var consumer = new EmptyMemoryConsumer();
+                var task = writer.CopyToAsync(consumer, TestToken);
+                True(task.IsCompletedSuccessfully);
+                return task;
+            }
+            finally
+            {
+                writer.Dispose();
+            }
+        }
+    }
+
+    private sealed class EmptyMemoryConsumer : ISupplier<ReadOnlyMemory<int>, CancellationToken, ValueTask>
+    {
+        public ValueTask Invoke(ReadOnlyMemory<int> memory, CancellationToken token)
+        {
+            True(memory.IsEmpty);
+            return ValueTask.CompletedTask;
+        }
+    }
+
+    [Fact]
+    public static void AddEmptyReadOnlyCollectionToBoundedFullWriter()
+    {
+        var writer = new BufferWriterSlim<int>(stackalloc int[2]) { IsBounded = true };
+        writer.Write([1, 2]);
+
+        IReadOnlyCollection<int> empty = Array.AsReadOnly(Array.Empty<int>());
+        writer.AddAll(empty);
+        Equal([1, 2], writer.WrittenSpan);
+    }
+
+    [Fact]
+    public static void AddAllFaultyEnumerablePreservesWrittenCount()
+    {
+        var buffer = new InlineArray4<string>();
+        var writer = new BufferWriterSlim<string>(buffer);
+        try
+        {
+            var thrown = false;
+            try
+            {
+                writer.AddAll(new FaultyReadOnlyCollection());
+            }
+            catch (InvalidOperationException)
+            {
+                thrown = true;
+            }
+
+            True(thrown);
+            Equal(["a", "b"], writer.WrittenSpan);
+        }
+        finally
+        {
+            writer.Dispose();
+        }
+    }
+
+    private sealed class FaultyReadOnlyCollection : IReadOnlyCollection<string>
+    {
+        public int Count => 3;
+
+        public IEnumerator<string> GetEnumerator()
+        {
+            yield return "a";
+            yield return "b";
+            throw new InvalidOperationException();
+        }
+
+        System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
+    }
+
+    [Fact]
+    public static void UndersizedAllocatorThrowsAndPreservesState()
+    {
+        var disposedCount = 0;
+        var allocator = new MemoryAllocator<int>(length =>
+        {
+            if (length <= 4)
+                return new MemoryOwner<int>(() => new TrackingMemoryOwner(length, () => disposedCount++));
+
+            return new MemoryOwner<int>(() => new TrackingMemoryOwner(1, () => disposedCount++));
+        });
+
+        var writer = new BufferWriterSlim<int>(initialCapacity: 4, allocator);
+        try
+        {
+            writer.Write([1, 2, 3, 4]);
+            var thrown = false;
+            try
+            {
+                writer.Add(5);
+            }
+            catch (InsufficientMemoryException)
+            {
+                thrown = true;
+            }
+
+            True(thrown);
+            Equal(1, disposedCount);
+            Equal([1, 2, 3, 4], writer.WrittenSpan);
+        }
+        finally
+        {
+            writer.Dispose();
+        }
+
+        Equal(2, disposedCount);
+    }
+
+    private sealed class TrackingMemoryOwner(int length, Action onDispose) : System.Buffers.MemoryManager<int>
+    {
+        private readonly int[] data = new int[length];
+
+        public override Span<int> GetSpan() => data;
+
+        public override System.Buffers.MemoryHandle Pin(int elementIndex = 0) => throw new NotSupportedException();
+
+        public override void Unpin() => throw new NotSupportedException();
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+                onDispose();
+        }
     }
 }

@@ -1,4 +1,4 @@
-﻿using System.Diagnostics;
+using System.Diagnostics;
 
 namespace DotNext.IO;
 
@@ -119,10 +119,7 @@ public class StreamTransferObject(Stream content, bool leaveOpen) : Disposable, 
         return false;
     }
 
-    /// <summary>
-    /// Releases resources associated with this object.
-    /// </summary>
-    /// <param name="disposing"><see langword="true"/> if called from <see cref="Disposable.Dispose()"/>; <see langword="false"/> if called from finalizer <see cref="Disposable.Finalize()"/>.</param>
+    /// <inheritdoc/>
     protected override void Dispose(bool disposing)
     {
         if (disposing && !leaveOpen)

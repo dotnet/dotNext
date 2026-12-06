@@ -1,4 +1,4 @@
-﻿using System.Diagnostics;
+using System.Diagnostics;
 using System.Net;
 using System.Runtime.CompilerServices;
 using Microsoft.Extensions.Logging;
@@ -1389,6 +1389,9 @@ public abstract partial class RaftCluster<TMember> : Disposable, IUnresponsiveCl
         ObjectDisposedException.ThrowIf(IsDisposed, this);
 
         var leaderState = LeaderStateOrException;
+        if (entry.Term != leaderState.Term)
+            throw new NotLeaderException();
+
         var tokenSource = CombineTokens(token, leaderState.Token);
         try
         {
@@ -1400,6 +1403,10 @@ public abstract partial class RaftCluster<TMember> : Disposable, IUnresponsiveCl
 
             // 3 - wait for commit
             await AuditTrail.WaitForApplyAsync(index, tokenSource.Token).ConfigureAwait(false);
+        }
+        catch (TermViolationException e)
+        {
+            throw new NotLeaderException(e);
         }
         catch (OperationCanceledException e) when (e.CausedBy(tokenSource, leaderState.Token))
         {
@@ -1475,22 +1482,6 @@ public abstract partial class RaftCluster<TMember> : Disposable, IUnresponsiveCl
     private sealed class ZombieState(RaftCluster<TMember> cluster, Exception innerException) : RaftState<TMember>(cluster)
     {
         public new UnreachableException CreateException() => new(innerException.Message, innerException);
-    }
-    
-    private interface ILeadershipEvidence<out TResult>
-    {
-        static abstract TResult GetEvidence(LeaderState<TMember> state);
-    }
-
-    private readonly ref struct LeadershipEvidence :
-        ILeadershipEvidence<CancellationToken>,
-        ILeadershipEvidence<long>
-    {
-        static CancellationToken ILeadershipEvidence<CancellationToken>.GetEvidence(LeaderState<TMember> state)
-            => state.Token;
-
-        static long ILeadershipEvidence<long>.GetEvidence(LeaderState<TMember> state)
-            => state.Term;
     }
 }
 

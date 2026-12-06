@@ -1,4 +1,4 @@
-﻿using System.Runtime.InteropServices;
+using System.Runtime.InteropServices;
 using System.Text;
 
 namespace DotNext.Text;
@@ -67,11 +67,25 @@ public readonly struct DecodingContext(Encoding encoding, bool reuseDecoder) : I
     // the reused decoder can keep the state of the previous decoding that has failed
     internal Decoder GetDecoder()
     {
+        if (decoder is { } result)
+        {
+            result.Reset();
+        }
+        else
+        {
+            result = encoding.GetDecoder();
+        }
+
+        return result;
+    }
+
+    private int Decode(ReadOnlySpan<byte> bytes, Span<char> chars)
+    {
         if (decoder is null)
-            return Encoding.GetDecoder();
+            return encoding.GetChars(bytes, chars);
 
         decoder.Reset();
-        return decoder;
+        return decoder.GetChars(bytes, chars, flush: true);
     }
 
     // decodes the bytes that are already received
@@ -80,7 +94,7 @@ public readonly struct DecodingContext(Encoding encoding, bool reuseDecoder) : I
         var result = allocator.AllocateExactly(Encoding.GetMaxCharCount(bytes.Length));
         try
         {
-            result.TryResize(GetDecoder().GetChars(bytes, result.Span, flush: true));
+            result.TryResize(Decode(bytes, result.Span));
         }
         catch
         {

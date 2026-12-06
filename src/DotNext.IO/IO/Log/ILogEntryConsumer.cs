@@ -1,4 +1,4 @@
-﻿namespace DotNext.IO.Log;
+namespace DotNext.IO.Log;
 
 /// <summary>
 /// Represents the reader of the log entries.

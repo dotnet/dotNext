@@ -8,7 +8,7 @@ namespace DotNext.Threading;
 
 partial class QueuedSynchronizer
 {
-    private protected interface ITaskBuilder
+    private protected interface ITaskBuilder : IDisposable
     {
         void Complete(WaitNode node);
 
@@ -23,6 +23,16 @@ partial class QueuedSynchronizer
         bool IsCompleted { get; }
 
         static virtual bool PreferFairness => true;
+
+        protected static ref WaitQueue Dispose(ref readonly WaitQueue queue)
+        {
+            if (!Unsafe.IsNullRef(in queue))
+            {
+                queue.SyncRoot.Exit();
+            }
+
+            return ref Unsafe.NullRef<WaitQueue>();
+        }
     }
 
     private protected interface ITaskBuilder<out TOutput> : ITaskBuilder
@@ -78,14 +88,18 @@ partial class QueuedSynchronizer
             return taskFactory.Invoke(InfiniteTimeSpan, token);
         }
 
+        readonly void IDisposable.Dispose()
+        {
+        }
+
         static bool ITaskBuilder.PreferFairness => false;
     }
 
     [StructLayout(LayoutKind.Auto)]
     private protected ref struct CancellationTokenOnly : IValueTaskBuilder, IWaitQueueProvider
     {
-        private readonly ref WaitQueue queue;
         private readonly CancellationToken token;
+        private ref WaitQueue queue;
         private ISupplier<TimeSpan, CancellationToken, ValueTask>? taskFactory;
 
         public CancellationTokenOnly(ref WaitQueue queue, CancellationToken token)
@@ -131,12 +145,13 @@ partial class QueuedSynchronizer
 
         readonly bool ITaskBuilder.TryCompleteAsTimedOut() => false;
 
-        readonly ValueTask ITaskBuilder<ValueTask>.Build()
+        public void Dispose() => queue = ref ITaskBuilder.Dispose(in queue);
+
+        ValueTask ITaskBuilder<ValueTask>.Build()
         {
             Debug.Assert(IsCompleted);
 
-            if (!Unsafe.IsNullRef(in queue))
-                queue.SyncRoot.Exit();
+            Dispose();
 
             return taskFactory.Invoke(InfiniteTimeSpan, token);
         }
@@ -148,9 +163,9 @@ partial class QueuedSynchronizer
         IValueTaskBuilder<bool>,
         IWaitQueueProvider
     {
-        private readonly ref WaitQueue queue;
         private readonly TimeSpan timeout;
         private readonly CancellationToken token;
+        private ref WaitQueue queue;
         private IValueTaskFactory? taskFactory;
 
         public TimeoutAndCancellationToken(ref WaitQueue queue, TimeSpan timeout, CancellationToken token)
@@ -213,24 +228,24 @@ partial class QueuedSynchronizer
             return timedOut;
         }
 
+        public void Dispose() => queue = ref ITaskBuilder.Dispose(in queue);
+
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private readonly T Build<T>(ISupplier<TimeSpan, CancellationToken, T> factory)
+        private T Build<T>(ISupplier<TimeSpan, CancellationToken, T> factory)
             where T : struct, IEquatable<T>
         {
-            if (!Unsafe.IsNullRef(in queue))
-                queue.SyncRoot.Exit();
-
+            Dispose();
             return factory.Invoke(timeout, token);
         }
 
-        readonly ValueTask ITaskBuilder<ValueTask>.Build()
+        ValueTask ITaskBuilder<ValueTask>.Build()
         {
             Debug.Assert(IsCompleted);
 
             return Build<ValueTask>(taskFactory);
         }
         
-        readonly ValueTask<bool> ITaskBuilder<ValueTask<bool>>.Build()
+        ValueTask<bool> ITaskBuilder<ValueTask<bool>>.Build()
         {
             Debug.Assert(IsCompleted);
 

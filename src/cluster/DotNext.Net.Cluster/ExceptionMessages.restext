@@ -20,3 +20,4 @@ BadCheckpointVersion=Checkpoint file version is not supported: {0}
 LogEntryHashMismatch=Log entry hash doesn't match
 MissingWalPage=WAL page {0} doesn't exist on the disk
 StateMachineIsNotRestored=State machine is not restored. Call RestoreAsync first.
+InvalidEntryTerm=Log entry term {0} cannot be lower than {1}

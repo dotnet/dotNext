@@ -1,4 +1,4 @@
-﻿namespace DotNext.Reflection;
+namespace DotNext.Reflection;
 
 public sealed class TaskTypeTests : Test
 {

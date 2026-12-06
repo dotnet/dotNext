@@ -19,7 +19,12 @@ internal struct InlineBufferWriter<T>(MemoryAllocator<T>? allocator) : IGrowable
     public int Capacity
     {
         readonly get => buffer.Length;
-        init => buffer = allocator.Invoke(value).TakeOwnership();
+        init => buffer = value switch
+        {
+            > 0 => allocator.AllocateAtLeast(value).TakeOwnership(),
+            0 => default,
+            _ => throw new ArgumentOutOfRangeException(nameof(value)),
+        };
     }
 
     public void Write(ReadOnlySpan<T> input)
@@ -52,6 +57,8 @@ internal struct InlineBufferWriter<T>(MemoryAllocator<T>? allocator) : IGrowable
 
     public void Advance(int count)
     {
+        ArgumentOutOfRangeException.ThrowIfNegative(count);
+
         var newPosition = position + count;
         if ((uint)newPosition > (uint)buffer.Length)
             InvalidOperationException.Throw();
@@ -66,8 +73,10 @@ internal struct InlineBufferWriter<T>(MemoryAllocator<T>? allocator) : IGrowable
     [UnscopedRef]
     private ref readonly MemoryOwner<T>.Ownership GetBuffer(int sizeHint)
     {
+        ArgumentOutOfRangeException.ThrowIfNegative(sizeHint);
+
         if (IGrowableBuffer<T>.GetBufferSize(sizeHint, buffer.Length, position, out sizeHint))
-            buffer.Reallocate(sizeHint, allocator);
+            buffer.Reallocate(position, sizeHint, allocator);
         
         return ref buffer;
     }
@@ -95,6 +104,7 @@ internal struct InlineBufferWriter<T>(MemoryAllocator<T>? allocator) : IGrowable
     {
         buffer.Clear(RuntimeHelpers.IsReferenceOrContainsReferences<T>());
         buffer = default;
+        position = 0;
     }
 
     public readonly override string ToString() => WrittenMemory.ToString();

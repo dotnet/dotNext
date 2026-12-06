@@ -6,7 +6,7 @@ using Tasks;
 public static partial class AsyncBridge
 {
     private static readonly IObjectPool<WaitHandleValueTask> HandlePool = new UnboundedObjectPool<WaitHandleValueTask>();
-    
+
     private sealed class WaitHandleValueTask : ValueTaskCompletionSource<bool>
     {
         private volatile RegisteredWaitHandle? handle;
@@ -21,11 +21,7 @@ public static partial class AsyncBridge
             Interlocked.Exchange(ref handle, null)?.Unregister(null);
             Reset();
 
-            if (Interlocked.Increment(ref poolSize) > maxPoolSize)
-            {
-                Interlocked.Decrement(ref poolSize);
-            }
-            else
+            if (TryBumpPoolSize())
             {
                 HandlePool.Return(this);
             }

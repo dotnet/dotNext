@@ -157,4 +157,44 @@ public sealed class ConsensusOnlyStateTests : Test
         True(await auditTrail.IsUpToDateAsync(0L, 1L, TestToken));
         False(await auditTrail.IsUpToDateAsync(0L, -1L, TestToken));
     }
+
+    [Fact]
+    public static async Task RejectLowerTermOnTailAppend()
+    {
+        IPersistentState auditTrail = new ConsensusOnlyState();
+
+        Equal(1L, await auditTrail.AppendAsync(new EmptyLogEntry { Term = 10L }, TestToken));
+
+        var ex = await ThrowsAsync<TermViolationException>(auditTrail.AppendAsync(new EmptyLogEntry { Term = 9L }, TestToken).AsTask);
+        Equal(9L, ex.ActualTerm);
+        Equal(10L, ex.ExpectedTerm);
+        Equal(1L, auditTrail.LastEntryIndex);
+
+        ex = await ThrowsAsync<TermViolationException>(auditTrail.AppendAsync(new EmptyLogEntry { Term = 9L }, 2L, TestToken).AsTask);
+        Equal(9L, ex.ActualTerm);
+        Equal(10L, ex.ExpectedTerm);
+
+        ex = await ThrowsAsync<TermViolationException>(auditTrail.AppendAsync(new LogEntryList(new EmptyLogEntry { Term = 10L }, new EmptyLogEntry { Term = 9L }), 2L, token: TestToken).AsTask);
+        Equal(9L, ex.ActualTerm);
+        Equal(10L, ex.ExpectedTerm);
+        Equal(1L, auditTrail.LastEntryIndex);
+
+        // Overwrite uncommitted index 1 with lower term
+        await auditTrail.AppendAsync(new EmptyLogEntry { Term = 9L }, 1L, TestToken);
+        Equal(1L, auditTrail.LastEntryIndex);
+        Equal(2L, await auditTrail.AppendAsync(new EmptyLogEntry { Term = 9L }, TestToken));
+        Equal(2L, await auditTrail.CommitAsync(2L, TestToken));
+
+        // Committed tail term must still be enforced
+        ex = await ThrowsAsync<TermViolationException>(auditTrail.AppendAsync(new EmptyLogEntry { Term = 8L }, TestToken).AsTask);
+        Equal(8L, ex.ActualTerm);
+        Equal(9L, ex.ExpectedTerm);
+
+        // Snapshot updates lastTerm
+        await auditTrail.AppendAsync(new EmptyLogEntry { Term = 12L, IsSnapshot = true }, 5L, TestToken);
+        ex = await ThrowsAsync<TermViolationException>(auditTrail.AppendAsync(new EmptyLogEntry { Term = 11L }, TestToken).AsTask);
+        Equal(11L, ex.ActualTerm);
+        Equal(12L, ex.ExpectedTerm);
+        Equal(6L, await auditTrail.AppendAsync(new EmptyLogEntry { Term = 12L }, TestToken));
+    }
 }

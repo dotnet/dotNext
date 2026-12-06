@@ -13,47 +13,54 @@ public partial class PeerController
     // implements Shuffle message passing loop
     private async Task ShuffleLoopAsync(TimeSpan period)
     {
-        while (await SuspendAsync(queue.Reader.Completion, period, LifecycleToken).ConfigureAwait(false))
+        var timer = new PeriodicTimer(period);
+        try
         {
-            if(!queue.Writer.TryWrite(Command.ForceShuffle()))
-                Logger.UnableToScheduleShuffle();
+            while (await timer.WaitForNextTickAsync(LifecycleToken).ConfigureAwait(false))
+            {
+                if (!queue.Writer.TryWrite(Command.ForceShuffle()))
+                    Logger.UnableToScheduleShuffle();
+            }
         }
-
-        static async ValueTask<bool> SuspendAsync(Task queueCompletion, TimeSpan period, CancellationToken token)
-            => !ReferenceEquals(queueCompletion, await Task.WhenAny(queueCompletion, Task.Delay(period, token)).ConfigureAwait(false));
+        catch (OperationCanceledException e) when (e.CancellationToken == LifecycleToken)
+        {
+            // expected on cancellation
+        }
+        finally
+        {
+            timer.Dispose();
+        }
     }
 
     private async Task ProcessShuffleAsync()
     {
         if (!activeView.IsEmpty && random.Peek(activeView) is { } activePeer)
         {
-            PoolingArrayBufferWriter<EndPoint> peersToSend;
-
-            using (var activeViewCopy = activeView.Remove(activePeer).Copy())
-            {
-                random.Shuffle(activeViewCopy.Span);
-
-                using var passiveViewCopy = passiveView.Copy();
-                random.Shuffle(passiveViewCopy.Span);
-
-                // add randomly selected peers from active and passive views
-                peersToSend = new PoolingArrayBufferWriter<EndPoint> { Capacity = shuffleActiveViewCount + shufflePassiveViewCount };
-                peersToSend.Write(activeViewCopy.Span % shuffleActiveViewCount);
-                peersToSend.Write(passiveViewCopy.Span % shufflePassiveViewCount);
-            }
-
-            // attempts to send Shuffle message to the randomly selected peer
             try
             {
-                await ShuffleAsync(activePeer, null, peersToSend, shuffleRandomWalkLength, LifecycleToken).ConfigureAwait(false);
+                using (var activeViewCopy = activeView.Remove(activePeer).Copy())
+                {
+                    random.Shuffle(activeViewCopy.Span);
+
+                    using var passiveViewCopy = passiveView.Copy();
+                    random.Shuffle(passiveViewCopy.Span);
+
+                    // add randomly selected peers from active and passive views
+                    endPointBuffer.Write(activeViewCopy.Span % shuffleActiveViewCount);
+                    endPointBuffer.Write(passiveViewCopy.Span % shufflePassiveViewCount);
+                }
+
+                // attempts to send Shuffle message to the randomly selected peer
+                await ShuffleAsync(activePeer, null, endPointBuffer, shuffleRandomWalkLength, LifecycleToken).ConfigureAwait(false);
             }
             catch (Exception e) when (e is not OperationCanceledException canceledEx || canceledEx.CancellationToken != LifecycleToken)
             {
+                OnError(activePeer, e);
                 await ProcessDisconnectAsync(activePeer, false).ConfigureAwait(false);
             }
             finally
             {
-                peersToSend.Dispose();
+                endPointBuffer.Clear(reuseBuffer: true);
             }
         }
     }
@@ -111,29 +118,63 @@ public partial class PeerController
 
     private async Task ProcessShuffleAsync(EndPoint sender, EndPoint origin, IReadOnlyCollection<EndPoint> announcement, int ttl)
     {
-        if (announcement.Count is 0)
+        if (IsLocalNode(origin))
             return;
 
-        // add announced peers to the local passive view
-        if (ttl is 0)
+        if (ttl > 0)
         {
-            using var randomizedPassiveView = new PoolingArrayBufferWriter<EndPoint>();
-
-            // send random part of passive view back to origin
-            randomizedPassiveView.AddAll(passiveView);
-            random.Shuffle<EndPoint>(randomizedPassiveView.WrittenArray);
-            if (randomizedPassiveView.WrittenCount > announcement.Count)
-                randomizedPassiveView.RemoveLast(randomizedPassiveView.WrittenCount - announcement.Count);
-            await ShuffleReplyAsync(origin, randomizedPassiveView, LifecycleToken).ConfigureAwait(false);
-
-            await AddPeersToPassiveViewAsync(announcement).ConfigureAwait(false);
+            while (activeView.Remove(sender).Remove(origin) is { IsEmpty: false } view)
+            {
+                var activePeer = random.Peek(view);
+                try
+                {
+                    await ShuffleAsync(activePeer, origin, announcement, ttl - 1, LifecycleToken).ConfigureAwait(false);
+                    return;
+                }
+                catch (OperationCanceledException e) when (e.CancellationToken == LifecycleToken)
+                {
+                    return;
+                }
+                catch (Exception e)
+                {
+                    OnError(activePeer, e);
+                    await ProcessDisconnectAsync(activePeer, isAlive: false).ConfigureAwait(false);
+                }
+            }
         }
-        else if (activeView.Except([sender, origin]) is { IsEmpty: false } view
-                 && random.Peek(view) is { } activePeer)
+
+        // ttl <= 0 or no active neighbor to forward to: handle shuffle locally
+        if (!passiveView.IsEmpty)
         {
-            // resend announcement
-            await ShuffleAsync(activePeer, origin, announcement, ttl - 1, LifecycleToken).ConfigureAwait(false);
+            try
+            {
+                // send random part of passive view back to origin
+                endPointBuffer.AddAll(passiveView);
+                random.Shuffle<EndPoint>(endPointBuffer.WrittenArray);
+                var replyCount = int.Max(announcement.Count, 1);
+                if (endPointBuffer.WrittenCount > replyCount)
+                    endPointBuffer.RemoveLast(endPointBuffer.WrittenCount - replyCount);
+
+                await ShuffleReplyAsync(origin, endPointBuffer, LifecycleToken).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException e) when (e.CancellationToken == LifecycleToken)
+            {
+                return;
+            }
+            catch (Exception e)
+            {
+                OnError(origin, e);
+                await ProcessDisconnectAsync(origin, isAlive: false).ConfigureAwait(false);
+                return;
+            }
+            finally
+            {
+                endPointBuffer.Clear(reuseBuffer: true);
+            }
         }
+
+        await AddPeerToPassiveViewAsync(origin).ConfigureAwait(false);
+        await AddPeersToPassiveViewAsync(announcement).ConfigureAwait(false);
     }
 
     /// <summary>

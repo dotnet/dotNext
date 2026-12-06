@@ -33,21 +33,23 @@ public sealed class ForEachExpression : CustomExpression, ILoopLabels
     private readonly bool? configureAwait;  // null for synchronous expression
 
     // for synchronous collection
-    internal ForEachExpression(Expression collection, LabelTarget? continueLabel, LabelTarget? breakLabel)
+    internal ForEachExpression(Expression collection, LabelTarget? continueLabel = null, LabelTarget? breakLabel = null)
     {
         collection.Type.GetItemType(out var enumerable);
-        const string GetEnumeratorMethod = nameof(IEnumerable.GetEnumerator);
+        const string getEnumeratorMethod = nameof(IEnumerable.GetEnumerator);
         MethodCallExpression getEnumerator;
 
         if (enumerable is null)
         {
-            getEnumerator = collection.Call(collection.Type.GetMethod(GetEnumeratorMethod, []) ?? throw new ArgumentException(ExceptionMessages.EnumerablePatternExpected));
+            var method = collection.Type.GetMethod(getEnumeratorMethod, 0, BindingFlags.Public | BindingFlags.Instance, null, [], null)
+                ?? throw new ArgumentException(ExceptionMessages.EnumerablePatternExpected, nameof(collection));
+            getEnumerator = collection.Call(method);
             enumeratorVar = Variable(getEnumerator.Method.ReturnType, EnumeratorVarName);
             moveNextCall = Call(enumeratorVar, nameof(IEnumerator.MoveNext), []);
         }
         else
         {
-            getEnumerator = collection.Call(enumerable, GetEnumeratorMethod);
+            getEnumerator = collection.Call(enumerable, getEnumeratorMethod);
             enumeratorVar = Variable(getEnumerator.Method.ReturnType, EnumeratorVarName);
 
             // enumerator.MoveNext()
@@ -62,19 +64,20 @@ public sealed class ForEachExpression : CustomExpression, ILoopLabels
     }
 
     // for asynchronous collection
-    internal ForEachExpression(Expression collection, Expression cancellationToken, bool configureAwait, LabelTarget? continueLabel, LabelTarget? breakLabel)
+    internal ForEachExpression(Expression collection, Expression cancellationToken, bool configureAwait, LabelTarget? continueLabel = null,
+        LabelTarget? breakLabel = null)
     {
         collection.Type.GetItemType(out var enumerable);
         if (enumerable is null or { IsConstructedGenericType: false } || enumerable.GetGenericTypeDefinition() != typeof(IAsyncEnumerable<>))
             throw new ArgumentException(ExceptionMessages.AsyncEnumerableExpected, nameof(collection));
         if (cancellationToken.Type != typeof(CancellationToken))
-            throw new ArgumentException(ExceptionMessages.TypeExpected<CancellationToken>(), nameof(cancellationToken));
+            throw new ArgumentException(ExceptionMessages.ExpressionTypeExpected<CancellationToken>(), nameof(cancellationToken));
 
         this.configureAwait = configureAwait;
 
         // enumerator = enumerable.GetAsyncEnumerator(token);
-        const string GetAsyncEnumeratorMethod = nameof(IAsyncEnumerable<>.GetAsyncEnumerator);
-        MethodCallExpression getEnumerator = collection.Call(GetAsyncEnumeratorMethod, cancellationToken);
+        const string getAsyncEnumeratorMethod = nameof(IAsyncEnumerable<>.GetAsyncEnumerator);
+        var getEnumerator = collection.Call(enumerable, getAsyncEnumeratorMethod, cancellationToken);
         enumeratorVar = Variable(getEnumerator.Type, EnumeratorVarName);
         enumeratorAssignment = Assign(enumeratorVar, getEnumerator);
 
@@ -86,16 +89,6 @@ public sealed class ForEachExpression : CustomExpression, ILoopLabels
         ContinueLabel = continueLabel ?? Label(typeof(void), ContinueLabelName);
     }
 
-    private ForEachExpression(Expression collection)
-        : this(collection, null, null)
-    {
-    }
-
-    private ForEachExpression(Expression collection, Expression cancellationToken, bool configureAwait)
-        : this(collection, cancellationToken, configureAwait, null, null)
-    {
-    }
-
     /// <summary>
     /// Creates a new loop expression.
     /// </summary>
@@ -104,6 +97,9 @@ public sealed class ForEachExpression : CustomExpression, ILoopLabels
     /// <returns>The expression instance.</returns>
     public static ForEachExpression Create(Expression collection, Statement body)
     {
+        ArgumentNullException.ThrowIfNull(collection);
+        ArgumentNullException.ThrowIfNull(body);
+
         var result = new ForEachExpression(collection);
         result.Body = body(result.Element, result.ContinueLabel, result.BreakLabel);
         return result;
@@ -121,6 +117,10 @@ public sealed class ForEachExpression : CustomExpression, ILoopLabels
     /// <seealso cref="IsAwaitable"/>
     public static ForEachExpression Create(Expression collection, Expression cancellationToken, bool configureAwait, Statement body)
     {
+        ArgumentNullException.ThrowIfNull(collection);
+        ArgumentNullException.ThrowIfNull(cancellationToken);
+        ArgumentNullException.ThrowIfNull(body);
+
         var result = new ForEachExpression(collection, cancellationToken, configureAwait);
         result.Body = body(result.Element, result.ContinueLabel, result.BreakLabel);
         return result;
@@ -133,7 +133,12 @@ public sealed class ForEachExpression : CustomExpression, ILoopLabels
     /// <param name="body">The body of the loop.</param>
     /// <returns>The expression instance.</returns>
     public static ForEachExpression Create(Expression collection, Expression body)
-        => new(collection) { Body = body };
+    {
+        ArgumentNullException.ThrowIfNull(collection);
+        ArgumentNullException.ThrowIfNull(body);
+
+        return new(collection) { Body = body };
+    }
 
     /// <summary>
     /// Creates asynchronous loop expression.
@@ -178,11 +183,11 @@ public sealed class ForEachExpression : CustomExpression, ILoopLabels
     public MemberExpression Element { get; }
 
     /// <summary>
-    /// Always returns <see cref="void"/>.
+    /// Always returns <see cref="Void"/>.
     /// </summary>
     public override Type Type => typeof(void);
 
-    private Expression Reduce(Expression moveNextCall, Expression? disposeCall)
+    private BlockExpression Reduce(Expression moveNextCall, Expression? disposeCall)
     {
         Expression loopBody = Condition(moveNextCall, Body, Goto(BreakLabel), Type);
         loopBody = Loop(loopBody, BreakLabel, ContinueLabel);

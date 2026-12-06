@@ -42,7 +42,7 @@ public ref struct EncodingInterpolatedStringHandler : IInterpolatedStringHandler
         this.encoder = encoder ?? throw new ArgumentNullException(nameof(encoder));
         
         // assume that every placeholder will be converted to substring no longer than X chars
-        var length = IInterpolatedStringHandler.EstimateUtf16BufferSize(literalLength, formattedCount);
+        var length = IInterpolatedStringHandler.EstimateUtf8BufferSize(literalLength, formattedCount);
 
         writer = (uint)length <= (uint)Array.MaxLength
             ? new(allocator) { Capacity = length }
@@ -66,12 +66,12 @@ public ref struct EncodingInterpolatedStringHandler : IInterpolatedStringHandler
     /// <typeparam name="T">The type of the value to write.</typeparam>
     /// <param name="value">The value to write.</param>
     /// <param name="format">The format string.</param>
-    public void AppendFormatted<T>(T value, string? format)
+    public void AppendFormatted<T>(T value, string? format = null)
         => IInterpolatedStringHandler.AppendFormatted<T, InlineBufferWriter<byte>.Ref>(
+            value,
             new(ref writer),
             encoder,
             buffer,
-            value,
             format,
             provider);
 
@@ -80,7 +80,7 @@ public ref struct EncodingInterpolatedStringHandler : IInterpolatedStringHandler
     /// </summary>
     /// <param name="value">The span to write.</param>
     public void AppendFormatted(scoped ReadOnlySpan<char> value)
-        => IInterpolatedStringHandler.AppendFormatted<InlineBufferWriter<byte>.Ref>(new(ref writer), encoder, value);
+        => IInterpolatedStringHandler.AppendFormatted<InlineBufferWriter<byte>.Ref>(value, new(ref writer), encoder);
 
     /// <summary>
     /// Writes the specified string of chars to the handler.
@@ -110,10 +110,10 @@ public ref struct EncodingInterpolatedStringHandler : IInterpolatedStringHandler
     /// <param name="format">The format string.</param>
     public void AppendFormatted<T>(T value, int alignment, string? format = null)
         => IInterpolatedStringHandler.AppendFormatted<T, InlineBufferWriter<byte>.Ref>(
+            value,
             new(ref writer),
             encoder,
             buffer,
-            value,
             alignment,
             format,
             provider);

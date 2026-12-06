@@ -3,7 +3,6 @@ using System.Diagnostics;
 using System.IO.Pipelines;
 using System.Numerics;
 using System.Runtime.CompilerServices;
-using Encoder = System.Text.Encoder;
 
 namespace DotNext.IO;
 
@@ -125,10 +124,9 @@ public partial class FileWriter : IAsyncBinaryWriter
 
     private int WriteLength(int length, LengthFormat lengthFormat)
     {
-        var writer = new SpanWriter<byte>(BufferSpan);
-        writer.WriteLength(length, lengthFormat);
-        Produce(writer.WrittenCount);
-        return writer.WrittenCount;
+        var bytesWritten = BufferSpan.WriteLength(length, lengthFormat);
+        Produce(bytesWritten);
+        return bytesWritten;
     }
 
     /// <summary>
@@ -140,11 +138,26 @@ public partial class FileWriter : IAsyncBinaryWriter
     /// <param name="token">The token that can be used to cancel the operation.</param>
     /// <returns>The task representing state of asynchronous execution.</returns>
     /// <exception cref="OperationCanceledException">The operation has been canceled.</exception>
-    public async ValueTask WriteAsync(ReadOnlyMemory<byte> input, LengthFormat lengthFormat, CancellationToken token = default)
+    public ValueTask WriteAsync(ReadOnlyMemory<byte> input, LengthFormat lengthFormat, CancellationToken token = default)
     {
-        if (FreeCapacity < lengthFormat.MaxByteCount)
-            await FlushAsync(token).ConfigureAwait(false);
+        if (IsDisposed)
+            return new(DisposedTask);
 
+        var lengthSize = lengthFormat.GetLengthSize(input.Length);
+        if (FreeCapacity >= lengthSize)
+        {
+            var written = WriteLength(input.Length, lengthFormat);
+            Debug.Assert(written == lengthSize);
+            return WriteAsync(input, token);
+        }
+
+        return FlushAndWriteAsync(input, lengthFormat, token);
+    }
+
+    [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder))]
+    private async ValueTask FlushAndWriteAsync(ReadOnlyMemory<byte> input, LengthFormat lengthFormat, CancellationToken token)
+    {
+        await FlushAsync(token).ConfigureAwait(false);
         WriteLength(input.Length, lengthFormat);
         await WriteAsync(input, token).ConfigureAwait(false);
     }
@@ -159,56 +172,121 @@ public partial class FileWriter : IAsyncBinaryWriter
     /// <returns>The number of written bytes.</returns>
     /// <exception cref="OperationCanceledException">The operation has been canceled.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="lengthFormat"/> is invalid.</exception>
-    public async ValueTask<long> EncodeAsync(ReadOnlyMemory<char> chars, EncodingContext context, LengthFormat? lengthFormat, CancellationToken token = default)
+    public ValueTask<long> EncodeAsync(ReadOnlyMemory<char> chars, EncodingContext context, LengthFormat? lengthFormat,
+        CancellationToken token = default)
     {
-        long result;
-        
+        if (IsDisposed)
+            return new(GetDisposedTask<long>());
+
         if (lengthFormat.HasValue)
+            return EncodePrefixedAsync(chars, context, lengthFormat.GetValueOrDefault(), token);
+
+        return chars.IsEmpty
+            ? ValueTask.FromResult(0L)
+            : EncodeSlowAsync(chars, context, initialResult: 0L, token);
+    }
+
+    private ValueTask<long> EncodePrefixedAsync(ReadOnlyMemory<char> chars, EncodingContext context, LengthFormat lengthFormat, CancellationToken token)
+    {
+        var byteCount = context.Encoding.GetByteCount(chars.Span);
+        var lengthSize = lengthFormat.GetLengthSize(byteCount);
+
+        return FreeCapacity >= lengthSize && FreeCapacity - lengthSize >= byteCount
+            ? new(EncodePrefixedFast(chars.Span, in context, lengthFormat, byteCount, lengthSize))
+            : EncodePrefixedSlowAsync(chars, context, lengthFormat, byteCount, lengthSize, token);
+    }
+
+    private long EncodePrefixedFast(ReadOnlySpan<char> chars,
+        in EncodingContext context,
+        LengthFormat lengthFormat,
+        int byteCount,
+        int lengthSize)
+    {
+        var buffer = BufferSpan;
+        var written = lengthSize > 0
+            ? buffer.WriteLength(byteCount, lengthFormat)
+            : 0;
+        Debug.Assert(written == lengthSize);
+
+        written = byteCount > 0
+            ? context.Encode(chars, buffer.Slice(lengthSize))
+            : 0;
+        Debug.Assert(written == byteCount);
+
+        var totalSize = lengthSize + byteCount;
+        Produce(totalSize);
+        return totalSize;
+    }
+
+    [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+    private async ValueTask<long> EncodePrefixedSlowAsync(
+        ReadOnlyMemory<char> chars,
+        EncodingContext context,
+        LengthFormat lengthFormat,
+        int byteCount,
+        int lengthSize,
+        CancellationToken token)
+    {
+        if (FreeCapacity < lengthSize)
+            await FlushAsync(token).ConfigureAwait(false);
+
+        var written = WriteLength(byteCount, lengthFormat);
+        Debug.Assert(written == lengthSize);
+
+        if (byteCount is 0)
+            return lengthSize;
+
+        if (FreeCapacity >= byteCount)
         {
-            if (FreeCapacity < lengthFormat.GetValueOrDefault().MaxByteCount)
-                await FlushAsync(token).ConfigureAwait(false);
-            
-            result = WriteLength(context.Encoding.GetByteCount(chars.Span), lengthFormat.GetValueOrDefault());
+            var target = BufferSpan;
+            written = context.Encode(chars.Span, target);
+            Debug.Assert(written == byteCount);
+            Produce(byteCount);
+            return (long)lengthSize + byteCount;
         }
-        else
+
+        return await EncodeSlowAsync(chars, context, lengthSize, token).ConfigureAwait(false);
+    }
+
+    [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+    private async ValueTask<long> EncodeSlowAsync(ReadOnlyMemory<char> chars, EncodingContext context, long initialResult, CancellationToken token)
+    {
+        var result = initialResult;
+        var maxByteCount = context.Encoding.GetMaxByteCount(1);
+        var encoder = context.GetEncoder();
+
+        // the internal buffer can be too small to place the bytes of a single char
+        using var extraBuffer = maxByteCount > maxBufferSize
+            ? Allocator.AllocateExactly(maxByteCount)
+            : default;
+
+        for (int charsUsed, bytesUsed, completed = 0; completed is 0; chars = chars.Slice(charsUsed), result += bytesUsed)
         {
-            result = 0L;
-        }
-
-        if (chars.IsEmpty is false)
-        {
-            var maxByteCount = context.Encoding.GetMaxByteCount(1);
-            var encoder = context.GetEncoder();
-
-            // the internal buffer can be too small to place the bytes of a single char
-            using var extraBuffer = maxByteCount > maxBufferSize ? Allocator.AllocateExactly(maxByteCount) : default;
-
-            for (int charsUsed, bytesUsed; !chars.IsEmpty; chars = chars.Slice(charsUsed), result += bytesUsed)
+            bool flush, isCompleted;
+            if (extraBuffer.IsEmpty)
             {
-                if (extraBuffer.IsEmpty)
-                {
-                    if (FreeCapacity < maxByteCount)
-                        await FlushAsync(token).ConfigureAwait(false);
+                if (FreeCapacity < maxByteCount)
+                    await FlushAsync(token).ConfigureAwait(false);
 
-                    Convert(encoder, chars.Span, BufferSpan, maxByteCount, chars.Length, out charsUsed, out bytesUsed);
+                var output = BufferSpan;
+                flush = chars.Length <= output.Length / maxByteCount;
+                encoder.Convert(chars.Span, output, flush, out charsUsed, out bytesUsed, out isCompleted);
+                if (bytesUsed > 0)
                     Produce(bytesUsed);
-                }
-                else
-                {
-                    Convert(encoder, chars.Span, extraBuffer.Span, maxByteCount, chars.Length, out charsUsed, out bytesUsed);
-                    await WriteAsync(extraBuffer.Memory.Slice(0, bytesUsed), token).ConfigureAwait(false);
-                }
             }
+            else
+            {
+                flush = chars.Length <= 1;
+                encoder.Convert(chars.Span, extraBuffer.Span, flush, out charsUsed, out bytesUsed, out isCompleted);
+                if (bytesUsed > 0)
+                    await WriteAsync(extraBuffer.Memory.Slice(0, bytesUsed), token).ConfigureAwait(false);
+            }
+
+            if (isCompleted && flush)
+                completed = 1;
         }
 
         return result;
-
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        static void Convert(Encoder encoder, ReadOnlySpan<char> input, Span<byte> output, int maxByteCount, int charsLeft, out int charsUsed, out int bytesUsed)
-        {
-            charsUsed = int.Min(output.Length / maxByteCount, charsLeft);
-            encoder.Convert(input.Slice(0, charsUsed), output, charsUsed == charsLeft, out charsUsed, out bytesUsed, out _);
-        }
     }
 
     /// <summary>
@@ -225,21 +303,96 @@ public partial class FileWriter : IAsyncBinaryWriter
     /// <returns>The number of written bytes.</returns>
     /// <exception cref="OperationCanceledException">The operation has been canceled.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="lengthFormat"/> is invalid.</exception>
-    public async ValueTask<long> FormatAsync<T>(T value, EncodingContext context, LengthFormat? lengthFormat, string? format = null, IFormatProvider? provider = null, MemoryAllocator<char>? allocator = null, CancellationToken token = default)
+    public ValueTask<long> FormatAsync<T>(T value, EncodingContext context, LengthFormat? lengthFormat, string? format = null,
+        IFormatProvider? provider = null, MemoryAllocator<char>? allocator = null, CancellationToken token = default)
         where T : ISpanFormattable
     {
-        const int initialCharBufferSize = 128;
-        const int maxBufferSize = int.MaxValue / 2;
+        ValueTask<long> task;
+        if (IsDisposed)
+        {
+            task = new(GetDisposedTask<long>());
+        }
+        else if (!TryEncodePrefixed(value, in context, lengthFormat, format, provider, allocator, out task, token))
+        {
+            task = FormatSlowAsync(value, context, lengthFormat, format, provider, allocator.DefaultIfNull, token);
+        }
 
-        allocator ??= MemoryAllocator<char>.Default;
-        for (var charBufferSize = initialCharBufferSize; ; charBufferSize = charBufferSize <= maxBufferSize ? charBufferSize * 2 : throw new InsufficientMemoryException())
+        return task;
+    }
+
+    [SkipLocalsInit]
+    private bool TryEncodePrefixed<T>(T value, in EncodingContext context, LengthFormat? lengthFormat,
+        string? format,
+        IFormatProvider? provider,
+        MemoryAllocator<char>? allocator, out ValueTask<long> task, CancellationToken token)
+        where T : ISpanFormattable
+    {
+        Span<char> charBuffer = stackalloc char[SpanOwner<char>.StackallocThreshold];
+        var result = value.TryFormat(charBuffer, out var charsWritten, format, provider);
+        task = result
+            ? EncodePrefixedAsync(charBuffer.Slice(0, charsWritten),
+                in context,
+                lengthFormat,
+                allocator,
+                token)
+            : default;
+
+        return result;
+    }
+
+    private ValueTask<long> EncodePrefixedAsync(ReadOnlySpan<char> chars, in EncodingContext context, LengthFormat? lengthFormat,
+        MemoryAllocator<char>? allocator, CancellationToken token)
+    {
+        var byteCount = context.Encoding.GetByteCount(chars);
+        var lengthSize = lengthFormat?.GetLengthSize(byteCount) ?? 0;
+
+        if (byteCount is 0 && lengthSize is 0)
+            return ValueTask.FromResult(0L);
+
+        return FreeCapacity >= lengthSize && FreeCapacity - lengthSize >= byteCount
+            ? new(EncodePrefixedFast(
+                chars,
+                in context,
+                lengthFormat.GetValueOrDefault(),
+                byteCount,
+                lengthSize))
+            : EncodeAndDisposeAsync(
+                chars.Copy(allocator),
+                context,
+                lengthFormat,
+                token);
+    }
+
+    [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+    private async ValueTask<long> EncodeAndDisposeAsync(
+        MemoryOwner<char> owner,
+        EncodingContext context,
+        LengthFormat? lengthFormat,
+        CancellationToken token)
+    {
+        using (owner)
+            return await EncodeAsync(owner.Memory, context, lengthFormat, token).ConfigureAwait(false);
+    }
+
+    [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
+    private async ValueTask<long> FormatSlowAsync<T>(
+        T value,
+        EncodingContext context,
+        LengthFormat? lengthFormat,
+        string? format,
+        IFormatProvider? provider,
+        MemoryAllocator<char> allocator,
+        CancellationToken token)
+        where T : ISpanFormattable
+    {
+        for (var charBufferSize = SpanOwner<char>.StackallocThreshold << 1; ; charBufferSize = BufferWriter.Grow(charBufferSize))
         {
             using var charBuffer = allocator.AllocateAtLeast(charBufferSize);
 
             if (value.TryFormat(charBuffer.Span, out var charsWritten, format, provider))
                 return await EncodeAsync(charBuffer.Memory.Slice(0, charsWritten), context, lengthFormat, token).ConfigureAwait(false);
 
-            charBufferSize = charBuffer.Length;
+            charBufferSize = int.Max(charBufferSize, charBuffer.Length);
         }
     }
 
@@ -257,6 +410,9 @@ public partial class FileWriter : IAsyncBinaryWriter
     public ValueTask<int> FormatAsync<T>(T value, LengthFormat? lengthFormat, string? format = null, IFormatProvider? provider = null, CancellationToken token = default)
         where T : IUtf8SpanFormattable
     {
+        if (IsDisposed)
+            return new(GetDisposedTask<int>());
+
         return TryFormat(value, lengthFormat, format, provider, out var bytesWritten)
             ? ValueTask.FromResult(bytesWritten)
             : FormatSlowAsync(value, lengthFormat, format, provider, token);
@@ -265,66 +421,71 @@ public partial class FileWriter : IAsyncBinaryWriter
     private bool TryFormat<T>(T value, LengthFormat? lengthFormat, ReadOnlySpan<char> format, IFormatProvider? provider, out int bytesWritten)
         where T : IUtf8SpanFormattable
     {
-        var expectedLengthSize = lengthFormat?.MaxByteCount ?? 0;
+        if (!TryFormatUtf8(value, lengthFormat, format, provider, BufferSpan, out bytesWritten))
+            return false;
 
-        var buffer = BufferSpan;
-        if (buffer.Length < expectedLengthSize)
+        Produce(bytesWritten);
+        return true;
+    }
+
+    private static bool TryFormatUtf8<T>(T value, LengthFormat? lengthFormat, ReadOnlySpan<char> format, IFormatProvider? provider, Span<byte> buffer, out int bytesWritten)
+        where T : IUtf8SpanFormattable
+    {
+        var expectedLengthSize = lengthFormat?.MinByteCount ?? 0;
+        if (buffer.Length < expectedLengthSize || !value.TryFormat(buffer.Slice(expectedLengthSize), out var dataSize, format, provider))
         {
             bytesWritten = 0;
             return false;
         }
 
-        var result = value.TryFormat(buffer.Slice(expectedLengthSize), out bytesWritten, format, provider);
-        if (result)
+        int actualLengthSize;
+        if (lengthFormat is { } fmt)
         {
-            var actualLengthSize = lengthFormat.HasValue
-                ? buffer.WriteLength(bytesWritten, lengthFormat.GetValueOrDefault())
-                : 0;
-
-            if (actualLengthSize < expectedLengthSize)
+            actualLengthSize = fmt.GetLengthSize(dataSize);
+            if (actualLengthSize > expectedLengthSize)
             {
-                Debug.Assert(lengthFormat is LengthFormat.Compressed);
+                Debug.Assert(fmt is LengthFormat.Compressed);
 
-                buffer.Slice(expectedLengthSize, bytesWritten).CopyTo(buffer.Slice(actualLengthSize));
+                if (buffer.Length - actualLengthSize < dataSize)
+                {
+                    bytesWritten = 0;
+                    return false;
+                }
+
+                buffer.Slice(expectedLengthSize, dataSize).CopyTo(buffer.Slice(actualLengthSize));
             }
 
-            bytesWritten += actualLengthSize;
-            Produce(bytesWritten);
+            var written = buffer.WriteLength(dataSize, fmt);
+            Debug.Assert(written == actualLengthSize);
+        }
+        else
+        {
+            actualLengthSize = 0;
         }
 
-        return result;
+        bytesWritten = actualLengthSize + dataSize;
+        return true;
     }
 
+    [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder<>))]
     private async ValueTask<int> FormatSlowAsync<T>(T value, LengthFormat? lengthFormat, string? format, IFormatProvider? provider, CancellationToken token)
         where T : IUtf8SpanFormattable
     {
         await FlushAsync(token).ConfigureAwait(false);
-        
+
         if (!TryFormat(value, lengthFormat, format, provider, out var bytesWritten))
         {
             // the value doesn't fit in the internal buffer
-            const int maxSize = int.MaxValue / 2;
-            for (var bufferSize = int.Min(maxBufferSize, maxSize) << 1; ; bufferSize = bufferSize <= maxSize ? bufferSize << 1 : throw new InsufficientMemoryException())
+            for (var bufferSize = int.Min(maxBufferSize, BufferWriter.MaxBufferSize) << 1; ; bufferSize = BufferWriter.Grow(bufferSize))
             {
                 using var buffer = Allocator.AllocateAtLeast(bufferSize);
-                if (value.TryFormat(buffer.Span, out bytesWritten, format, provider))
+                if (TryFormatUtf8(value, lengthFormat, format, provider, buffer.Span, out bytesWritten))
                 {
-                    if (lengthFormat.HasValue)
-                    {
-                        bufferSize = WriteLength(bytesWritten, lengthFormat.GetValueOrDefault());
-                        await WriteAsync(buffer.Memory.Slice(0, bytesWritten), token).ConfigureAwait(false);
-                        bytesWritten += bufferSize;
-                    }
-                    else
-                    {
-                        await RandomAccess.WriteAsync(handle, buffer.Memory.Slice(0, bytesWritten), fileOffset, token).ConfigureAwait(false);
-                        fileOffset += bytesWritten;
-                    }
-
+                    await WriteAsync(buffer.Memory.Slice(0, bytesWritten), token).ConfigureAwait(false);
                     break;
                 }
 
-                bufferSize = buffer.Length;
+                bufferSize = int.Max(bufferSize, buffer.Length);
             }
         }
 

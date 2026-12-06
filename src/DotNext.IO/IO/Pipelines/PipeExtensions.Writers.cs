@@ -25,7 +25,7 @@ public static partial class PipeExtensions
         {
             var task = writer.WriteAsync(block, token);
             if (!task.IsCompletedSuccessfully)
-                return WaitAsync(task.ConfigureAwait(false), token);
+                return task.ConfigureAwait(false).WaitAsync(token);
 
             try
             {
@@ -49,12 +49,6 @@ public static partial class PipeExtensions
             {
                 flushResult = await writer.WriteAsync(block, token).ConfigureAwait(false);
             }
-        }
-
-        static async ValueTask WaitAsync(ConfiguredValueTaskAwaitable<FlushResult> task, CancellationToken token)
-        {
-            var flushResult = await task;
-            flushResult.ThrowIfCancellationRequested(token);
         }
     }
 
@@ -89,5 +83,14 @@ public static partial class PipeExtensions
             if (result.IsCompleted)
                 break;
         }
+    }
+}
+
+file static class ConfiguredValueTaskAwaitableExtensions
+{
+    public static async ValueTask WaitAsync(this ConfiguredValueTaskAwaitable<FlushResult> task, CancellationToken token)
+    {
+        var flushResult = await task;
+        flushResult.ThrowIfCancellationRequested(token);
     }
 }

@@ -10,11 +10,11 @@ public partial class WriteAheadLog
 {
     [SuppressMessage("Usage", "CA2213", Justification = "False positive")]
     private readonly PagedBufferWriter dataPages;
-    
+
     private sealed class PagedBufferWriter(PageManager manager) : Disposable, IBufferWriter<byte>, IMemoryView, IAsyncBinaryWriter
     {
         public const string LocationPrefix = "data";
-        
+
         internal required ulong LastWrittenAddress;
 
         public long DeletePages(ulong toAddress)
@@ -54,14 +54,14 @@ public partial class WriteAheadLog
 
             LastWrittenAddress += length;
         }
-        
+
         public ValueTask FlushAsync(ulong startAddress, ulong endAddress, CancellationToken token)
         {
             var startPage = manager.GetPageIndex(startAddress, out var startOffset);
             var endPage = manager.GetPageIndex(endAddress, out var endOffset);
             return manager.FlushAsync(startPage, startOffset, endPage, endOffset, token);
         }
-        
+
         void IBufferWriter<byte>.Advance(int count)
         {
             ArgumentOutOfRangeException.ThrowIfNegative(count);
@@ -149,7 +149,7 @@ public partial class WriteAheadLog
             {
                 manager.Dispose();
             }
-            
+
             base.Dispose(disposing);
         }
     }

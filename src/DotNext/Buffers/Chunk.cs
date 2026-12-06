@@ -1,4 +1,4 @@
-﻿using System.Buffers;
+using System.Buffers;
 using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 
@@ -28,7 +28,7 @@ internal sealed class Chunk<T> : ReadOnlySequenceSegment<T>
 
     internal static ReadOnlySequence<T> CreateSequence(Chunk<T>? head, Chunk<T>? tail)
         => head is null || tail is null
-            ? new()
+            ? ReadOnlySequence<T>.Empty
             : ReferenceEquals(head, tail)
             ? new(head.Memory)
             : new(head, 0, tail, tail.Memory.Length);

@@ -15,7 +15,7 @@ partial class AsyncParkingLot
     }
 
     internal TagList measurementTags;
-    
+
     /// <summary>
     /// Sets a list of tags to be associated with each measurement.
     /// </summary>

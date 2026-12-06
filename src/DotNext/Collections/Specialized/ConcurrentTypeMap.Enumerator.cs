@@ -5,6 +5,7 @@ using Unsafe = System.Runtime.CompilerServices.Unsafe;
 namespace DotNext.Collections.Specialized;
 
 using Generic;
+using static Runtime.ExceptionServices.ExceptionExtensions;
 
 public partial class ConcurrentTypeMap<TValue>
 {
@@ -28,7 +29,16 @@ public partial class ConcurrentTypeMap<TValue>
         /// <summary>
         /// Gets the current element.
         /// </summary>
-        public readonly TValue Current => current!;
+        public readonly TValue Current
+        {
+            get
+            {
+                if (entries is null || index >= Array.GetLength(entries))
+                    InvalidOperationException.Throw();
+
+                return current!;
+            }
+        }
 
         private bool TryGetValue(Entry entry)
             => UseReferenceEntry
@@ -43,24 +53,28 @@ public partial class ConcurrentTypeMap<TValue>
         {
             if (entries is not null)
             {
-                for (nuint nextIndex;;)
+                var length = Array.GetLength(entries);
+                for (nuint nextIndex; (nextIndex = index + 1U) < length; )
                 {
-                    nextIndex = index + 1U;
-                    if (nextIndex >= Array.GetLength(entries))
-                        break;
-
                     index = nextIndex;
                     var entry = Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(entries), nextIndex);
                     if (TryGetValue(entry))
                         return true;
                 }
+
+                index = length;
             }
 
+            current = default;
             return false;
         }
 
         /// <inheritdoc cref="IResettable.Reset()"/>
-        void IResettable.Reset() => index = nuint.MaxValue;
+        void IResettable.Reset()
+        {
+            index = nuint.MaxValue;
+            current = default;
+        }
     }
 
     /// <summary>
@@ -100,6 +114,7 @@ public partial class ConcurrentTypeMap
                     return true;
             }
 
+            current = null;
             return false;
         }
 
@@ -107,7 +122,11 @@ public partial class ConcurrentTypeMap
         public readonly object Current => current ?? throw new InvalidOperationException();
         
         /// <inheritdoc cref="IResettable.Reset()"/>
-        void IResettable.Reset() => index = 0;
+        void IResettable.Reset()
+        {
+            index = 0;
+            current = null;
+        }
     }
     
     /// <summary>

@@ -1,4 +1,4 @@
-﻿using System.Numerics;
+using System.Numerics;
 using System.Threading.Channels;
 
 namespace DotNext.Threading.Channels;
@@ -294,5 +294,279 @@ public sealed class PersistentChannelTests : Test
                 await Consume(channel.Reader, startInclusive, endExclusive);
             }
         }
+    }
+
+    private sealed class FaultySerializationChannel : PersistentChannel<Int128, Int128>
+    {
+        private readonly byte[] readBuffer = new byte[64];
+        private readonly byte[] writeBuffer = new byte[64];
+
+        internal FaultySerializationChannel(PersistentChannelOptions options)
+            : base(options)
+        {
+        }
+
+        internal Func<Stream, ValueTask> OnBeforeSerialize { get; set; }
+
+        internal Func<Stream, ValueTask> OnBeforeDeserialize { get; set; }
+
+        protected override async ValueTask<Int128> DeserializeAsync(Stream input, CancellationToken token)
+        {
+            if (OnBeforeDeserialize is not null)
+                await OnBeforeDeserialize(input);
+
+            return await input.ReadLittleEndianAsync<Int128>(readBuffer, token);
+        }
+
+        protected override async ValueTask SerializeAsync(Int128 input, Stream output, CancellationToken token)
+        {
+            if (OnBeforeSerialize is not null)
+                await OnBeforeSerialize(output);
+
+            await output.WriteLittleEndianAsync(input, writeBuffer, token);
+        }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public static async Task WaitToReadFollowedByReadAsync(bool singleReader)
+    {
+        Int128 g1 = Random.Shared.Next<Int128>(), g2 = Random.Shared.Next<Int128>();
+        using var channel = new SerializationChannel<Int128>(new PersistentChannelOptions { SingleReader = singleReader });
+        await channel.Writer.WriteAsync(g1, TestToken);
+        await channel.Writer.WriteAsync(g2, TestToken);
+
+        True(await channel.Reader.WaitToReadAsync(TestToken));
+        True(await channel.Reader.WaitToReadAsync(TestToken));
+        Equal(g1, await channel.Reader.ReadAsync(TestToken));
+        Equal(g2, await channel.Reader.ReadAsync(TestToken));
+        False(channel.Reader.TryRead(out _));
+    }
+
+    [Fact]
+    public static async Task WaitToWriteAfterCompletion()
+    {
+        using var channel = new SerializationChannel<Int128>(new PersistentChannelOptions());
+        True(await channel.Writer.WaitToWriteAsync(TestToken));
+        True(channel.Writer.TryComplete());
+        False(await channel.Writer.WaitToWriteAsync(TestToken));
+    }
+
+    [Fact]
+    public static async Task ReadAndWriteFailurePreservesStreamPositionAndPermits()
+    {
+        Int128 g1 = Random.Shared.Next<Int128>(), g2 = Random.Shared.Next<Int128>(), g3 = Random.Shared.Next<Int128>();
+        var failWrite = true;
+        var failRead = true;
+
+        using var channel = new FaultySerializationChannel(new PersistentChannelOptions { SingleReader = true, SingleWriter = true })
+        {
+            OnBeforeSerialize = async stream =>
+            {
+                if (failWrite)
+                {
+                    await stream.WriteAsync(new byte[] { 1, 2, 3, 4 }, TestToken);
+                    throw new IOException("Simulated write failure");
+                }
+            },
+            OnBeforeDeserialize = async stream =>
+            {
+                if (failRead)
+                {
+                    await stream.ReadExactlyAsync(new byte[4], TestToken);
+                    throw new IOException("Simulated read failure");
+                }
+            },
+        };
+
+        await ThrowsAsync<IOException>(channel.Writer.WriteAsync(g1, TestToken).AsTask);
+        Equal(0L, channel.RemainingCount);
+
+        failWrite = false;
+        await channel.Writer.WriteAsync(g1, TestToken);
+        await channel.Writer.WriteAsync(g2, TestToken);
+        await channel.Writer.WriteAsync(g3, TestToken);
+        Equal(3L, channel.RemainingCount);
+
+        await ThrowsAsync<IOException>(channel.Reader.ReadAsync(TestToken).AsTask);
+        await ThrowsAsync<IOException>(channel.Reader.WaitToReadAsync(TestToken).AsTask);
+        Equal(3L, channel.RemainingCount);
+
+        failRead = false;
+        Equal(g1, await channel.Reader.ReadAsync(TestToken));
+        Equal(g2, await channel.Reader.ReadAsync(TestToken));
+        Equal(g3, await channel.Reader.ReadAsync(TestToken));
+        Equal(0L, channel.RemainingCount);
+    }
+
+    [Fact]
+    public static async Task PartitionSwitchFailureWithInitialPartitionSize()
+    {
+        var path = GetTempPath();
+        Int128 g1 = Random.Shared.Next<Int128>(), g2 = Random.Shared.Next<Int128>(), g3 = Random.Shared.Next<Int128>();
+        var options = new PersistentChannelOptions
+        {
+            Location = path,
+            PartitionCapacity = 2,
+            InitialPartitionSize = 4096,
+            SingleReader = true,
+            SingleWriter = true,
+        };
+
+        using (var channel = new FaultySerializationChannel(options))
+        {
+            await channel.Writer.WriteAsync(g1, TestToken);
+            await channel.Writer.WriteAsync(g2, TestToken);
+
+            channel.OnBeforeSerialize = _ => throw new IOException("Simulated partition switch write failure");
+            await ThrowsAsync<IOException>(channel.Writer.WriteAsync(g3, TestToken).AsTask);
+        }
+
+        using (var channel = new SerializationChannel<Int128>(options))
+        {
+            await channel.Writer.WriteAsync(g3, TestToken);
+            Equal(3L, channel.RemainingCount);
+            Equal(g1, await channel.Reader.ReadAsync(TestToken));
+            Equal(g2, await channel.Reader.ReadAsync(TestToken));
+            Equal(g3, await channel.Reader.ReadAsync(TestToken));
+        }
+    }
+
+    [Fact]
+    public static async Task ReliableEnumerationRollbackFollowedByReadAsync()
+    {
+        Int128 g1 = Random.Shared.Next<Int128>(), g2 = Random.Shared.Next<Int128>();
+        using var channel = new FaultySerializationChannel(new PersistentChannelOptions { ReliableEnumeration = true });
+
+        await channel.Writer.WriteAsync(g1, TestToken);
+        await channel.Writer.WriteAsync(g2, TestToken);
+
+        await using (var enumerator = channel.Reader.ReadAllAsync(TestToken).GetAsyncEnumerator(TestToken))
+        {
+            True(await enumerator.MoveNextAsync());
+            Equal(g1, enumerator.Current);
+        }
+
+        Equal(g1, await channel.Reader.ReadAsync(TestToken));
+
+        channel.OnBeforeDeserialize = _ => throw new IOException("Simulated read error");
+        await using (var enumerator = channel.Reader.ReadAllAsync(TestToken).GetAsyncEnumerator(TestToken))
+        {
+            await ThrowsAsync<IOException>(enumerator.MoveNextAsync().AsTask);
+        }
+
+        channel.OnBeforeDeserialize = null;
+        True(channel.Writer.TryComplete());
+
+        await using (var enumerator = channel.Reader.ReadAllAsync(TestToken).GetAsyncEnumerator(TestToken))
+        {
+            True(await enumerator.MoveNextAsync());
+            Equal(g2, enumerator.Current);
+            False(await enumerator.MoveNextAsync());
+            Throws<InvalidOperationException>(() => _ = enumerator.Current);
+        }
+    }
+
+    [Fact]
+    public static async Task CompleteWhileWriteInProgress()
+    {
+        Int128 g1 = Random.Shared.Next<Int128>();
+        var serializeStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var allowSerializeFinish = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        using var channel = new FaultySerializationChannel(new PersistentChannelOptions())
+        {
+            OnBeforeSerialize = async _ =>
+            {
+                serializeStarted.TrySetResult();
+                await allowSerializeFinish.Task.WaitAsync(TestToken);
+            },
+        };
+
+        var readTask1 = channel.Reader.ReadAsync(TestToken).AsTask();
+        var readTask2 = channel.Reader.WaitToReadAsync(TestToken).AsTask();
+        var writeTask = channel.Writer.WriteAsync(g1, TestToken).AsTask();
+
+        await serializeStarted.Task.WaitAsync(TestToken);
+        True(channel.Writer.TryComplete());
+        False(channel.Reader.Completion.IsCompleted);
+
+        allowSerializeFinish.SetResult();
+        await writeTask;
+
+        Equal(g1, await readTask1);
+        False(await readTask2);
+        await channel.Reader.Completion.WaitAsync(TestToken);
+        False(await channel.Reader.WaitToReadAsync(TestToken));
+    }
+
+    [Fact]
+    public static async Task CompleteWithExceptionDrainsRemainingItems()
+    {
+        Int128 g1 = Random.Shared.Next<Int128>();
+        using var channel = new SerializationChannel<Int128>(new PersistentChannelOptions());
+
+        await channel.Writer.WriteAsync(g1, TestToken);
+        True(channel.Writer.TryComplete(new InvalidOperationException("boom")));
+
+        Equal(g1, await channel.Reader.ReadAsync(TestToken));
+        await ThrowsAsync<InvalidOperationException>(channel.Reader.WaitToReadAsync(TestToken).AsTask);
+        await ThrowsAsync<InvalidOperationException>(channel.Reader.ReadAsync(TestToken).AsTask);
+    }
+
+    [Fact]
+    public static async Task OrphanedPartitionCleanupOnRestart()
+    {
+        var path = GetTempPath();
+        var options = new PersistentChannelOptions
+        {
+            Location = path,
+            PartitionCapacity = 2,
+            SingleReader = true,
+            SingleWriter = true,
+        };
+
+        using (var channel = new SerializationChannel<Int128>(options))
+        {
+            await channel.Writer.WriteAsync(1, TestToken);
+            await channel.Writer.WriteAsync(2, TestToken);
+            Equal((Int128)1, await channel.Reader.ReadAsync(TestToken));
+            Equal((Int128)2, await channel.Reader.ReadAsync(TestToken));
+        }
+
+        True(File.Exists(Path.Combine(path, "0")));
+
+        using (var channel = new SerializationChannel<Int128>(options))
+        {
+            await channel.Writer.WriteAsync(3, TestToken);
+            Equal((Int128)3, await channel.Reader.ReadAsync(TestToken));
+        }
+
+        False(File.Exists(Path.Combine(path, "0")));
+    }
+
+    [Fact]
+    public static async Task DisposeEnumeratorAfterChannel()
+    {
+        var channel = new SerializationChannel<Int128>(new PersistentChannelOptions { ReliableEnumeration = true });
+        await channel.Writer.WriteAsync(42, TestToken);
+
+        var enumerator = channel.Reader.ReadAllAsync(TestToken).GetAsyncEnumerator(TestToken);
+        True(await enumerator.MoveNextAsync());
+        Equal((Int128)42, enumerator.Current);
+
+        channel.Dispose();
+        await enumerator.DisposeAsync();
+    }
+
+    [Fact]
+    public static void OptionsValidation()
+    {
+        Throws<ArgumentNullException>(() => new SerializationChannel<Int128>(null!));
+        var options = new PersistentChannelOptions();
+        Throws<ArgumentNullException>(() => options.Location = null!);
+        Throws<ArgumentException>(() => options.Location = "   ");
+        Throws<ArgumentOutOfRangeException>(() => options.InitialPartitionSize = -1L);
     }
 }

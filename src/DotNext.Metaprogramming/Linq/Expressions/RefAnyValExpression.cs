@@ -18,6 +18,9 @@ public sealed class RefAnyValExpression : CustomExpression
     /// <exception cref="ArgumentException"><paramref name="typedRef"/> is not of type <see cref="TypedReference"/>.</exception>
     public RefAnyValExpression(ParameterExpression typedRef, Type referenceType)
     {
+        ArgumentNullException.ThrowIfNull(typedRef);
+        ArgumentNullException.ThrowIfNull(referenceType);
+
         TypedReferenceVar = typedRef.Type == typeof(TypedReference) ? typedRef : throw new ArgumentException(ExceptionMessages.TypedReferenceExpected, nameof(typedRef));
         ReferenceType = referenceType.IsByRef ? referenceType.GetElementType()! : referenceType;
     }

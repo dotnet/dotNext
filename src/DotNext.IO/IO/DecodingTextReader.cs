@@ -1,7 +1,6 @@
 using System.Buffers;
 using System.Text;
 using Debug = System.Diagnostics.Debug;
-using Unsafe = System.Runtime.CompilerServices.Unsafe;
 
 namespace DotNext.IO;
 
@@ -9,22 +8,24 @@ using Buffers;
 
 internal sealed class DecodingTextReader : TextBufferReader
 {
-    private readonly Encoding encoding;
     private readonly Decoder decoder;
     private readonly MemoryAllocator<char> allocator;
+    private readonly int minCharCount;
     private ReadOnlySequence<byte> sequence;
     private MemoryOwner<char> buffer;
     private int charPos, charLen;
+    private bool flushed;
 
     internal DecodingTextReader(in ReadOnlySequence<byte> sequence, Encoding encoding, int bufferSize, MemoryAllocator<char>? allocator)
     {
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(bufferSize);
-        ArgumentNullException.ThrowIfNull(encoding);
+        Debug.Assert(bufferSize > 0);
+        Debug.Assert(encoding is not null);
 
-        this.encoding = encoding;
         decoder = encoding.GetDecoder();
+        minCharCount = int.Max(encoding.GetMaxCharCount(1), 2);
         this.sequence = sequence;
-        buffer = (this.allocator = allocator.DefaultIfNull).AllocateAtLeast(bufferSize);
+        buffer = (this.allocator = allocator.DefaultIfNull).AllocateAtLeast(int.Max(bufferSize, minCharCount));
+        flushed = sequence.IsEmpty;
     }
 
     private Span<char> Buffer => buffer.Span;
@@ -39,16 +40,28 @@ internal sealed class DecodingTextReader : TextBufferReader
 
     private int ReadBuffer(Span<char> output)
     {
+        Debug.Assert(output.Length >= minCharCount || flushed);
+
         var result = 0;
 
-        for (var maxBytes = encoding.GetMaxByteCount(output.Length); !sequence.IsEmpty && !output.IsEmpty;)
+        while (!flushed && output.Length >= minCharCount)
         {
+            while (sequence.FirstSpan.IsEmpty && !sequence.IsEmpty)
+            {
+                var position = sequence.Start;
+                if (!sequence.TryGet(ref position, out _, advance: true))
+                    break;
+
+                sequence = sequence.Slice(position);
+            }
+
             var input = sequence.FirstSpan;
-            decoder.Convert(input, output, maxBytes <= input.Length, out var bytesConsumed, out var charsProduced, out _);
+            var flush = input.Length == sequence.Length;
+            decoder.Convert(input, output, flush, out var bytesConsumed, out var charsProduced, out var completed);
+            flushed = flush && completed;
+
             sequence = sequence.Slice(bytesConsumed);
             output = output.Slice(charsProduced);
-
-            maxBytes -= bytesConsumed;
             result += charsProduced;
         }
 
@@ -60,23 +73,22 @@ internal sealed class DecodingTextReader : TextBufferReader
 
     public override int Read(Span<char> buffer)
     {
-        int writtenCount, result = 0;
+        var result = 0;
         if (charPos < charLen)
         {
-            writtenCount = ReadyToReadChars >>> buffer;
-            charPos += writtenCount;
-            buffer = buffer.Slice(writtenCount);
-            result += writtenCount;
+            result = ReadyToReadChars >>> buffer;
+            charPos += result;
+            buffer = buffer.Slice(result);
         }
 
-        while (!buffer.IsEmpty)
+        if (buffer.Length >= minCharCount)
         {
-            writtenCount = ReadBuffer(buffer);
-
-            if (writtenCount is 0)
-                break;
-
-            buffer = buffer.Slice(writtenCount);
+            result += ReadBuffer(buffer);
+        }
+        else if (!buffer.IsEmpty && ReadBuffer() > 0)
+        {
+            var writtenCount = ReadyToReadChars >>> buffer;
+            charPos += writtenCount;
             result += writtenCount;
         }
 
@@ -88,51 +100,56 @@ internal sealed class DecodingTextReader : TextBufferReader
         if (charPos == charLen && ReadBuffer() is 0)
             return null;
 
-        // this variable is needed to save temporary the length of characters that are candidates for line termination string
-        var newLineBufferPosition = 0;
         var newLine = Environment.NewLine.AsSpan();
+        var span = ReadyToReadChars;
+        var index = span.IndexOf(newLine);
+        if (index >= 0)
+        {
+            var line = index > 0 ? new string(span.Slice(0, index)) : string.Empty;
+            charPos += index + newLine.Length;
+            return line;
+        }
 
         var result = new BufferWriterSlim<char>(stackalloc char[SpanOwner<char>.StackallocThreshold], allocator);
         try
         {
-            do
+            result += span;
+            charPos = charLen;
+
+            while (ReadBuffer() > 0)
             {
-                ref var first = ref buffer.DataRef;
+                span = ReadyToReadChars;
 
-                do
+                if (newLine.Length > 1)
                 {
-                    Debug.Assert((uint)charPos < (uint)buffer.Length);
-                    var ch = Unsafe.Add(ref first, charPos);
-
-                    if (ch == newLine[newLineBufferPosition])
+                    var match = MatchNewLineAcrossBoundary(ref result, span, newLine);
+                    if (match > 0)
                     {
-                        // skip character which is a part of line termination string
-                        if (newLineBufferPosition == newLine.Length - 1)
-                        {
-                            charPos += 1;
-                            goto exit;
-                        }
-
-                        newLineBufferPosition += 1;
-                        continue;
+                        charPos += match;
+                        break;
                     }
 
-                    if ((uint)newLineBufferPosition > 0U)
-                        result += newLine.Slice(0, newLineBufferPosition);
-
-                    result += ch;
-                    newLineBufferPosition = 0;
+                    if (match < 0)
+                    {
+                        result += span;
+                        charPos = charLen;
+                        continue;
+                    }
                 }
-                while (++charPos < charLen);
+
+                index = span.IndexOf(newLine);
+                if (index >= 0)
+                {
+                    result += span.Slice(0, index);
+                    charPos += index + newLine.Length;
+                    break;
+                }
+
+                result += span;
+                charPos = charLen;
             }
-            while (ReadBuffer() > 0);
 
-            // add trailing characters recognized as a part of uncompleted line termination
-            if ((uint)newLineBufferPosition > 0U)
-                result += newLine.Slice(0, newLineBufferPosition);
-
-            exit:
-            return (uint)result.WrittenCount > 0U ? new(result.WrittenSpan) : string.Empty;
+            return result.WrittenCount > 0 ? new(result.WrittenSpan) : string.Empty;
         }
         finally
         {
@@ -140,40 +157,63 @@ internal sealed class DecodingTextReader : TextBufferReader
         }
     }
 
-    private string ReadToEnd(int bufferSize, bool bufferNotEmpty)
+    private static int MatchNewLineAcrossBoundary(ref BufferWriterSlim<char> result, ReadOnlySpan<char> span, ReadOnlySpan<char> newLine)
     {
-        using var output = allocator.AllocateAtLeast(bufferSize);
-        var writer = new SpanWriter<char>(output.Span);
-        if (bufferNotEmpty)
+        var tailLen = int.Min(result.WrittenCount, newLine.Length - 1);
+        for (var k = tailLen; k >= 1; k--)
+        {
+            if (result.WrittenSpan.Slice(result.WrittenCount - k, k).SequenceEqual(newLine.Slice(0, k)))
+            {
+                var remaining = newLine.Length - k;
+                if (span.Length >= remaining)
+                {
+                    if (span.Slice(0, remaining).SequenceEqual(newLine.Slice(k)))
+                    {
+                        result.Rewind(k);
+                        return remaining;
+                    }
+                }
+                else if (span.SequenceEqual(newLine.Slice(k, span.Length)))
+                {
+                    return -1;
+                }
+            }
+        }
+
+        return 0;
+    }
+
+    public override string ReadToEnd()
+    {
+        if (sequence.IsEmpty && flushed)
+        {
+            if (charPos < charLen)
+            {
+                var remaining = new string(ReadyToReadChars);
+                charPos = charLen;
+                return remaining;
+            }
+
+            return string.Empty;
+        }
+
+        var initialCapacity = int.Max(
+            minCharCount,
+            int.CreateSaturating(long.Min(ReadyToReadChars.Length + sequence.Length, int.MaxValue / 4)));
+
+        using var writer = new BufferWriterSlim<char>(initialCapacity, allocator);
+        if (charPos < charLen)
         {
             writer.Write(ReadyToReadChars);
             charPos = charLen;
         }
 
-        // a little optimization here - don't use internal buffer and write directly to a local buffer
-        for (int count; ; writer.Advance(count))
+        for (int count; (count = ReadBuffer(writer.GetSpan(minCharCount))) > 0;)
         {
-            var localBuf = writer.RemainingSpan;
-            count = ReadBuffer(localBuf);
-            if (count == 0)
-                break;
+            writer.Advance(count);
         }
 
-        return new(writer.WrittenSpan);
-    }
-
-    public override string ReadToEnd()
-    {
-        var bufferNotEmpty = charPos < charLen;
-        var length = sequence.Length;
-
-        // the rest of the sequence is already decoded
-        return length switch
-        {
-            0L => bufferNotEmpty ? new(ReadyToReadChars) : string.Empty,
-            > int.MaxValue => throw new InsufficientMemoryException(),
-            _ => ReadToEnd((int)length, bufferNotEmpty)
-        };
+        return writer.WrittenCount > 0 ? new(writer.WrittenSpan) : string.Empty;
     }
 
     protected override void Dispose(bool disposing)
@@ -186,6 +226,7 @@ internal sealed class DecodingTextReader : TextBufferReader
         }
 
         charLen = charPos = 0;
+        flushed = true;
 
         base.Dispose(disposing);
     }

@@ -1,4 +1,4 @@
-﻿using DotNext.IO;
+using DotNext.IO;
 using DotNext.IO.Log;
 using DotNext.Net.Cluster.Consensus.Raft;
 

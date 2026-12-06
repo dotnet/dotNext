@@ -103,8 +103,7 @@ partial class WriteAheadLog
         }
         catch (Exception e) when (TBackground.Value)
         {
-            backgroundTaskFailure = e;
-            appliedEvent.Interrupt(new InternalException(e));
+            InternalException.Interrupt(appliedEvent, backgroundTaskFailure = e);
         }
         finally
         {

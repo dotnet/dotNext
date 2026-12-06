@@ -23,7 +23,7 @@ internal sealed class GenericClient : Client
             var allocator = context.Features.Get<MemoryAllocator<byte>>()
                 ?? context.Features.Get<IMemoryPoolFeature>()?.MemoryPool.ToAllocator()
                 ?? defaultAllocator;
-            buffer = allocator(bufferSize);
+            buffer = allocator.AllocateAtLeast(bufferSize);
             transport = context;
             protocol = new(context.Transport, allocator, bufferSize);
         }

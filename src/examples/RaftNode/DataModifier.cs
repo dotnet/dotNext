@@ -1,4 +1,4 @@
-﻿using System.Buffers.Binary;
+using System.Buffers.Binary;
 using DotNext.Net.Cluster.Consensus.Raft;
 
 namespace RaftNode;

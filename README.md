@@ -59,55 +59,61 @@ npx skills add dotnet/dotNext
 Alternatively, copy the skill folders from [ai/plugins/dotnext-skills/skills](ai/plugins/dotnext-skills/skills) to the skills directory of your agent, e.g. `.claude/skills/` for Claude Code, or `.agents/skills/` for Codex and GitHub Copilot.
 
 # What's new
-Release Date: 11-30-2026
+Release Date: 12-06-2026
 
-<a href="https://www.nuget.org/packages/dotnext/6.15.0">DotNext 6.15.0</a>
-* Improved performance of `Span.Move` and `Span.Swap` extensions
-* Fixed `Span.Swap` edge cases
-* `SpanOwner<T>` now respects `DotNext.Buffers.MemoryAllocator.Default.UseArrayPool` feature switch
-* Fixed lost writes in `UserDataStorage` when the storage grows to a new type
-* Fixed stray thread interruption in synchronous `ValueTask` wait
-* Fixed race condition in `BlockingOperations` cancellation via thread interruption
+<a href="https://www.nuget.org/packages/dotnext/6.16.0">DotNext 6.16.0</a>
+* Validate rented buffer lengths returned by custom `MemoryAllocator<T>` implementations
+* Fixed buffer reallocation, bounds checking, disposal, and reference-type clearing edge cases in `BufferWriter<T>`, `PoolingBufferWriter<T>`, `PoolingArrayBufferWriter<T>`, and `InlineBufferWriter<T>`
+* Fixed edge cases in `Base64Encoder` and `Base64Decoder` across small chunks, split padding, whitespace, and short output buffers
+* Fixed bugs and edge cases in `SparseBufferWriter<T>` and `SparseMemoryStream` (position calculation, growth overflow, `Clear`/`Dispose` state reset, and empty-chunk handling)
+* Fixed concurrency, memory-ordering, null-handling, and enumerator bugs in `TypeMap`, `TypeMap<TValue>`, `ConcurrentTypeMap`, `ConcurrentTypeMap<TValue>`, and `ConcurrentGrowableArray<T>`
+* Fixed bugs and edge cases in `RangeSet<T>` and `Set.Range`
+* Added allocation-free UTF-8 enum formatting in interpolated string handlers
+* Supported non-canonical `bool` values, optimized SIMD in `Number.FromBits`, and guarded raw-memory/SIMD fast paths for endianness and custom types
+* Fixed length overflow in `BinaryTransformations` bitwise operations
+* Fixed `CollectionType.GetItemType` behavior for arrays
+* Removed the default finalizer from `Disposable` and avoided unnecessary CAS operations on unexpected disposal states
+* Added `Leb128<T>.GetByteCount` and renamed `Leb128<T>.MaxSizeInBytes` to `MaxByteCount`
+* Fixed `ReadOnlySequence<T>` comparison bugs, added single-segment fast paths, and introduced `ReadOnlySequence<T>.Copy`
+* Added `Atomic<T>.WriteLockScope.IsValid` and handled multiple `Dispose` calls safely
 
-<a href="https://www.nuget.org/packages/dotnext.metaprogramming/6.15.0">DotNext.Metaprogramming 6.15.0</a>
-* Updated dependencies
+<a href="https://www.nuget.org/packages/dotnext.metaprogramming/6.16.0">DotNext.Metaprogramming 6.16.0</a>
+* Fixed `LockExpression` / `LockStatement` validation and added `System.Threading.Lock` support
+* Fixed indexer resolution to prefer `this[Index]` over `this[int]` and added support for primitive integer index parameters
+* Fixed validation, reduction, `Update`/`VisitChildren` preservation, and type inference issues across expression tree nodes (`AwaitExpression`, `ForEachExpression`, `ForExpression`, `WhileExpression`, `UsingExpression`, `WithExpression`, `NullCoalescingAssignmentExpression`, `NullSafetyExpression`, `MutationExpression`, `InterpolationExpression`, `RangeExpression`, `SliceExpression`, `ItemIndexExpression`, `UnsignedRightShiftExpression`, `RefAnyValExpression`, `WriteLineExpression`, `AsyncResultExpression`, and checked multiply)
 
-<a href="https://www.nuget.org/packages/dotnext.unsafe/6.15.0">DotNext.Unsafe 6.15.0</a>
-* Improved performance of `UnmanagedMemoryPool<T>` when allocation tracking is enabled
+<a href="https://www.nuget.org/packages/dotnext.unsafe/6.16.0">DotNext.Unsafe 6.16.0</a>
+* Fixed `Pointer<T>` checked arithmetic operators, unsigned address comparison/formatting, and validation
+* Added optional `pinned` parameter (default `false`) to `Pointer<T>.ToArray` and `Pointer<T>.ToByteArray`
+* Extended `PointerMarshaller<T>` and `OpaqueValueMarshaller<T>` to support `MarshalMode.Default`
 
-<a href="https://www.nuget.org/packages/dotnext.threading/6.15.0">DotNext.Threading 6.15.0</a>
-* Added `LeaseProvider<TKey, TMetadata>.Forget` method to cancel the lease tracking
+<a href="https://www.nuget.org/packages/dotnext.threading/6.16.0">DotNext.Threading 6.16.0</a>
+* Fixed deadlock conditions in `QueuedSynchronizer` and derived async synchronization primitives
+* Fixed data loss and deadlock bugs in `PersistentChannel`, `PersistentChannelReader`, `PersistentChannelWriter`, and `ChannelCursor`
+* Fixed synchronization race and token validation bugs in `ManualResetCompletionSource` ([318](https://github.com/dotnet/dotNext/issues/318))
+* Reduced redundant atomic CAS operations in `AsyncBridge`
 
-<a href="https://www.nuget.org/packages/dotnext.io/6.15.0">DotNext.IO 6.15.0</a>
-* Performance and functional fixes in `FileBufferingWriter` class
-* Introduced ReadExactly extension method for [RandomAccess](https://learn.microsoft.com/en-us/dotnet/api/system.io.randomaccess) class
-* Fixed incorrect chars decoding + detect incorrect length in the stream
-* Optimized `PipeExtensions.ReadAtLeastAsync` method
-* Fixed decoding of UTF-8 sequences when a small buffer is supplied
-* Don't allocate memory for length-prefixed data before it arrives
-* Stop copying from a stream when the pipe reader has completed
-* Fixed loss of encoder state when encoding strings without a length prefix
-* Report too small buffer consistently in `StreamExtensions` class
-* Fixed `PoolingBufferedStream` buffer management
-* Fixed `StreamSegment` length management and disposal
-* Fixed `IAsyncBinaryWriter` implementation in `FileWriter` class
-* Fixed buffer leak in `SequenceReader`, `PipeExtensions`, and `FileReader` classes
-* Fix lost cancellation in [PipeReader](https://learn.microsoft.com/en-us/dotnet/api/system.io.pipelines.pipereader) decoding helpers
+<a href="https://www.nuget.org/packages/dotnext.io/6.16.0">DotNext.IO 6.16.0</a>
+* Optimized buffer allocations and fixed string encoding issues in `BufferWriter`, `IAsyncBinaryWriter`, `FileWriter`, `StreamExtensions`, `PipeExtensions`, and `EncodingContext`
+* Added `LengthFormat.MinByteCount` property
+* Fixed character decoding and validation in `DecodingTextReader` and `TextStreamExtensions`
+* Fixed empty-stream handling and per-stream null validation in `SparseStream` and `StreamExtensions`
+* Fixed empty-segment handling in `BufferReader.Append` and `PipeExtensions`
 
-<a href="https://www.nuget.org/packages/dotnext.net.cluster/6.15.0">DotNext.Net.Cluster 6.15.0</a>
-* `WriteAheadLog` recovers correctly from crash if partition file wasn't flushed, so the file on disk is empty
-* Fix flow control, stream rejection and connection handling in multiplexing protocol. The change bumps the protocol version:
-  *  Window updates (`AdjustWindow`) are sent and applied after one side has
-     finished sending
-  * `PauseWriterThreshold = 0` is rejected by `MultiplexingOptions.BufferOptions`
-  * Full backlog actually rejects the stream on the server side
-  * A rejected client stream stops sending its outbound data
-  * The protocol drops frames for an unknown or rejected stream correctly
+<a href="https://www.nuget.org/packages/dotnext.net.cluster/6.16.0">DotNext.Net.Cluster 6.16.0</a>
+* Fixed `ReplicationBarrier` / `LeaderState` commit index calculation and quorum/term handling ([319](https://github.com/dotnet/dotNext/issues/319))
+* Added `TermViolationException` and enforced monotonically non-decreasing log entry terms across `WriteAheadLog`, `ConsensusOnlyState`, and `RaftCluster` ([320](https://github.com/dotnet/dotNext/issues/320))
+* Improved `WriteAheadLog` exception reporting and checked the data path for direct I/O
+* Fixed HyParView bugs where the local node could be added to its own passive view or produce an asymmetric active view on low-priority `Neighbor` rejection
+* Replaced `IRumorSender` with `RumorSender` extension methods for `IPeerMesh<TPeer>`
+* Added `PeerController.WaitForPendingCommandsAsync` barrier before broadcasting rounds
+* Changed `PeerController.ReportFailedPeerAsync` to `protected` and added `protected PeerController.CombineTokens`
 
-<a href="https://www.nuget.org/packages/dotnext.aspnetcore.cluster/6.15.0">DotNext.AspNetCore.Cluster 6.15.0</a>
-* Updated dependencies
+<a href="https://www.nuget.org/packages/dotnext.aspnetcore.cluster/6.16.0">DotNext.AspNetCore.Cluster 6.16.0</a>
+* Added automatic failure reporting for unavailable HyParView peers on outbound HTTP requests
+* Updated HyParView HTTP peer controller for membership view fixes
 
-<a href="https://www.nuget.org/packages/dotnext.maintenanceservices/1.15.0">DotNext.MaintenanceServices 1.15.0</a>
+<a href="https://www.nuget.org/packages/dotnext.maintenanceservices/1.16.0">DotNext.MaintenanceServices 1.16.0</a>
 * Updated dependencies
 
 Changelog for previous versions located [here](./CHANGELOG.md).

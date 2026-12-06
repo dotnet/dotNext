@@ -30,19 +30,37 @@ public partial class PeerController
 
     private async Task ProcessForwardJoinAsync(EndPoint sender, EndPoint joinedPeer, int timeToLive)
     {
-        if (timeToLive == 0 || activeView.IsEmpty)
-        {
-            await AddPeerToActiveViewAsync(joinedPeer, true).ConfigureAwait(false);
-        }
-        else
-        {
-            if (timeToLive == passiveRandomWalkLength)
-                await AddPeerToPassiveViewAsync(joinedPeer).ConfigureAwait(false);
+        if (IsLocalNode(joinedPeer))
+            return;
 
-            await (activeView.Except([sender, joinedPeer]) is { IsEmpty: false } view
-                   && random.Peek(view) is { } randomActivePeer
-                ? ForwardJoinAsync(randomActivePeer, joinedPeer, timeToLive - 1, LifecycleToken)
-                : AddPeerToActiveViewAsync(joinedPeer, true)).ConfigureAwait(false);
+        if (timeToLive <= 0 || activeView.IsEmpty)
+        {
+            await AddPeerToActiveViewAsync(joinedPeer, highPriority: true).ConfigureAwait(false);
+            return;
         }
+
+        if (timeToLive == passiveRandomWalkLength && !activeView.Remove(sender).Remove(joinedPeer).IsEmpty)
+            await AddPeerToPassiveViewAsync(joinedPeer).ConfigureAwait(false);
+
+        while (activeView.Remove(sender).Remove(joinedPeer) is { IsEmpty: false } view)
+        {
+            var randomActivePeer = random.Peek(view);
+            try
+            {
+                await ForwardJoinAsync(randomActivePeer, joinedPeer, timeToLive - 1, LifecycleToken).ConfigureAwait(false);
+                return;
+            }
+            catch (OperationCanceledException e) when (e.CancellationToken == LifecycleToken)
+            {
+                return;
+            }
+            catch (Exception e)
+            {
+                OnError(randomActivePeer, e);
+                await ProcessDisconnectAsync(randomActivePeer, isAlive: false).ConfigureAwait(false);
+            }
+        }
+
+        await AddPeerToActiveViewAsync(joinedPeer, highPriority: true).ConfigureAwait(false);
     }
 }

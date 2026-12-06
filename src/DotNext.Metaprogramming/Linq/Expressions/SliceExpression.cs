@@ -1,4 +1,4 @@
-﻿using System.Diagnostics.CodeAnalysis;
+using System.Diagnostics.CodeAnalysis;
 using System.Linq.Expressions;
 using System.Reflection;
 using Debug = System.Diagnostics.Debug;
@@ -27,9 +27,9 @@ public sealed class SliceExpression : CustomExpression
         ArgumentNullException.ThrowIfNull(collection);
         ArgumentNullException.ThrowIfNull(range);
         if (range.Type != typeof(Range))
-            throw new ArgumentException(ExceptionMessages.TypeExpected<Range>(), nameof(range));
+            throw new ArgumentException(ExceptionMessages.ExpressionTypeExpected<Range>(), nameof(range));
         var resolved = false;
-        if (collection.Type.IsSZArray)
+        if (collection.Type.IsSZArray && !collection.Type.GetElementType()!.IsPointer)
         {
             slice = null;
             count = null;
@@ -43,25 +43,33 @@ public sealed class SliceExpression : CustomExpression
         }
         else
         {
-            foreach (var slice in GetSliceMethods(collection.Type))
+            MethodInfo? intSlice = null;
+            var intType = typeof(int);
+            foreach (var candidate in GetSliceMethods(collection.Type))
             {
-                var parameters = slice.GetParameters();
-                if (parameters.LongLength == 1L && parameters[0].ParameterType == typeof(Range))
+                if (candidate.IsGenericMethodDefinition)
+                    continue;
+
+                var parameters = candidate.GetParameters();
+                if (parameters.Length is 1 && parameters[0].ParameterType == typeof(Range))
                 {
                     count = null;
-                    this.slice = slice;
+                    slice = candidate;
                     resolved = true;
                     break;
                 }
 
-                var intType = typeof(int);
-                if (parameters.LongLength == 2L && parameters[0].ParameterType == intType && parameters[1].ParameterType == intType)
+                if (parameters.Length is 2 && parameters[0].ParameterType == intType && parameters[1].ParameterType == intType && intSlice is null)
                 {
-                    count = CollectionAccessExpression.GetCountProperty(collection.Type) ?? throw new ArgumentException(ExceptionMessages.CollectionExpected(collection.Type), nameof(collection));
-                    this.slice = slice;
-                    resolved = true;
-                    break;
+                    intSlice = candidate;
                 }
+            }
+
+            if (!resolved && intSlice is not null && CollectionAccessExpression.GetCountProperty(collection.Type) is { } countProperty)
+            {
+                count = countProperty;
+                slice = intSlice;
+                resolved = true;
             }
         }
 
@@ -70,19 +78,13 @@ public sealed class SliceExpression : CustomExpression
     }
 
     private static IEnumerable<MethodInfo> GetSliceMethods(Type collection)
-    {
-        foreach (var lookup in collection.GetBaseTypes(includeTopLevel: true, includeInterfaces: collection.IsInterface))
-        {
-            foreach (var member in lookup.FindMembers(MemberTypes.Method, BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly, Type.FilterName, "Slice"))
-            {
-                if (member is MethodInfo method)
-                    yield return method;
-            }
-        }
-    }
+        => from lookup in collection.GetBaseTypes(includeTopLevel: true, includeInterfaces: collection.IsInterface)
+            from method in lookup.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
+            where method.Name is "Slice"
+            select method;
 
     /// <summary>
-    /// Gets result type of asynchronous operation.
+    /// Gets the type of the slice result.
     /// </summary>
     public override Type Type => slice?.ReturnType ?? Collection.Type;
 
@@ -99,10 +101,10 @@ public sealed class SliceExpression : CustomExpression
     [DynamicDependency(DynamicallyAccessedMemberTypes.PublicMethods, typeof(RuntimeHelpers))]
     private static MethodCallExpression SubArray(Expression array, Expression range)
     {
-        MethodInfo? subArray = typeof(RuntimeHelpers).GetMethod(nameof(RuntimeHelpers.GetSubArray), 1, [Type.MakeGenericMethodParameter(0).MakeArrayType(), typeof(Range)]);
+        var subArray = typeof(RuntimeHelpers).GetMethod(nameof(RuntimeHelpers.GetSubArray), 1, [Type.MakeGenericMethodParameter(0).MakeArrayType(), typeof(Range)]);
         Debug.Assert(subArray is not null);
         subArray = subArray.MakeGenericMethod(array.Type.GetElementType()!);
-        return Call(subArray, array, range.Reduce());
+        return Call(subArray, array, range);
     }
 
     private static BlockExpression SubCollection(Expression collection, MethodInfo slice, PropertyInfo count, Expression range)
@@ -118,16 +120,28 @@ public sealed class SliceExpression : CustomExpression
     /// <returns>Translated expression.</returns>
     public override Expression Reduce()
     {
-        ParameterExpression? temp = Collection is ParameterExpression ? null : Variable(Collection.Type);
+        Expression temp;
+        ParameterExpression? tempVar;
+        if (slice is null || count is null || Collection is ParameterExpression or ConstantExpression)
+        {
+            temp = Collection;
+            tempVar = null;
+        }
+        else
+        {
+            tempVar = Variable(Collection.Type);
+            temp = tempVar;
+        }
+
         Expression result;
         if (slice is null)
-            result = SubArray(temp ?? Collection, Range);
+            result = SubArray(temp, Range);
         else if (count is null)
-            result = slice.IsStatic ? Call(slice, temp ?? Collection, Range.Reduce()) : Call(temp ?? Collection, slice, Range.Reduce());
+            result = slice.IsStatic ? Call(slice, temp, Range) : Call(temp, slice, Range);
         else
-            result = SubCollection(temp ?? Collection, slice, count, Range);
+            result = SubCollection(temp, slice, count, Range);
 
-        return temp is null ? result : Block(Type, [temp], Assign(temp, Collection), result);
+        return tempVar is null ? result : Block(Type, [tempVar], Assign(tempVar, Collection), result);
     }
 
     /// <summary>

@@ -1,4 +1,4 @@
-﻿namespace DotNext.Collections.Generic;
+namespace DotNext.Collections.Generic;
 
 public sealed class ListTests : Test
 {

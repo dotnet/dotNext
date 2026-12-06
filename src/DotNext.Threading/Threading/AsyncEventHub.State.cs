@@ -36,7 +36,7 @@ partial class AsyncEventHub
             }
             else if (array is null)
             {
-                inlined = GetBitMask(count) - UInt128.One;
+                inlined = UInt128.MaxValue >>> (MaxInlinedSize - count);
             }
             else
             {
@@ -144,9 +144,20 @@ partial class AsyncEventHub
 
         public bool this[int index]
         {
-            readonly get => array is null
-                ? inlined.IsBitSet(index)
-                : array[index];
+            readonly get
+            {
+                bool result;
+                if (array is not null)
+                {
+                    result = (uint)index < (uint)array.Length && array[index];
+                }
+                else
+                {
+                    result = (uint)index < (uint)MaxInlinedSize && inlined.IsBitSet(index);
+                }
+
+                return result;
+            }
 
             set
             {
@@ -177,7 +188,7 @@ partial class AsyncEventHub
                 x = x.TrimLength(y.Length, out var tail);
                 if (tail.IsEmpty)
                 {
-                    x = x.Slice(0, y.Length);
+                    y = y.Slice(0, x.Length);
                 }
                 else
                 {
@@ -298,13 +309,13 @@ partial class AsyncEventHub
 
             if (x.Length > y.Length)
             {
-                x = x.Slice(0, y.Length);
                 rest = x.Slice(y.Length);
+                x = x.Slice(0, y.Length);
             }
             else
             {
-                y = y.Slice(0, x.Length);
                 rest = y.Slice(x.Length);
+                y = y.Slice(0, x.Length);
             }
 
             return x.SequenceEqual(y) && rest.IsZeroed;
@@ -316,7 +327,7 @@ partial class AsyncEventHub
         public readonly override int GetHashCode()
         {
             var hash = new HashCode();
-            hash.AddBytes(ReadOnlySpan);
+            hash.AddBytes(ReadOnlySpan.TrimEnd((byte)0));
             return hash.ToHashCode();
         }
 

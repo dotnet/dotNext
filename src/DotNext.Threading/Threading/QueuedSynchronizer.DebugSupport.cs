@@ -69,7 +69,7 @@ partial class QueuedSynchronizer
             }
             else
             {
-                result = Activity.Current ?? Trace.CorrelationManager.LogicalOperationStack.Peek();
+                result = Activity.Current ?? (Trace.CorrelationManager.LogicalOperationStack is { Count: > 0 } stack ? stack.Peek() : null);
             }
 
             return result;

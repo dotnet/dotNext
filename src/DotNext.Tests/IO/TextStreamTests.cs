@@ -331,4 +331,171 @@ public sealed class TextStreamTests : Test
 
         Equal($"{x} + {y} = {x + y}{Environment.NewLine}", writer.ToString());
     }
+
+    private sealed class ByteSegment : ReadOnlySequenceSegment<byte>
+    {
+        internal ByteSegment(ReadOnlyMemory<byte> memory, ByteSegment previous = null)
+        {
+            Memory = memory;
+            if (previous is not null)
+            {
+                previous.Next = this;
+                RunningIndex = previous.RunningIndex + previous.Memory.Length;
+            }
+        }
+    }
+
+    private static MemoryAllocator<char> ExactAllocator => static len => new(new char[len]);
+
+    [Fact]
+    public static void DecodingSplitMultiByteAcrossLargeSegment()
+    {
+        const string expected = "0123456789abcdef0123456789abcdef😀Привет";
+        var bytes = Encoding.UTF8.GetBytes(expected);
+        // Split inside the 4-byte emoji (bytes 32..36) so the first segment is larger than GetMaxByteCount(bufferSize)
+        var first = new ByteSegment(bytes.AsMemory(0, 33));
+        var second = new ByteSegment(bytes.AsMemory(33), first);
+        var sequence = new ReadOnlySequence<byte>(first, 0, second, second.Memory.Length);
+
+        using var reader = TextReader.Create(sequence, Encoding.UTF8, bufferSize: 4, ExactAllocator);
+        Equal(expected, reader.ReadToEnd());
+        Equal(-1, reader.Peek());
+        Equal(string.Empty, reader.ReadToEnd());
+    }
+
+    [Fact]
+    public static void DecodingIncompleteTrailingBytesAtEof()
+    {
+        byte[] invalidBytes = [(byte)'a', 0xC3];
+        var sequence = new ReadOnlySequence<byte>(invalidBytes);
+
+        using (var reader = TextReader.Create(sequence, Encoding.UTF8, bufferSize: 16, ExactAllocator))
+        {
+            Equal("a\uFFFD", reader.ReadToEnd());
+            Equal(-1, reader.Peek());
+        }
+
+        var strictEncoding = Encoding.GetEncoding("utf-8", EncoderFallback.ExceptionFallback, DecoderFallback.ExceptionFallback);
+        using (var strictReader = TextReader.Create(sequence, strictEncoding, bufferSize: 16, ExactAllocator))
+        {
+            Throws<DecoderFallbackException>(() => strictReader.ReadToEnd());
+        }
+    }
+
+    [Fact]
+    public static void DecodingWithEmptySegments()
+    {
+        var part1 = "Hello, "u8.ToArray();
+        var part2 = "world! 😀"u8.ToArray();
+
+        var s0 = new ByteSegment(ReadOnlyMemory<byte>.Empty);
+        var s1 = new ByteSegment(part1, s0);
+        var s2 = new ByteSegment(ReadOnlyMemory<byte>.Empty, s1);
+        var s3 = new ByteSegment(part2, s2);
+        var s4 = new ByteSegment(ReadOnlyMemory<byte>.Empty, s3);
+
+        var sequence = new ReadOnlySequence<byte>(s0, 0, s4, 0);
+
+        using var reader = TextReader.Create(sequence, Encoding.UTF8, bufferSize: 4, ExactAllocator);
+        Equal("Hello, world! 😀", reader.ReadToEnd());
+    }
+
+    [Fact]
+    public static void DecodingSurrogatePairsWithMinimalBuffers()
+    {
+        const string expected = "😀🎉a😀";
+        var bytes = Encoding.UTF8.GetBytes(expected);
+        var sequence = ToReadOnlySequence<byte>(bytes, chunkSize: 1);
+
+        using (var reader = TextReader.Create(sequence, Encoding.UTF8, bufferSize: 1, ExactAllocator))
+        {
+            var chars = new char[expected.Length];
+            for (var i = 0; i < chars.Length; i++)
+            {
+                var ch = reader.Read();
+                True(ch >= 0);
+                chars[i] = (char)ch;
+            }
+
+            Equal(-1, reader.Read());
+            Equal(expected, new string(chars));
+        }
+
+        // Also test Read(Span<char>) of length 1 and across a segment boundary before a surrogate pair
+        var seg1 = new ByteSegment("a"u8.ToArray());
+        var seg2 = new ByteSegment("😀"u8.ToArray(), seg1);
+        var splitSeq = new ReadOnlySequence<byte>(seg1, 0, seg2, seg2.Memory.Length);
+
+        using (var reader = TextReader.Create(splitSeq, Encoding.UTF8, bufferSize: 4, ExactAllocator))
+        {
+            Span<char> single = stackalloc char[1];
+            Equal(1, reader.Read(single));
+            Equal('a', single[0]);
+
+            Equal(1, reader.Read(single));
+            Equal(expected[0], single[0]);
+
+            Equal(1, reader.Read(single));
+            Equal(expected[1], single[0]);
+
+            Equal(0, reader.Read(single));
+        }
+    }
+
+    [Fact]
+    public static void ReadToEndAfterPeekAndPartialRead()
+    {
+        const string text = "0123456789abcdefghij";
+        var bytes = Encoding.UTF8.GetBytes(text);
+
+        // Sequence fully buffered in internal buffer after Peek()
+        using (var reader = TextReader.Create(new ReadOnlySequence<byte>(bytes), Encoding.UTF8, bufferSize: 64, ExactAllocator))
+        {
+            Equal('0', reader.Peek());
+            Equal(text, reader.ReadToEnd());
+            Equal(-1, reader.Peek());
+            Equal(string.Empty, reader.ReadToEnd());
+        }
+
+        // ReadyToReadChars.Length > remaining sequence.Length
+        using (var reader = TextReader.Create(ToReadOnlySequence<byte>(bytes, chunkSize: 15), Encoding.UTF8, bufferSize: 16, ExactAllocator))
+        {
+            Equal('0', reader.Read());
+            Equal(text[1..], reader.ReadToEnd());
+            Equal(-1, reader.Peek());
+        }
+
+        // Decoded char count > byte count via multi-char DecoderReplacementFallback
+        var expandingEncoding = Encoding.GetEncoding("utf-8", EncoderFallback.ExceptionFallback, new DecoderReplacementFallback("???"));
+        byte[] invalidOnly = [0xFF, 0xFF, 0xFF];
+        using (var reader = TextReader.Create(new ReadOnlySequence<byte>(invalidOnly), expandingEncoding, bufferSize: 4, ExactAllocator))
+        {
+            Equal("?????????", reader.ReadToEnd());
+        }
+    }
+
+    [Theory]
+    [InlineData(2)]
+    [InlineData(3)]
+    [InlineData(8)]
+    public static void ReadLinesAcrossSmallBuffers(int bufferSize)
+    {
+        var nl = Environment.NewLine;
+        var text = string.Concat("first", nl, nl, "second line", nl, "third");
+        var bytes = Encoding.UTF8.GetBytes(text);
+
+        using var reader = TextReader.Create(ToReadOnlySequence<byte>(bytes, chunkSize: 2), Encoding.UTF8, bufferSize, ExactAllocator);
+        Equal("first", reader.ReadLine());
+        Equal(string.Empty, reader.ReadLine());
+        Equal("second line", reader.ReadLine());
+        Equal("third", reader.ReadLine());
+        Null(reader.ReadLine());
+    }
+
+    [Fact]
+    public static void CreateValidatesArgumentsEvenOnEmptySequence()
+    {
+        Throws<ArgumentNullException>(() => TextReader.Create(ReadOnlySequence<byte>.Empty, null!));
+        Throws<ArgumentOutOfRangeException>(() => TextReader.Create(ReadOnlySequence<byte>.Empty, Encoding.UTF8, 0));
+    }
 }

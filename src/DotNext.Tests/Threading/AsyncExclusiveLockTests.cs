@@ -1,4 +1,4 @@
-﻿using static System.Threading.Timeout;
+using static System.Threading.Timeout;
 
 using System.Diagnostics;
 
@@ -276,5 +276,65 @@ public sealed partial class AsyncExclusiveLockTests : Test
             TestToken);
         
         True(l.TryAcquire(TimeSpan.Zero, TestToken));
+    }
+
+    [Fact]
+    public static async Task GracefulShutdownWithCanceledWaiter()
+    {
+        using var l = new AsyncExclusiveLock();
+        True(l.TryAcquire());
+
+        using var cts = new CancellationTokenSource();
+        var canceled = l.AcquireAsync(cts.Token);
+        await cts.CancelAsync();
+        True(canceled.IsCanceled);
+
+        var disposeTask = l.DisposeAsync();
+        False(disposeTask.IsCompleted);
+
+        l.Release();
+        False(disposeTask.IsCompleted);
+
+        await ThrowsAnyAsync<OperationCanceledException>(canceled.AsTask);
+        await disposeTask.AsTask().WaitAsync(DefaultTimeout, TestToken);
+    }
+
+    [Fact]
+    public static void FailedTryAcquireFromAnotherThreadDoesNotClearOwner()
+    {
+        using var l = new AsyncExclusiveLock();
+        True(l.TryAcquire(TimeSpan.Zero, TestToken));
+
+        SpinWait(Task.Run(() => False(l.TryAcquire(TimeSpan.Zero, TestToken)), TestToken), TestToken);
+
+        Throws<LockRecursionException>(() => l.TryAcquire(TimeSpan.Zero, TestToken));
+        l.Release();
+    }
+
+    [Fact]
+    public static async Task TrackSuspendedCallersWithoutActivityOrCallerInfo()
+    {
+        using var l = new AsyncExclusiveLock();
+        l.TrackSuspendedCallers();
+        True(l.TryAcquire());
+
+        var previousActivity = Activity.Current;
+        Activity.Current = null;
+        ValueTask suspended;
+        try
+        {
+            suspended = l.AcquireAsync(TestToken);
+        }
+        finally
+        {
+            Activity.Current = previousActivity;
+        }
+
+        False(suspended.IsCompleted);
+        Null(Single(l.GetSuspendedCallers()));
+
+        l.Release();
+        await suspended;
+        l.Release();
     }
 }

@@ -1,4 +1,4 @@
-﻿namespace DotNext.Net.Cluster.Consensus.Raft.Http;
+namespace DotNext.Net.Cluster.Consensus.Raft.Http;
 
 /// <summary>
 /// Represents configuration of request journal used to avoid duplicate one-way messages.

@@ -1,4 +1,5 @@
 using System.Buffers;
+using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
@@ -67,7 +68,7 @@ public readonly partial struct Pointer<T> :
     /// Determines whether this pointer is aligned
     /// to the size of <typeparamref name="T"/>.
     /// </summary>
-    public bool IsAligned => Address % Unsafe.AlignOf<T>() is 0;
+    public bool IsAligned => UnsignedAddress % (uint)Unsafe.AlignOf<T>() is 0;
 
     /// <summary>
     /// Gets a value indicating that the pointer represents stack-allocated memory.
@@ -108,7 +109,13 @@ public readonly partial struct Pointer<T> :
     /// </summary>
     /// <param name="length">The number of elements located in the unmanaged memory identified by this pointer.</param>
     /// <returns><see cref="Span{T}"/> representing elements in the unmanaged memory.</returns>
-    public unsafe Span<T> AsSpan(int length) => IsNull ? [] : new(value, length);
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="length"/> is negative.</exception>
+    public unsafe Span<T> AsSpan(int length)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(length);
+
+        return IsNull ? [] : new(value, length);
+    }
 
     /// <summary>
     /// Converts this pointer into span of bytes.
@@ -170,19 +177,7 @@ public readonly partial struct Pointer<T> :
         if (IsNull)
             NullPointerException.Throw();
 
-        var pointer = value;
-        if (sizeof(T) is sizeof(byte))
-        {
-            NativeMemory.Clear(pointer, count);
-        }
-        else
-        {
-            for (int len; count > 0; count -= (uint)len, pointer += len)
-            {
-                len = int.CreateSaturating(count);
-                new Span<T>(pointer, len).Clear();
-            }
-        }
+        NativeMemory.Clear(value, checked(count * (uint)sizeof(T)));
     }
 
     /// <summary>
@@ -198,10 +193,10 @@ public readonly partial struct Pointer<T> :
     }
 
     /// <summary>
-    /// Copies a block of memory identifier by this pointer to the specified location.
+    /// Copies a block of memory identified by this pointer to the specified location.
     /// </summary>
     /// <param name="destination">The destination memory block.</param>
-    /// <exception cref="ArgumentNullException">Destination pointer is zero.</exception>
+    /// <exception cref="NullPointerException">This pointer is equal to zero.</exception>
     public unsafe void CopyTo(Span<T> destination)
     {
         if (IsNull)
@@ -225,24 +220,18 @@ public readonly partial struct Pointer<T> :
 
         ArgumentNullException.ThrowIfNull(destination.value, nameof(destination));
 
-        if (sizeof(T) is sizeof(byte))
-        {
-            NativeMemory.Copy(value, destination.value, count);
-        }
-        else
-        {
-            Unsafe.Copy(in *value, out *destination.value, count);
-        }
+        NativeMemory.Copy(value, destination.value, checked(count * (uint)sizeof(T)));
     }
 
     /// <summary>
     /// Copies the block of memory referenced by this pointer
-    /// into managed heap as array of bytes.
+    /// into managed heap as an array of bytes.
     /// </summary>
     /// <param name="length">Number of elements to copy.</param>
+    /// <param name="pinned">Specifies whether the allocated array must be pinned.</param>
     /// <returns>A copy of memory block in the form of byte array.</returns>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="length"/> is negative.</exception>
-    public unsafe byte[] ToByteArray(int length)
+    public unsafe byte[] ToByteArray(int length, bool pinned = false)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(length);
 
@@ -254,7 +243,7 @@ public readonly partial struct Pointer<T> :
         else
         {
             length = checked(sizeof(T) * length);
-            result = GC.AllocateUninitializedArray<byte>(length, pinned: true);
+            result = GC.AllocateUninitializedArray<byte>(length, pinned);
 
             Unsafe.Copy(in Unsafe.AsRef<byte>(value), out MemoryMarshal.GetArrayDataReference(result), (nuint)length);
         }
@@ -264,12 +253,13 @@ public readonly partial struct Pointer<T> :
 
     /// <summary>
     /// Copies the block of memory referenced by this pointer
-    /// into managed heap as a pinned array.
+    /// into managed heap as an array.
     /// </summary>
     /// <param name="length">The length of the memory block to be copied.</param>
+    /// <param name="pinned">Specifies whether the allocated array must be pinned.</param>
     /// <returns>The array containing elements from the memory block referenced by this pointer.</returns>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="length"/> is negative.</exception>
-    public unsafe T[] ToArray(int length)
+    public unsafe T[] ToArray(int length, bool pinned = false)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(length);
 
@@ -281,7 +271,7 @@ public readonly partial struct Pointer<T> :
         }
         else
         {
-            result = GC.AllocateUninitializedArray<T>(length, pinned: true);
+            result = GC.AllocateUninitializedArray<T>(length, pinned);
             Unsafe.Copy(in value[0], out MemoryMarshal.GetArrayDataReference(result), (nuint)length);
         }
 
@@ -295,6 +285,13 @@ public readonly partial struct Pointer<T> :
     {
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         get => (nint)value;
+    }
+
+    [DebuggerBrowsable(DebuggerBrowsableState.Never)]
+    private unsafe nuint UnsignedAddress
+    {
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        get => (nuint)value;
     }
 
     /// <summary>
@@ -400,14 +397,14 @@ public readonly partial struct Pointer<T> :
     [CLSCompliant(false)]
     public unsafe int BitwiseCompare(Pointer<T> other, nuint count)
     {
-        if (value == other.value)
-            return 0;
         if (IsNull)
             NullPointerException.Throw();
 
         ArgumentNullException.ThrowIfNull(other.value, nameof(other));
 
-        return NativeMemory.Compare(value, other, checked(count * (uint)sizeof(T)));
+        return value == other.value
+            ? 0
+            : NativeMemory.Compare(value, other, checked(count * (uint)sizeof(T)));
     }
 
     /// <inheritdoc/>
@@ -418,8 +415,15 @@ public readonly partial struct Pointer<T> :
     /// </summary>
     /// <param name="length">The number of elements in the memory.</param>
     /// <returns>The instance of memory owner.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="length"/> is negative.</exception>
     public unsafe IMemoryOwner<T> ToMemoryOwner(int length)
-        => IsNull || length is 0 ? Buffers.UnmanagedMemory<T>.Empty() : new Buffers.UnmanagedMemory<T>(value, length);
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(length);
+
+        return IsNull || length is 0
+            ? Buffers.UnmanagedMemory<T>.Empty()
+            : new Buffers.UnmanagedMemory<T>(value, length);
+    }
 
     /// <inheritdoc/>
     bool IEquatable<Pointer<T>>.Equals(Pointer<T> other) => Equals(other);
@@ -436,7 +440,7 @@ public readonly partial struct Pointer<T> :
 
     /// <inheritdoc />
     int IComparable<Pointer<T>>.CompareTo(Pointer<T> other)
-        => Address.CompareTo(other.Address);
+        => UnsignedAddress.CompareTo(other.UnsignedAddress);
 
     /// <summary>
     /// Determines whether the value stored in the memory identified by this pointer is equal to the given value.
@@ -467,23 +471,24 @@ public readonly partial struct Pointer<T> :
     public override unsafe bool Equals([NotNullWhen(true)] object? other) => other switch
     {
         Pointer<T> ptr => Equals(ptr),
+        IPointer ptr => Address == ptr.Address,
         Pointer ptr => value == Pointer.Unbox(ptr),
-        nint address => (nint)value == address,
-        nuint address => (nuint)value == address,
+        nint address => Address == address,
+        nuint address => UnsignedAddress == address,
         _ => false
     };
 
     /// <inheritdoc />
     string IFormattable.ToString(string? format, IFormatProvider? provider)
-        => Address.ToString(format, provider);
+        => UnsignedAddress.ToString(format is null or [] ? "X" : format, provider);
 
     /// <inheritdoc />
     bool ISpanFormattable.TryFormat(Span<char> destination, out int charsWritten, ReadOnlySpan<char> format, IFormatProvider? provider)
-        => Address.TryFormat(destination, out charsWritten, format, provider);
+        => UnsignedAddress.TryFormat(destination, out charsWritten, format.IsEmpty ? "X" : format, provider);
 
     /// <summary>
     /// Returns hexadecimal address represented by this pointer.
     /// </summary>
     /// <returns>The hexadecimal value of this pointer.</returns>
-    public override string ToString() => Address.ToString("X");
+    public override string ToString() => UnsignedAddress.ToString("X");
 }

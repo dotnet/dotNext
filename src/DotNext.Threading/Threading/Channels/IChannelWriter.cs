@@ -1,4 +1,4 @@
-﻿using System.Diagnostics;
+using System.Diagnostics;
 
 namespace DotNext.Threading.Channels;
 
@@ -11,7 +11,11 @@ internal interface IChannelWriter<in T> : IChannel
     private protected static void SetTags(ref TagList tags)
         => tags.Add(InputTypeMeterAttribute, typeof(T).Name);
 
-    void MessageReady();
+    bool IsCompleted { get; }
+
+    bool TryBeginWrite();
+
+    void EndWrite(bool committed);
 
     ValueTask SerializeAsync(T input, Partition output, CancellationToken token);
 

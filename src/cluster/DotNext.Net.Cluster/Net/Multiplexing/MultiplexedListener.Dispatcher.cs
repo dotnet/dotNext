@@ -28,7 +28,7 @@ partial class MultiplexedListener
     private async Task DispatchAsync(Socket socket)
     {
         var writeSignal = new AsyncAutoResetEvent(initialState: false);
-        var receiveBuffer = allocator(receiveBufferCapacity);
+        var receiveBuffer = allocator.AllocateAtLeast(receiveBufferCapacity);
         var framingBuffer = new PoolingBufferWriter<byte>(allocator) { Capacity = flushThreshold };
         var input = new InputMultiplexer<MultiplexedListener>
         {

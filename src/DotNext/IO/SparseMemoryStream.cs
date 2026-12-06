@@ -29,20 +29,26 @@ internal sealed class SparseMemoryStream(SparseBufferWriter writer) : ReadOnlySt
 
     public override int Read(Span<byte> output)
     {
-        if (output.IsEmpty || current is null)
+        if (output.IsEmpty)
             return 0;
 
-        var currentBlock = current.WrittenMemory.Span;
-        var writtenCount = currentBlock.Slice(offset) >>> output;
-        offset += writtenCount;
-        position += writtenCount;
-        if (offset == currentBlock.Length)
+        while (current is not null)
         {
-            offset = 0;
-            current = current.Next;
+            var currentBlock = current.WrittenMemory.Span;
+            var writtenCount = currentBlock.Slice(offset) >>> output;
+            offset += writtenCount;
+            position += writtenCount;
+            if (offset == currentBlock.Length)
+            {
+                offset = 0;
+                current = current.Next;
+            }
+
+            if (writtenCount > 0)
+                return writtenCount;
         }
 
-        return writtenCount;
+        return 0;
     }
 
     public override void CopyTo(Stream destination, int bufferSize)

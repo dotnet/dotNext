@@ -171,4 +171,7 @@ public class AdvancedHelpersTests : Test
     }
 }
 
-file sealed class TestDisposable : Disposable;
+file sealed class TestDisposable : Disposable
+{
+    ~TestDisposable() => Dispose(disposing: false);
+}
