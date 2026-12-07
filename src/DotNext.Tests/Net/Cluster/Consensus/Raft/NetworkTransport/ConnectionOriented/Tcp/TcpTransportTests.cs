@@ -543,4 +543,96 @@ public sealed partial class TcpTransportTests : TransportTestSuite
 
         return result;
     }
+
+    [Fact]
+    public static async Task WeakReadBarrierWaitsForApply()
+    {
+        using var inner = new ConsensusOnlyState();
+        IPersistentState persistentState = inner;
+        await persistentState.UpdateTermAsync(1L, resetLastVote: false, TestToken);
+        var index = await persistentState.AppendAsync(new EmptyLogEntry { Term = 1L }, TestToken);
+        await inner.CommitAsync(index, TestToken);
+
+        var applyGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var auditTrail = new DelayedApplyPersistentState(inner, applyGate);
+
+        await using var host = new RaftCluster(CreateConfiguration(Host1Port, coldStart: true)) { AuditTrail = auditTrail };
+        await host.StartAsync(TestToken);
+
+        var barrierTask = host.ApplyReadBarrierAsync(ReadBarrierType.Weak, TestToken);
+        False(barrierTask.IsCompleted);
+
+        applyGate.SetResult();
+        await barrierTask;
+
+        // Subsequent weak barrier completes immediately once applied
+        var secondBarrierTask = host.ApplyReadBarrierAsync(ReadBarrierType.Weak, TestToken);
+        True(secondBarrierTask.IsCompletedSuccessfully);
+        await secondBarrierTask;
+
+        await host.StopAsync(TestToken);
+    }
+}
+
+file sealed class DelayedApplyPersistentState(IPersistentState inner, TaskCompletionSource applyGate) : IPersistentState
+{
+    public bool IsVotedFor(in ClusterMemberId id) => inner.IsVotedFor(in id);
+
+    public long Term => inner.Term;
+
+    public ValueTask<long> IncrementTermAsync(ClusterMemberId member, CancellationToken token)
+        => inner.IncrementTermAsync(member, token);
+
+    public ValueTask UpdateTermAsync(long term, bool resetLastVote, CancellationToken token)
+        => inner.UpdateTermAsync(term, resetLastVote, token);
+
+    public ValueTask UpdateVotedForAsync(ClusterMemberId member, CancellationToken token)
+        => inner.UpdateVotedForAsync(member, token);
+
+    public IClusterConfigurationStorage ConfigurationStorage
+    {
+        get => inner.ConfigurationStorage;
+        set => inner.ConfigurationStorage = value;
+    }
+
+    public long LastCommittedEntryIndex => inner.LastCommittedEntryIndex;
+
+    public long LastEntryIndex => inner.LastEntryIndex;
+
+    public ValueTask WaitForApplyAsync(long index, CancellationToken token)
+        => applyGate.Task.IsCompletedSuccessfully
+            ? inner.WaitForApplyAsync(index, token)
+            : new(WaitCoreAsync(index, token));
+
+    private async Task WaitCoreAsync(long index, CancellationToken token)
+    {
+        await applyGate.Task.WaitAsync(token).ConfigureAwait(false);
+        await inner.WaitForApplyAsync(index, token).ConfigureAwait(false);
+    }
+
+    public ValueTask WaitForApplyAsync(CancellationToken token)
+        => applyGate.Task.IsCompletedSuccessfully
+            ? inner.WaitForApplyAsync(token)
+            : new(applyGate.Task.WaitAsync(token));
+
+    public ValueTask<long> CommitAsync(long endIndex, CancellationToken token)
+        => inner.CommitAsync(endIndex, token);
+
+    public Task InitializeAsync(CancellationToken token)
+        => inner.InitializeAsync(token);
+
+    public ValueTask<TResult> ReadAsync<TResult>(IO.Log.ILogEntryConsumer<IRaftLogEntry, TResult> reader, long startIndex, long endIndex, CancellationToken token)
+        => inner.ReadAsync(reader, startIndex, endIndex, token);
+
+    public ValueTask AppendAsync<TEntryImpl>(IO.Log.ILogEntryProducer<TEntryImpl> entries, long startIndex, bool skipCommitted, CancellationToken token)
+        where TEntryImpl : IRaftLogEntry
+        => inner.AppendAsync(entries, startIndex, skipCommitted, token);
+
+    public ValueTask AppendAsync<TEntryImpl>(TEntryImpl entry, long startIndex, CancellationToken token)
+        where TEntryImpl : IRaftLogEntry
+        => inner.AppendAsync(entry, startIndex, token);
+
+    public ValueTask<long> AppendAsync<TEntryImpl>(TEntryImpl entry, CancellationToken token)
+        where TEntryImpl : IRaftLogEntry
+        => inner.AppendAsync(entry, token);
 }

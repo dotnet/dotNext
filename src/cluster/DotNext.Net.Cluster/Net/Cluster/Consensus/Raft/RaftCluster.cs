@@ -1018,11 +1018,6 @@ public abstract partial class RaftCluster<TMember> : Disposable, IUnresponsiveCl
                 {
                     case ReadBarrierType.Weak:
                         commitIndex = leaderState.WriteBarrier;
-
-                        // fast path
-                        if (commitIndex <= AuditTrail.LastCommittedEntryIndex)
-                            return;
-                        
                         break;
                     case ReadBarrierType.Strong:
                         commitIndex = AuditTrail.LastEntryIndex;
