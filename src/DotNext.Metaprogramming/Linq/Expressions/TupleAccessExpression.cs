@@ -34,8 +34,7 @@ public sealed class TupleAccessExpression : CustomExpression
         if (!tupleType.IsValueTuple)
             throw new ArgumentException(ExceptionMessages.ValueTupleExpected(tupleType), nameof(tuple));
 
-        var restCount = index / ValueTupleBuilder.MaxTupleSize;
-        var elementIndex = index % ValueTupleBuilder.MaxTupleSize;
+        var (restCount, elementIndex) = int.DivRem(index, ValueTupleBuilder.MaxTupleSize);
         const BindingFlags fieldFlags = BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly;
 
         if (restCount > 0)
