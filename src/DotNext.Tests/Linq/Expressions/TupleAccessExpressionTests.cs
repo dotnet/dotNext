@@ -14,17 +14,16 @@ public sealed class TupleAccessExpressionTests : Test
         Equal(typeof(int), first.Type);
         Equal(0, first.Index);
         Same(param, first.Tuple);
-        Equal(nameof(ValueTuple<>.Item1), first.ElementField.Name);
         True(first.CanReduce);
-        IsAssignableFrom<MemberExpression>(first.Reduce());
+        Equal(nameof(ValueTuple<>.Item1), first.Reduce().Member.Name);
 
         var second = new TupleAccessExpression(param, 1);
         Equal(typeof(string), second.Type);
-        Equal(nameof(ValueTuple<,>.Item2), second.ElementField.Name);
+        Equal(nameof(ValueTuple<,>.Item2), second.Reduce().Member.Name);
 
         var third = new TupleAccessExpression(param, 2);
         Equal(typeof(double), third.Type);
-        Equal(nameof(ValueTuple<,,>.Item3), third.ElementField.Name);
+        Equal(nameof(ValueTuple<,,>.Item3), third.Reduce().Member.Name);
 
         var lambda = Expression.Lambda<Func<(int, string, double), string>>(second, param).Compile();
         Equal("hello", lambda((42, "hello", 3.14)));
@@ -37,8 +36,7 @@ public sealed class TupleAccessExpressionTests : Test
         var seventh = new TupleAccessExpression(param, 6);
 
         Equal(typeof(string), seventh.Type);
-        Equal(nameof(ValueTuple<,,,,,,>.Item7), seventh.ElementField.Name);
-        IsAssignableFrom<MemberExpression>(seventh.Reduce());
+        Equal(nameof(ValueTuple<,,,,,,>.Item7), seventh.Reduce().Member.Name);
 
         var lambda = Expression.Lambda<Func<(int, int, int, int, int, int, string), string>>(seventh, param).Compile();
         Equal("seventh", lambda((1, 2, 3, 4, 5, 6, "seventh")));
@@ -52,18 +50,16 @@ public sealed class TupleAccessExpressionTests : Test
 
         var eighth = new TupleAccessExpression(param, 7);
         Equal(typeof(int), eighth.Type);
-        Equal(nameof(ValueTuple<>.Item1), eighth.ElementField.Name);
-        IsAssignableFrom<MemberExpression>(eighth.Reduce());
+        Equal(nameof(ValueTuple<>.Item1), eighth.Reduce().Member.Name);
 
         var fifteenth = new TupleAccessExpression(param, 14);
         Equal(typeof(int), fifteenth.Type);
-        Equal(nameof(ValueTuple<>.Item1), fifteenth.ElementField.Name);
-        IsAssignableFrom<MemberExpression>(fifteenth.Reduce());
+        Equal(nameof(ValueTuple<>.Item1), fifteenth.Reduce().Member.Name);
 
         // Access directly on TupleExpression (rvalue)
         var rvalueAccess = new TupleAccessExpression(tuple, 13);
         Equal(typeof(int), rvalueAccess.Type);
-        Equal(nameof(ValueTuple<,,,,,,>.Item7), rvalueAccess.ElementField.Name);
+        Equal(nameof(ValueTuple<,,,,,,>.Item7), rvalueAccess.Reduce().Member.Name);
         var rvalueLambda = Expression.Lambda<Func<int>>(rvalueAccess).Compile();
         Equal(14, rvalueLambda());
 
@@ -74,13 +70,10 @@ public sealed class TupleAccessExpressionTests : Test
     [Fact]
     public static void AssignTupleFieldThroughReducedExpression()
     {
-        var param = Expression.Parameter(typeof((int, int, int, int, int, int, int, string)));
-        var access = new TupleAccessExpression(param, 7);
-
         var lambda = CodeGenerator.Lambda<Func<(int, int, int, int, int, int, int, string), string>>((ctx, _) =>
         {
             var local = CodeGenerator.DeclareVariable("t", ctx[0]);
-            var field = (MemberExpression)new TupleAccessExpression(local, 7).Reduce();
+            var field = new TupleAccessExpression(local, 7).Reduce();
             CodeGenerator.Assign(field, "updated".Quoted);
             CodeGenerator.Return(new TupleAccessExpression(local, 7));
         }).Compile();

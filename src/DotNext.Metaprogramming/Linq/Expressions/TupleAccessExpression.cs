@@ -14,6 +14,7 @@ using static Reflection.ValueTupleType;
 /// <seealso cref="ValueTuple"/>
 public sealed class TupleAccessExpression : CustomExpression
 {
+    private readonly FieldInfo elementField;
     private readonly FieldInfo[]? restFields;
 
     /// <summary>
@@ -53,7 +54,7 @@ public sealed class TupleAccessExpression : CustomExpression
             }
         }
 
-        ElementField = tupleType.GetField(GetItemFieldName(elementIndex), fieldFlags) ?? throw new ArgumentOutOfRangeException(nameof(index));
+        elementField = tupleType.GetField(GetItemFieldName(elementIndex), fieldFlags) ?? throw new ArgumentOutOfRangeException(nameof(index));
         Tuple = tuple;
         Index = index;
 
@@ -81,14 +82,9 @@ public sealed class TupleAccessExpression : CustomExpression
     public int Index { get; }
 
     /// <summary>
-    /// Gets the field representing the tuple element.
-    /// </summary>
-    public FieldInfo ElementField { get; }
-
-    /// <summary>
     /// Gets the type of the tuple element.
     /// </summary>
-    public override Type Type => ElementField.FieldType;
+    public override Type Type => elementField.FieldType;
 
     /// <summary>
     /// Creates a new expression that is like this one, but using the supplied tuple expression.
@@ -108,16 +104,19 @@ public sealed class TupleAccessExpression : CustomExpression
     /// <returns>Translated expression representing the tuple field access.</returns>
     public override MemberExpression Reduce()
     {
-        var result = Field(Tuple, restFields?[0] ?? ElementField);
-        if (restFields is not null)
+        Expression result;
+        if (restFields is null)
         {
+            result = Tuple;
+        }
+        else
+        {
+            result = Field(Tuple, restFields[0]);
             for (var i = 1; i < restFields.Length; i++)
                 result = Field(result, restFields[i]);
-
-            result = Field(result, ElementField);
         }
 
-        return result;
+        return Field(result, elementField);
     }
 
     /// <summary>
