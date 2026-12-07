@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
@@ -11,7 +12,7 @@ using Diagnostics;
 /// Represents client side of a lease in a distributed environment.
 /// </summary>
 /// <seealso cref="LeaseProvider{TMetadata}"/>
-public abstract class LeaseConsumer : Disposable, IAsyncDisposable
+public abstract partial class LeaseConsumer : Disposable, IAsyncDisposable
 {
     private readonly double clockDriftBound;
     private readonly TimeProvider provider;
@@ -102,7 +103,11 @@ public abstract class LeaseConsumer : Disposable, IAsyncDisposable
     /// Gets lease expiration timeout.
     /// </summary>
     public ref readonly Timeout Expiration => ref timeout;
-    
+
+    private TimeSpan RenewalPause => Expiration.TryGetRemainingTime(provider, out var remainingTime)
+        ? remainingTime / 2
+        : TimeSpan.Zero;
+
     /// <summary>
     /// Gets the lease version.
     /// </summary>
@@ -212,24 +217,16 @@ public abstract class LeaseConsumer : Disposable, IAsyncDisposable
     /// <exception cref="ObjectDisposedException">The consumer is disposed.</exception>
     /// <exception cref="OperationCanceledException">The operation has been canceled.</exception>
     /// <exception cref="TimeoutException">The lease has been expired.</exception>
-    /// <exception cref="AggregateException"><see cref="TryRenewAsync"/> throws an exception, and it is combined with the exception from <paramref name="worker"/>.</exception>
+    /// <exception cref="AggregateException"><see cref="TryRenewAsync(CancellationToken)"/> throws an exception, and it is combined with the exception from <paramref name="worker"/>.</exception>
     public async Task<TResult> ExecuteAsync<TResult>(Func<CancellationToken, Task<TResult>> worker, CancellationToken token = default)
     {
         ArgumentNullException.ThrowIfNull(worker);
 
         var exception = default(Exception?);
         var task = Fork(worker, out var cts, out var leaseToken, token);
-        var timerToken = task.AsCancellationToken();
         try
         {
-            do
-            {
-                var delay = Expiration.TryGetRemainingTime(provider, out var remainingTime)
-                    ? remainingTime / 2
-                    : TimeSpan.Zero;
-
-                await Task.Delay(delay, provider, timerToken).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
-            } while (!task.IsCompleted && await TryRenewAsync(token).ConfigureAwait(false));
+            await WaitAndRenewAsync(task, token).ConfigureAwait(false);
         }
         catch (Exception e)
         {
@@ -240,26 +237,100 @@ public abstract class LeaseConsumer : Disposable, IAsyncDisposable
             cts?.Cancel(throwOnFirstException: false);
         }
 
+        return await WaitAndUnwrapWorkerAsync(task, exception, cts, leaseToken).ConfigureAwait(false);
+    }
+
+    private ValueTask WaitAndRenewAsync(Task task, CancellationToken token) => task.IsCompleted
+        ? ValueTask.CompletedTask
+        : ReferenceEquals(provider, TimeProvider.System)
+            ? WaitAndRenewAsync(DelayCompletionSource.CreateLinkedCompletionSource(task), token)
+            : WaitAndRenewAsync(task.AsCancellationToken(), token);
+
+    private async ValueTask WaitAndRenewAsync(DelayCompletionSource delaySource, CancellationToken token)
+    {
+        Debug.Assert(ReferenceEquals(provider, TimeProvider.System));
+
+        do
+        {
+            if (await delaySource.CreateTask(RenewalPause, CancellationToken.None).ConfigureAwait(false))
+                break;
+        } while (await TryRenewAsync(token).ConfigureAwait(false));
+    }
+
+    private async ValueTask WaitAndRenewAsync(CancellationToken timerToken, CancellationToken token)
+    {
+        Debug.Assert(!ReferenceEquals(provider, TimeProvider.System));
+
+        do
+        {
+            await Task.Delay(RenewalPause, provider, timerToken).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        } while (await TryRenewAsync(token).ConfigureAwait(false));
+    }
+
+    /// <summary>
+    /// Executes the specified long-running operation that is protected by the lease lifetime
+    /// and allows the worker to trigger immediate lease renewals via <see cref="LeaseContext"/>.
+    /// </summary>
+    /// <remarks>
+    /// During execution, the lease is renewed automatically. On return, this method guarantees that the execution
+    /// of <paramref name="worker"/> is completed.
+    /// </remarks>
+    /// <param name="worker">The function to be executed in the background.</param>
+    /// <param name="token">The token that can be used to cancel the operation.</param>
+    /// <typeparam name="TResult">The type of the result.</typeparam>
+    /// <returns>The value returned by <paramref name="worker"/>.</returns>
+    /// <exception cref="ObjectDisposedException">The consumer is disposed.</exception>
+    /// <exception cref="OperationCanceledException">The operation has been canceled.</exception>
+    /// <exception cref="TimeoutException">The lease has been expired.</exception>
+    /// <exception cref="AggregateException"><see cref="TryRenewAsync"/> throws an exception, and it is combined with the exception from <paramref name="worker"/>.</exception>
+    public async Task<TResult> ExecuteAsync<TResult>(Func<LeaseContext, CancellationToken, Task<TResult>> worker, CancellationToken token = default)
+    {
+        ArgumentNullException.ThrowIfNull(worker);
+
+        var exception = default(Exception?);
+        var context = new LeaseContext();
+        var task = Fork(worker, context, out var cts, out var leaseToken, token);
         try
         {
-            return await task.ConfigureAwait(false);
+            await RenewAsync(context, task.AsCancellationToken(), token).ConfigureAwait(false);
         }
-        catch (Exception e) when (exception is not null)
+        catch (Exception e)
         {
-            throw new AggregateException(exception, e);
-        }
-        catch (OperationCanceledException e) when (e.CancellationToken == leaseToken ||
-                                                   e.CancellationToken == cts?.Token && cts.CancellationOrigin == leaseToken)
-        {
-            throw new TimeoutException(ExceptionMessages.LeaseExpired, e);
-        }
-        catch (OperationCanceledException e) when (cts is not null)
-        {
-            throw new OperationCanceledException(e.Message, e, cts.CancellationOrigin);
+            exception = e;
         }
         finally
         {
-            cts?.Dispose();
+            cts?.Cancel(throwOnFirstException: false);
+            context.Cancel(cts?.Token ?? leaseToken);
+        }
+
+        return await WaitAndUnwrapWorkerAsync(task, exception, cts, leaseToken).ConfigureAwait(false);
+    }
+
+    private async ValueTask RenewAsync(LeaseContext context, CancellationToken timerToken, CancellationToken token)
+    {
+        while (!timerToken.IsCancellationRequested)
+        {
+            if (context.BeginWait(timerToken, out var delayToken))
+            {
+                try
+                {
+                    await Task.Delay(RenewalPause, provider, delayToken).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+                }
+                finally
+                {
+                    context.EndWait();
+                }
+
+                if (timerToken.IsCancellationRequested)
+                    break;
+            }
+
+            context.BeginRenewal();
+            if (!await TryRenewAsync(token).ConfigureAwait(false))
+                break;
+
+            context.EndRenewal();
         }
     }
 
@@ -269,6 +340,15 @@ public abstract class LeaseConsumer : Disposable, IAsyncDisposable
     {
         cts = CancellationToken.Combine(ref token, leaseToken = Token);
         return token.IsCancellationRequested ? Task.FromCanceled<TResult>(token) : Task.Run(worker, token);
+    }
+
+    private Task<TResult> Fork<TResult>(Func<LeaseContext, CancellationToken, Task<TResult>> worker, LeaseContext context,
+        out LinkedCancellationTokenSource? cts,
+        out CancellationToken leaseToken,
+        CancellationToken token)
+    {
+        cts = CancellationToken.Combine(ref token, leaseToken = Token);
+        return token.IsCancellationRequested ? Task.FromCanceled<TResult>(token) : Task.Run(worker, context, token);
     }
 
     /// <summary>
