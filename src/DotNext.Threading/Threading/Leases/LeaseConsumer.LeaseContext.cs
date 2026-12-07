@@ -97,7 +97,7 @@ partial class LeaseConsumer
                 if (cancelToken.IsCancellationRequested)
                     return;
 
-                cancelToken = reason = token.IsCancellationRequested ? token : new(canceled: true);
+                cancelToken = reason = token.IsCancellationRequested ? token : CancellationToken.Canceled;
                 delayCts = delaySource;
                 delaySource = null;
 

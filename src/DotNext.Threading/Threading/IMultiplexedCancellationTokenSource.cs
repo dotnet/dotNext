@@ -151,6 +151,8 @@ public static class MultiplexedCancellationTokenSource
         // is safe. If not, just box the token.
         internal static bool CanBeInlined => Unsafe.AreCompatible<CancellationToken, ValueTuple<object>>()
                                                && RuntimeHelpers.IsReferenceOrContainsReferences<CancellationToken>();
+
+        internal static CancellationToken Canceled => new(canceled: true);
     }
 }
 

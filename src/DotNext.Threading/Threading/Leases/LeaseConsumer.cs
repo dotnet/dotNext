@@ -95,7 +95,7 @@ public abstract partial class LeaseConsumer : Disposable, IAsyncDisposable
                 }
             }
 
-            return new(canceled: true);
+            return CancellationToken.Canceled;
         }
     }
     
