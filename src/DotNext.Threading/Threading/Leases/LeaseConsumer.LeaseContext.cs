@@ -24,38 +24,32 @@ partial class LeaseConsumer
 
         internal bool BeginWait(CancellationToken timerToken, out CancellationToken delayToken)
         {
-            CancellationTokenSource? staleSource = null;
-            try
+            var staleSource = default(CancellationTokenSource);
+            lock (syncRoot)
             {
-                lock (syncRoot)
+                if (state is RequestState.Pending)
                 {
-                    if (state is RequestState.Pending)
-                    {
-                        delayToken = CancellationToken.None;
-                        return false;
-                    }
-
-                    if (delaySource is { IsCancellationRequested: true })
-                    {
-                        staleSource = delaySource;
-                        delaySource = null;
-                    }
-
-                    delaySource ??= CancellationTokenSource.CreateLinkedTokenSource(timerToken);
-                    delayToken = delaySource.Token;
+                    delayToken = CancellationToken.None;
+                    return false;
                 }
-            }
-            finally
-            {
-                staleSource?.Dispose();
+
+                if (delaySource is { IsCancellationRequested: true })
+                {
+                    staleSource = delaySource;
+                    delaySource = null;
+                }
+
+                delaySource ??= CancellationTokenSource.CreateLinkedTokenSource(timerToken);
+                delayToken = delaySource.Token;
             }
 
+            staleSource?.Dispose();
             return true;
         }
 
         internal void EndWait()
         {
-            CancellationTokenSource? delayCts = null;
+            var delayCts = default(CancellationTokenSource);
             lock (syncRoot)
             {
                 if (delaySource is { IsCancellationRequested: true })
