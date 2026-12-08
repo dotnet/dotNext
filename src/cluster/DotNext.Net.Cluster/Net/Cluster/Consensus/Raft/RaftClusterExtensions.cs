@@ -87,7 +87,7 @@ public static class RaftClusterExtensions
         }
 
         /// <summary>
-        /// Gets the ticket that can be passed to <see cref="IRaftCluster.ConfirmLeadershipAsync"/>
+        /// Gets the ticket that can be passed to <see cref="IRaftCluster.EnsureLeadershipAsync"/>
         /// to confirm later that the local node is still the leader.
         /// </summary>
         /// <value>

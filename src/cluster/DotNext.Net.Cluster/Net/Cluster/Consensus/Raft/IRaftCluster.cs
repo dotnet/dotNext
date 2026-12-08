@@ -130,7 +130,7 @@ public interface IRaftCluster : IReplicationCluster<IRaftLogEntry>, IPeerMesh<IR
     /// <exception cref="OperationCanceledException">The operation has been canceled.</exception>
     /// <exception cref="ObjectDisposedException">The local node is disposed.</exception>
     /// <seealso cref="LeadershipTicket"/>
-    ValueTask ConfirmLeadershipAsync(LeadershipTicket ticket, CancellationToken token = default);
+    ValueTask EnsureLeadershipAsync(LeadershipTicket ticket, CancellationToken token = default);
 
     /// <summary>
     /// Associates the configuration storage with the WAL.

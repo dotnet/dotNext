@@ -312,8 +312,8 @@ public abstract partial class RaftCluster<TMember> : Disposable, IUnresponsiveCl
         return leaderState.Token;
     }
 
-    /// <inheritdoc cref="IRaftCluster.ConfirmLeadershipAsync"/>
-    public ValueTask ConfirmLeadershipAsync(LeadershipTicket ticket, CancellationToken token = default)
+    /// <inheritdoc cref="IRaftCluster.EnsureLeadershipAsync"/>
+    public ValueTask EnsureLeadershipAsync(LeadershipTicket ticket, CancellationToken token = default)
         => Volatile.Read(in state) is LeaderState<TMember> leaderState && leaderState.Term == ticket.Term
             ? leaderState.WaitForRoundAsync(ticket.Stamp, token) // the leader is elected once per term, so it's the same state
             : ValueTask.FromException(new NotLeaderException());
