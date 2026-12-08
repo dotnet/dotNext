@@ -99,21 +99,6 @@ internal abstract class TextBufferWriter<T, TWriter> : ModernTextWriter
         return result;
     }
 
-    public sealed override Task WriteAsync(string? value)
-    {
-        var result = Task.CompletedTask;
-        try
-        {
-            Write(value);
-        }
-        catch (Exception e)
-        {
-            result = Task.FromException(e);
-        }
-
-        return result;
-    }
-
     public sealed override Task WriteLineAsync(ReadOnlyMemory<char> buffer, CancellationToken token = default)
     {
         Task result;
