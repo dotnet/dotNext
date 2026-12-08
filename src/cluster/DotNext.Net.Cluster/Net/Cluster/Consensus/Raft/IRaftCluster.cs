@@ -85,7 +85,7 @@ public interface IRaftCluster : IReplicationCluster<IRaftLogEntry>, IPeerMesh<IR
     /// <returns>The task representing asynchronous result.</returns>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="barrierType"/> is invalid.</exception>
     /// <exception cref="OperationCanceledException">The operation has been canceled.</exception>
-    /// <exception cref="NotLeaderException">The local node leadership doesn't match to <paramref cref="ticket"/>.</exception>
+    /// <exception cref="NotLeaderException">The local node leadership doesn't match to <paramref name="ticket"/>.</exception>
     ValueTask ApplyReadBarrierAsync(LeadershipTicket ticket, ReadBarrierType barrierType, CancellationToken token = default);
 
     /// <summary>
