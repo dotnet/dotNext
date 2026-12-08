@@ -1,3 +1,5 @@
+using System.Runtime.CompilerServices;
+
 namespace DotNext.IO;
 
 /// <summary>
@@ -6,6 +8,8 @@ namespace DotNext.IO;
 /// </summary>
 public abstract class ModernTextReader : TextReader
 {
+    private protected const int InvalidChar = -1;
+
     /// <inheritdoc/>
     public sealed override Task<string?> ReadLineAsync()
         => ReadLineAsync(CancellationToken.None).AsTask();
@@ -19,6 +23,13 @@ public abstract class ModernTextReader : TextReader
     
     /// <inheritdoc/>
     public abstract override int Read(Span<char> buffer);
+
+    /// <inheritdoc/>
+    public sealed override int Read()
+    {
+        Unsafe.SkipInit(out char result);
+        return Read(new Span<char>(ref result)) > 0 ? result : InvalidChar;
+    }
 
     /// <inheritdoc/>
     public sealed override int Read(char[] buffer, int index, int count)
@@ -37,7 +48,7 @@ public abstract class ModernTextReader : TextReader
             count = Read(buffer.Slice(total));
             total += count;
         }
-        while (count > 0);
+        while (count > 0 && total < buffer.Length);
 
         return total;
     }
@@ -54,11 +65,12 @@ public abstract class ModernTextReader : TextReader
         {
             count = await ReadAsync(buffer.Slice(total), token).ConfigureAwait(false);
             total += count;
-        } while (count > 0);
+        }
+        while (count > 0 && total < buffer.Length);
 
         return total;
     }
 
     /// <inheritdoc/>
-    public sealed override Task<string> ReadToEndAsync() => ReadToEndAsync(CancellationToken.None);
+    public sealed override Task<string> ReadToEndAsync()=> ReadToEndAsync(CancellationToken.None);
 }
