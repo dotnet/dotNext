@@ -1085,15 +1085,16 @@ public abstract partial class RaftCluster<TMember> : Disposable, IUnresponsiveCl
             break;
         }
     }
-    
-    /// <inheritdoc cref="IRaftCluster.ApplyReadBarrierAsync(LeadershipTicket, ReadBarrierType, CancellationToken)"/>
-    [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder))]
-    public async ValueTask ApplyReadBarrierAsync(LeadershipTicket ticket, ReadBarrierType barrierType, CancellationToken token = default)
-    {
-        if (Volatile.Read(in state) is not LeaderState<TMember> leaderState
-            || !IsValid(leaderState, in ticket))
-            throw new NotLeaderException();
 
+    /// <inheritdoc cref="IRaftCluster.ApplyReadBarrierAsync(LeadershipTicket, ReadBarrierType, CancellationToken)"/>
+    public ValueTask ApplyReadBarrierAsync(LeadershipTicket ticket, ReadBarrierType barrierType, CancellationToken token = default)
+        => Volatile.Read(in state) is LeaderState<TMember> leaderState && IsValid(leaderState, in ticket)
+            ? ApplyReadBarrierAsync(leaderState, barrierType, token)
+            : ValueTask.FromException(new NotLeaderException());
+
+    [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder))]
+    private async ValueTask ApplyReadBarrierAsync(LeaderState<TMember> leaderState, ReadBarrierType barrierType, CancellationToken token)
+    {
         long commitIndex;
         switch (barrierType)
         {
