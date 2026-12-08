@@ -1,4 +1,5 @@
 using System.Buffers;
+using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using System.Numerics;
 using System.Text.Unicode;
@@ -31,7 +32,7 @@ public static class ByteBuffer
     public static void Write<T>(this IBufferWriter<byte> writer, T value)
         where T : IBinaryFormattable<T>
         => Write<T, IBufferWriter<byte>>(writer, value);
-    
+
     private static int WriteLittleEndian<T, TWriter>(TWriter writer, T value)
         where TWriter : IBufferWriter<byte>, allows ref struct
         where T : IBinaryInteger<T>
@@ -40,7 +41,9 @@ public static class ByteBuffer
         for (var destination = writer.GetSpan(); !value.TryWriteLittleEndian(destination, out length); destination = writer.GetSpan(length))
         {
             length = destination.Length;
-            length = length <= MaxBufferSize ? length << 1 : throw new InsufficientMemoryException(ExceptionMessages.NotEnoughMemory);
+            length = length <= MaxBufferSize
+                ? length << 1
+                : throw new InsufficientMemoryException(ExceptionMessages.NotEnoughMemory);
         }
 
         writer.Advance(length);
@@ -85,7 +88,7 @@ public static class ByteBuffer
     public static int WriteBigEndian<T>(this IBufferWriter<byte> writer, T value)
         where T : IBinaryInteger<T>
         => WriteBigEndian<T, IBufferWriter<byte>>(writer, value);
-    
+
     private static int Write<TWriter>(TWriter writer, in BigInteger value, bool isBigEndian, bool isUnsigned)
         where TWriter : IBufferWriter<byte>, allows ref struct
     {
@@ -108,7 +111,7 @@ public static class ByteBuffer
     /// <exception cref="InsufficientMemoryException"><paramref name="writer"/> has not enough space to place <paramref name="value"/>.</exception>
     public static int Write(this IBufferWriter<byte> writer, in BigInteger value, bool isBigEndian = false, bool isUnsigned = false)
         => Write<IBufferWriter<byte>>(writer, value, isBigEndian, isUnsigned);
-    
+
     private static int Format<T, TWriter>(TWriter writer, T value, ReadOnlySpan<char> format, IFormatProvider? provider)
         where T : IUtf8SpanFormattable
         where TWriter : IBufferWriter<byte>, allows ref struct
@@ -295,7 +298,7 @@ public static class ByteBuffer
 
         return result;
     }
-    
+
     /// <summary>
     /// Writes the specified sequence of characters as UTF-8 encoded octets.
     /// </summary>
@@ -316,28 +319,13 @@ public static class ByteBuffer
         where TWriter : IBufferWriter<byte>, allows ref struct
         where T : struct, IBinaryInteger<T>
     {
-        var span = writer.GetSpan();
-        int count = 0, subcount = 0;
-        foreach (var b in new Leb128<T> { Value = value })
-        {
-            if (span.IsEmpty)
-            {
-                writer.Advance(subcount);
-                subcount = 0;
-                span = writer.GetSpan();
-            }
-            
-            span.Advance() = b;
-            count += 1;
-            subcount += 1;
-        }
+        var span = writer.GetSpan(Leb128<T>.GetByteCount(value));
+        var written = value.TryWriteLeb128(span, out var bytesWritten);
+        Debug.Assert(written);
+        Debug.Assert(bytesWritten == Leb128<T>.GetByteCount(value));
 
-        if (subcount is not 0)
-        {
-            writer.Advance(subcount);
-        }
-
-        return count;
+        writer.Advance(bytesWritten);
+        return bytesWritten;
     }
 
     /// <summary>
