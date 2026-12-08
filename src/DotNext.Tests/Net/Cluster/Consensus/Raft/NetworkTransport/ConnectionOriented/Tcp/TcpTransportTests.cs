@@ -558,17 +558,21 @@ public sealed partial class TcpTransportTests : TransportTestSuite
 
         await using var host = new RaftCluster(CreateConfiguration(Host1Port, coldStart: true)) { AuditTrail = auditTrail };
         await host.StartAsync(TestToken);
+        var ticket = NotNull(host.GetLeadershipTicket(out var expectedToken));
 
-        var barrierTask = host.ApplyReadBarrierAsync(ReadBarrierType.Weak, TestToken);
-        False(barrierTask.IsCompleted);
+        var barrierTask = NotCompletedSynchronously(host.ApplyReadBarrierAsync(ReadBarrierType.Weak, TestToken));
+        var barrierTask2 = NotCompletedSynchronously(host.ApplyReadBarrierAsync(ticket, ReadBarrierType.Weak, TestToken));
 
         applyGate.SetResult();
         await barrierTask;
+        await barrierTask2;
+        Equal(expectedToken, await host.WaitForLeadershipAsync(TestToken));
 
         // Subsequent weak barrier completes immediately once applied
-        var secondBarrierTask = host.ApplyReadBarrierAsync(ReadBarrierType.Weak, TestToken);
-        True(secondBarrierTask.IsCompletedSuccessfully);
-        await secondBarrierTask;
+        await CompletedSynchronously(host.ApplyReadBarrierAsync(ReadBarrierType.Weak, TestToken));
+        await CompletedSynchronously(host.ApplyReadBarrierAsync(ticket, ReadBarrierType.Weak, TestToken));
+
+        await ThrowsAsync<NotLeaderException>(host.ApplyReadBarrierAsync(default, ReadBarrierType.Weak, TestToken).AsTask);
 
         await host.StopAsync(TestToken);
     }

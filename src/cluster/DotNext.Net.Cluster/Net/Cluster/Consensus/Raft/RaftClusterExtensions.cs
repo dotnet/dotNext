@@ -70,5 +70,44 @@ public static class RaftClusterExtensions
         /// Gets term number used by Raft algorithm to check the consistency of the cluster.
         /// </summary>
         public long Term => cluster.AuditTrail.Term;
+
+        /// <summary>
+        /// Gets the token that can be used to track leader state.
+        /// </summary>
+        /// <remarks>
+        /// The token moves to canceled state if the current node downgrades to the follower state.
+        /// </remarks>
+        public CancellationToken LeadershipToken
+        {
+            get
+            {
+                cluster.GetLeadershipTicket(out var result);
+                return result;
+            }
+        }
+
+        /// <summary>
+        /// Gets the ticket that can be passed to <see cref="IRaftCluster.ConfirmLeadershipAsync"/>
+        /// to confirm later that the local node is still the leader.
+        /// </summary>
+        /// <value>
+        /// The ticket of the current leadership if the local node is the leader and its write barrier is committed;
+        /// otherwise, <see langword="null"/>.
+        /// </value>
+        public LeadershipTicket? LeadershipTicket => cluster.GetLeadershipTicket(out _);
+
+        /// <summary>
+        /// Tries to get the lease that can be used to perform the read with linearizability guarantees.
+        /// </summary>
+        /// <param name="token">The token representing lease.</param>
+        /// <returns><see langword="true"/> if the current node is leader; otherwise, <see langword="false"/>.</returns>
+        public bool TryGetLeaseToken(out CancellationToken token)
+        {
+            if (cluster.GetLeadershipTicket(out _) is { } ticket)
+                return cluster.TryGetLeaseToken(in ticket, out token);
+
+            token = new(canceled: true);
+            return false;
+        }
     }
 }

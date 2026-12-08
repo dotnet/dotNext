@@ -141,25 +141,34 @@ public abstract partial class RaftCluster<TMember> : Disposable, IUnresponsiveCl
 
     private TimeSpan LeaderLeaseDuration => TimeSpan.FromMilliseconds(electionTimeoutProvider.LowerValue / clockDriftBound);
 
-    /// <inheritdoc cref="IRaftCluster.TryGetLeaseToken(out CancellationToken)"/>
-    public bool TryGetLeaseToken(out CancellationToken token)
+    /// <inheritdoc cref="IRaftCluster.TryGetLeaseToken(in LeadershipTicket, out CancellationToken)"/>
+    public bool TryGetLeaseToken(in LeadershipTicket ticket, out CancellationToken token)
     {
-        if (ConfirmedLeaderState?.TryGetLeaseToken(out token) is not { } result)
-        {
-            token = new(canceled: true);
-            result = false;
-        }
+        if (ConfirmedLeaderState is { } leaderState
+            && IsValid(leaderState, in ticket))
+            return leaderState.TryGetLeaseToken(out token);
 
-        return result;
+        token = new(canceled: true);
+        return false;
     }
 
-    /// <inheritdoc cref="IRaftCluster.LeadershipToken"/>
-    public CancellationToken LeadershipToken
-        => ConfirmedLeaderState?.Token ?? new(canceled: true);
+    /// <inheritdoc/>
+    public LeadershipTicket? GetLeadershipTicket(out CancellationToken token)
+    {
+        LeadershipTicket? ticket;
+        if (ConfirmedLeaderState is { } leaderState)
+        {
+            token = leaderState.Token;
+            ticket = new(leaderState.Term, leaderState.Stamp);
+        }
+        else
+        {
+            token = new(canceled: true);
+            ticket = null;
+        }
 
-    /// <inheritdoc cref="IRaftCluster.LeadershipTicket"/>
-    public LeadershipTicket? LeadershipTicket
-        => ConfirmedLeaderState is { } leaderState ? new(leaderState.Term, leaderState.Stamp) : null;
+        return ticket;
+    }
 
     /// <inheritdoc cref="IRaftCluster.ConsensusToken"/>
     public CancellationToken ConsensusToken => Volatile.Read(in state) switch
@@ -1006,7 +1015,7 @@ public abstract partial class RaftCluster<TMember> : Disposable, IUnresponsiveCl
         return new(result);
     }
 
-    /// <inheritdoc cref="IRaftCluster.ApplyReadBarrierAsync"/>
+    /// <inheritdoc cref="IRaftCluster.ApplyReadBarrierAsync(ReadBarrierType, CancellationToken)"/>
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder))]
     public async ValueTask ApplyReadBarrierAsync(ReadBarrierType barrierType, CancellationToken token = default)
     {
@@ -1074,6 +1083,51 @@ public abstract partial class RaftCluster<TMember> : Disposable, IUnresponsiveCl
             }
 
             break;
+        }
+    }
+    
+    /// <inheritdoc cref="IRaftCluster.ApplyReadBarrierAsync(LeadershipTicket, ReadBarrierType, CancellationToken)"/>
+    [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder))]
+    public async ValueTask ApplyReadBarrierAsync(LeadershipTicket ticket, ReadBarrierType barrierType, CancellationToken token = default)
+    {
+        if (Volatile.Read(in state) is not LeaderState<TMember> leaderState
+            || !IsValid(leaderState, in ticket))
+            throw new NotLeaderException();
+
+        long commitIndex;
+        switch (barrierType)
+        {
+            case ReadBarrierType.Weak:
+                commitIndex = leaderState.WriteBarrier;
+                break;
+            case ReadBarrierType.Strong:
+                commitIndex = AuditTrail.LastEntryIndex;
+                await leaderState.ForceReplicationAsync(token).ConfigureAwait(false);
+                break;
+            default:
+                throw new ArgumentOutOfRangeException(nameof(barrierType));
+        }
+
+        var tokenSource = CombineTokens(token, LifecycleToken, leaderState.Token);
+        try
+        {
+            await AuditTrail.WaitForApplyAsync(commitIndex, tokenSource.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException e) when (e.CausedBy(tokenSource, leaderState.Token))
+        {
+            throw new NotLeaderException(e);
+        }
+        catch (OperationCanceledException e) when (e.CausedBy(tokenSource, LifecycleToken))
+        {
+            throw CreateException();
+        }
+        catch (OperationCanceledException e) when (e.CancellationToken == tokenSource.Token)
+        {
+            throw new OperationCanceledException(e.Message, e, tokenSource.CancellationOrigin);
+        }
+        finally
+        {
+            await tokenSource.DisposeAsync().ConfigureAwait(false);
         }
     }
 
@@ -1427,6 +1481,9 @@ public abstract partial class RaftCluster<TMember> : Disposable, IUnresponsiveCl
 
         return null;
     }
+
+    private static bool IsValid(LeaderState<TMember> leaderState, in LeadershipTicket ticket)
+        => leaderState.Term == ticket.Term && leaderState.Stamp >= ticket.Stamp;
 
     /// <inheritdoc />
     IRaftClusterMember? IPeerMesh<IRaftClusterMember>.TryGetPeer(EndPoint peer) => TryGetPeer(peer);

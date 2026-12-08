@@ -401,7 +401,7 @@ public partial class RaftCluster<TMember>
     /// </remarks>
     /// <param name="member">The member that is considered as unavailable.</param>
     /// <param name="term">The cluster term at the point in time when the member was detected as unavailable.</param>
-    /// <param name="token">The token associated with <see cref="LeadershipToken"/> that identifies the leader state at the time of detection.</param>
+    /// <param name="token">The token associated with the current leadership.</param>
     /// <returns>The task representing asynchronous result.</returns>
     protected virtual ValueTask UnavailableMemberDetected(TMember member, long term, CancellationToken token)
         => token.IsCancellationRequested ? ValueTask.FromCanceled(token) : ValueTask.CompletedTask;

@@ -106,4 +106,28 @@ public abstract class Test : Assert
         True(task.IsCompleted);
         return task.Result;
     }
+
+    protected static ValueTask CompletedSynchronously(ValueTask task)
+    {
+        True(task.IsCompleted);
+        return task;
+    }
+
+    protected static ValueTask NotCompletedSynchronously(ValueTask task)
+    {
+        False(task.IsCompleted);
+        return task;
+    }
+
+    protected static ValueTask<T> CompletedSynchronously<T>(ValueTask<T> task)
+    {
+        True(task.IsCompleted);
+        return task;
+    }
+    
+    protected static ValueTask<T> NotCompletedSynchronously<T>(ValueTask<T> task)
+    {
+        False(task.IsCompleted);
+        return task;
+    }
 }
