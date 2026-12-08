@@ -1,6 +1,33 @@
 Release Notes
 ====
 
+# 12-09-2026
+<a href="https://www.nuget.org/packages/dotnext/6.17.0">DotNext 6.17.0</a>
+* Introduced `ValueTupleType` and its `IsValueTuple` extension property to check whether the [Type](https://learn.microsoft.com/en-us/dotnet/api/system.type) is a value tuple
+* Optimized LEB128 encoding in `ByteBuffer` extension methods
+
+<a href="https://www.nuget.org/packages/dotnext.metaprogramming/6.17.0">DotNext.Metaprogramming 6.17.0</a>
+* Added `TupleExpression` and `TupleAccessExpression` expression trees to create value tuples and access them via the index
+
+<a href="https://www.nuget.org/packages/dotnext.unsafe/6.17.0">DotNext.Unsafe 6.17.0</a>
+* Updated dependency
+
+<a href="https://www.nuget.org/packages/dotnext.threading/6.17.0">DotNext.Threading 6.17.0</a>
+* Added `LeaseConsumer.ExecuteAsync` overload which takes `LeaseContext` and allows to renew the lease and its metadata from within the worker code
+
+<a href="https://www.nuget.org/packages/dotnext.io/6.17.0">DotNext.IO 6.17.0</a>
+* Updated dependency
+
+<a href="https://www.nuget.org/packages/dotnext.net.cluster/6.17.0">DotNext.Net.Cluster 6.17.0</a>
+* Fixed `ApplyReadBarrierAsync` behavior when `Weak` barrier type specified: now it waits for the write barrier to be applied to the state machine
+* Introduced overload of `ApplyReadBarrierAsync` which can be called on the leader node only
+
+<a href="https://www.nuget.org/packages/dotnext.aspnetcore.cluster/6.17.0">DotNext.AspNetCore.Cluster 6.17.0</a>
+* Updated dependency
+
+<a href="https://www.nuget.org/packages/dotnext.maintenanceservices/1.17.0">DotNext.MaintenanceServices 1.17.0</a>
+* Updated dependencies
+
 # 12-06-2026
 <a href="https://www.nuget.org/packages/dotnext/6.16.0">DotNext 6.16.0</a>
 * Validate rented buffer lengths returned by custom `MemoryAllocator<T>` implementations
