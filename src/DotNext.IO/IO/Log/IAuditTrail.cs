@@ -29,13 +29,7 @@ public interface IAuditTrail
     /// <returns>The task representing asynchronous result.</returns>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="index"/> is less than 1.</exception>
     /// <exception cref="OperationCanceledException">The operation has been canceled.</exception>
-    async ValueTask WaitForApplyAsync(long index, CancellationToken token = default)
-    {
-        ArgumentOutOfRangeException.ThrowIfNegative(index);
-
-        while (LastCommittedEntryIndex < index)
-            await WaitForApplyAsync(token).ConfigureAwait(false);
-    }
+    ValueTask WaitForApplyAsync(long index, CancellationToken token = default);
 
     /// <summary>
     /// Waits for the entry to be applied to the underlying state machine.
