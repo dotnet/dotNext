@@ -16,7 +16,7 @@ Release Notes
 * Added `LeaseConsumer.ExecuteAsync` overload which takes `LeaseContext` and allows to renew the lease and its metadata from within the worker code
 
 <a href="https://www.nuget.org/packages/dotnext.io/6.17.0">DotNext.IO 6.17.0</a>
-* Updated dependency
+* Fixed `ReadOnlySequenceAccessor` implementation: dangling pointers caused by `Pin`/`Unpin` calls on the segment
 
 <a href="https://www.nuget.org/packages/dotnext.net.cluster/6.17.0">DotNext.Net.Cluster 6.17.0</a>
 * Fixed `ApplyReadBarrierAsync` behavior when `Weak` barrier type specified: now it waits for the write barrier to be applied to the state machine
