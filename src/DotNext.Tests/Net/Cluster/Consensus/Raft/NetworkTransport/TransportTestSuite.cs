@@ -3,6 +3,7 @@ using System.Net;
 
 namespace DotNext.Net.Cluster.Consensus.Raft.NetworkTransport;
 
+using Buffers;
 using Diagnostics;
 using IO;
 using IO.Log;
@@ -167,6 +168,10 @@ public abstract class TransportTestSuite : RaftTest
         public IReadOnlyDictionary<string, string> Metadata { get; }
 
         int ILocalMember.Version => 0;
+
+        MemoryAllocator<byte> ILocalMember.MemoryAllocator => MemoryAllocator<byte>.ArrayPool;
+
+        TimeSpan ILocalMember.this[TimeoutType timeout] => DefaultTimeout;
     }
 
     private protected static ILocalMember CreateLocalMember() => new LocalMember();

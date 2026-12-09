@@ -3,6 +3,7 @@ using NullLogger = Microsoft.Extensions.Logging.Abstractions.NullLogger;
 
 namespace DotNext.Net.Cluster.Consensus.Raft.NetworkTransport;
 
+using Buffers;
 using IO;
 using IO.Log;
 
@@ -14,12 +15,15 @@ internal interface ILocalMember
 
     bool IsLeader(IRaftClusterMember member);
 
-    ValueTask<Result<ReplicationStatus>> AppendEntriesAsync<TEntry>(ClusterMemberId sender, long senderTerm, ILogEntryProducer<TEntry> entries, long prevLogIndex, long prevLogTerm, long commitIndex, int stateVersion, CancellationToken token)
+    ValueTask<Result<ReplicationStatus>> AppendEntriesAsync<TEntry>(ClusterMemberId sender, long senderTerm, ILogEntryProducer<TEntry> entries,
+        long prevLogIndex, long prevLogTerm, long commitIndex, int stateVersion, CancellationToken token)
         where TEntry : IRaftLogEntry;
 
-    ValueTask<Result<bool>> VoteAsync(ClusterMemberId sender, long term, long lastLogIndex, long lastLogTerm, int stateVersion, CancellationToken token);
+    ValueTask<Result<bool>> VoteAsync(ClusterMemberId sender, long term, long lastLogIndex, long lastLogTerm, int stateVersion,
+        CancellationToken token);
 
-    ValueTask<Result<PreVoteResult>> PreVoteAsync(ClusterMemberId sender, long term, long lastLogIndex, long lastLogTerm, int stateVersion, CancellationToken token);
+    ValueTask<Result<PreVoteResult>> PreVoteAsync(ClusterMemberId sender, long term, long lastLogIndex, long lastLogTerm, int stateVersion,
+        CancellationToken token);
 
     ValueTask<bool> ResignAsync(CancellationToken token);
 
@@ -34,6 +38,10 @@ internal interface ILocalMember
     ValueTask<long?> SynchronizeAsync(long commitIndex, CancellationToken token);
 
     ILogger Logger => NullLogger.Instance;
-    
+
     int Version { get; }
+
+    TimeSpan this[TimeoutType timeout] { get; }
+    
+    MemoryAllocator<byte> MemoryAllocator { get; }
 }

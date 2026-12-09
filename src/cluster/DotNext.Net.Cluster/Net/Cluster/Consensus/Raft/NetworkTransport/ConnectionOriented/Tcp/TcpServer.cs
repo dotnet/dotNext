@@ -33,6 +33,7 @@ internal sealed class TcpServer : Server, ITcpTransport
         socket = new Socket(address.AddressFamily, SocketType.Stream, ProtocolType.Tcp);
         this.backlog = backlog;
         transmissionState = new();
+        receiveTimeout = localMember[TimeoutType.RequestTimeout];
         lifecycleToken = transmissionState.Token; // cache token here to avoid ObjectDisposedException in HandleConnection
         linger = ITcpTransport.CreateDefaultLingerOption();
         gracefulShutdownTimeout = 1000;
@@ -42,7 +43,7 @@ internal sealed class TcpServer : Server, ITcpTransport
         multiplexer = new() { MaximumRetained = backlog };
     }
 
-    public override TimeSpan ReceiveTimeout
+    public override required TimeSpan ReceiveTimeout
     {
         get => receiveTimeout;
         init
@@ -99,7 +100,7 @@ internal sealed class TcpServer : Server, ITcpTransport
         else
         {
             var ssl = new SslStream(transport, leaveInnerStreamOpen: true);
-            timeoutSource = multiplexer.Combine(receiveTimeout, lifecycleToken);
+            timeoutSource = multiplexer.Combine(ReceiveTimeout, lifecycleToken);
             try
             {
                 await ssl.AuthenticateAsServerAsync(SslOptions, timeoutSource.Token).ConfigureAwait(false);
@@ -131,7 +132,7 @@ internal sealed class TcpServer : Server, ITcpTransport
                 if (messageType is MessageType.None)
                     break;
 
-                timeoutSource = multiplexer.Combine(receiveTimeout, lifecycleToken);
+                timeoutSource = multiplexer.Combine(ReceiveTimeout, lifecycleToken);
                 await ProcessRequestAsync(messageType, protocol, timeoutSource.Token).ConfigureAwait(false);
 
                 // reset cancellation token

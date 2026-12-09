@@ -1,12 +1,13 @@
 using System.Collections.Frozen;
 using System.Collections.Immutable;
-using System.Diagnostics;
+using System.Diagnostics.CodeAnalysis;
 using System.Net;
 using System.Threading.Channels;
 using Microsoft.Extensions.Logging;
 
 namespace DotNext.Net.Cluster.Consensus.Raft;
 
+using Buffers;
 using IO.Log;
 using Membership;
 using NetworkTransport;
@@ -19,12 +20,9 @@ public partial class RaftCluster : RaftCluster<RaftClusterMember>, ILocalMember
     private readonly FrozenDictionary<string, string> metadata;
     private readonly Func<ILocalMember, EndPoint, RaftClusterMember> clientFactory;
     private readonly Func<ILocalMember, IServer> serverFactory;
-    private readonly ClusterMemberAnnouncer<EndPoint>? announcer;
-    private readonly int warmupRounds;
-    private readonly bool coldStart;
     private readonly ClusterMemberId localMemberId;
-    private readonly IClusterConfigurationStorage<EndPoint> configurationStorage;
     private readonly Channel<IClusterConfiguration<EndPoint>> configurationEvents;
+    private readonly TimeSpan? requestTimeout;
     private Task pollingLoopTask;
     private IServer? server;
 
@@ -33,16 +31,20 @@ public partial class RaftCluster : RaftCluster<RaftClusterMember>, ILocalMember
     /// </summary>
     /// <param name="configuration">The configuration of the cluster.</param>
     public RaftCluster(NodeConfiguration configuration)
-        : base(configuration, GetMeasurementTags(configuration))
+        : base(configuration, configuration.MeasurementTags)
     {
+        EndPointComparer = configuration.As<INodeConfiguration>().EndPointComparer;
         metadata = configuration.Metadata.ToFrozenDictionary(StringComparer.Ordinal);
+        MemoryAllocator = configuration.MemoryAllocator;
+        Announcer = configuration.Announcer;
+        WarmupRounds = configuration.WarmupRounds;
+        ColdStart = configuration.ColdStart;
+        ConfigurationStorage = configuration.ConfigurationStorage;
+        RequestTimeout = configuration.RequestTimeout;
+
         clientFactory = configuration.CreateClient;
         serverFactory = configuration.CreateServer;
         localMemberId = ClusterMemberId.FromEndPoint(LocalMemberAddress = configuration.PublicEndPoint);
-        announcer = configuration.Announcer;
-        warmupRounds = configuration.WarmupRounds;
-        coldStart = configuration.ColdStart;
-        configurationStorage = configuration.ConfigurationStorage;
         configurationEvents = Channel.CreateUnbounded<IClusterConfiguration<EndPoint>>(new()
         {
             AllowSynchronousContinuations = false,
@@ -52,12 +54,78 @@ public partial class RaftCluster : RaftCluster<RaftClusterMember>, ILocalMember
         pollingLoopTask = Task.CompletedTask;
         Logger = configuration.LoggerFactory.CreateLogger<RaftCluster>();
     }
-
-    private static TagList GetMeasurementTags(NodeConfiguration config) => new()
-    {
-        { IRaftCluster.LocalAddressMeterAttributeName, config.PublicEndPoint.ToString() },
-    };
     
+    /// <summary>
+    /// Gets or sets request processing timeout.
+    /// </summary>
+    public TimeSpan RequestTimeout
+    {
+        get => requestTimeout ?? TimeSpan.FromMilliseconds(ElectionTimeoutBoundaries.LowerValue);
+        init => requestTimeout = value > TimeSpan.Zero ? value : throw new ArgumentOutOfRangeException(nameof(value));
+    }
+
+    /// <summary>
+    /// Gets or sets the storage for cluster configuration.
+    /// </summary>
+    /// <remarks>
+    /// <see langword="null"/> value means in-memory configuration storage.
+    /// </remarks>
+    [AllowNull]
+    public IClusterConfigurationStorage<EndPoint> ConfigurationStorage
+    {
+        get;
+        init => field = value ?? new InMemoryClusterConfigurationStorage(EndPointComparer)
+        {
+            MemoryAllocator = MemoryAllocator,
+        };
+    }
+
+    /// <summary>
+    /// Gets or sets the delegate that can be used to announce the node to the cluster
+    /// if <see cref="ColdStart"/> is <see langword="false"/>.
+    /// </summary>
+    public ClusterMemberAnnouncer<EndPoint>? Announcer
+    {
+        get;
+        init;
+    }
+
+    /// <summary>
+    /// Gets or sets memory allocator to be used for network I/O.
+    /// </summary>
+    [AllowNull]
+    public MemoryAllocator<byte> MemoryAllocator
+    {
+        get;
+        init => field = value ?? MemoryAllocator<byte>.Default;
+    }
+
+    /// <summary>
+    /// Gets or sets the metadata associated with local cluster member.
+    /// </summary>
+    public IReadOnlyDictionary<string, string> Metadata
+    {
+        get => metadata;
+        init => metadata = value.ToFrozenDictionary(StringComparer.Ordinal);
+    }
+
+    /// <inheritdoc/>
+    protected override IEqualityComparer<EndPoint> EndPointComparer { get; }
+
+    /// <summary>
+    /// Gets or sets a value indicating that the initial node in the cluster is starting.
+    /// </summary>
+    public bool ColdStart { get; init; }
+
+    /// <summary>
+    /// Gets or sets the numbers of rounds used to warm up a fresh node which wants to join the cluster.
+    /// </summary>
+    public int WarmupRounds
+    {
+        get;
+        init => field = value > 0 ? value : throw new ArgumentOutOfRangeException(nameof(value));
+    }
+
     int ILocalMember.Version => AuditTrail.Version;
 
     /// <inheritdoc />
@@ -78,26 +146,26 @@ public partial class RaftCluster : RaftCluster<RaftClusterMember>, ILocalMember
     /// <returns>The task representing asynchronous execution of the method.</returns>
     public override async Task StartAsync(CancellationToken token = default)
     {
-        IRaftCluster.SetConfigurationStorage(AuditTrail, configurationStorage);
-        var config = await configurationStorage.LoadConfigurationAsync(token).ConfigureAwait(false);
+        IRaftCluster.SetConfigurationStorage(AuditTrail, ConfigurationStorage);
+        var config = await ConfigurationStorage.LoadConfigurationAsync(token).ConfigureAwait(false);
         var announcementNeeded = true;
-        if (coldStart && config.Members.Count is 0)
+        if (ColdStart && config.Members.Count is 0)
         {
             // in case of cold start, add the local member to the configuration
             config = config.Add(LocalMemberAddress);
-            await configurationStorage.SaveConfigurationAsync(config, configurationVersion: 0L, token).ConfigureAwait(false);
+            await ConfigurationStorage.SaveConfigurationAsync(config, configurationVersion: 0L, token).ConfigureAwait(false);
             announcementNeeded = false;
         }
 
         await ApplyConfigurationAsync(config, token).ConfigureAwait(false);
-        configurationStorage.ConfigurationChanged += configurationEvents.Writer.WriteAsync;
+        ConfigurationStorage.ConfigurationChanged += configurationEvents.Writer.WriteAsync;
         pollingLoopTask = ConfigurationPollingLoop();
         await base.StartAsync(token).ConfigureAwait(false);
         server = serverFactory(this);
         await server.StartAsync(token).ConfigureAwait(false);
         StartFollowing();
 
-        if (announcementNeeded && announcer is not null)
+        if (announcementNeeded && Announcer is { } announcer)
             await announcer(LocalMemberAddress, metadata, token).ConfigureAwait(false);
     }
 
@@ -116,7 +184,7 @@ public partial class RaftCluster : RaftCluster<RaftClusterMember>, ILocalMember
             {
                 await (server?.DisposeAsync() ?? ValueTask.CompletedTask).ConfigureAwait(false);
                 server = null;
-                configurationStorage.ConfigurationChanged -= configurationEvents.Writer.WriteAsync;
+                ConfigurationStorage.ConfigurationChanged -= configurationEvents.Writer.WriteAsync;
                 configurationEvents.Writer.TryComplete();
                 await pollingLoopTask.ConfigureAwait(false);
                 pollingLoopTask = Task.CompletedTask;
@@ -149,7 +217,7 @@ public partial class RaftCluster : RaftCluster<RaftClusterMember>, ILocalMember
     public async Task<bool> AddMemberAsync(EndPoint address, CancellationToken token = default)
     {
         using var member = CreateMember(address);
-        return await AddMemberAsync(member, warmupRounds, configurationStorage, GetAddress, token).ConfigureAwait(false);
+        return await AddMemberAsync(member, WarmupRounds, ConfigurationStorage, GetAddress, token).ConfigureAwait(false);
     }
 
     private static EndPoint GetAddress(RaftClusterMember member) => member.EndPoint;
@@ -166,7 +234,7 @@ public partial class RaftCluster : RaftCluster<RaftClusterMember>, ILocalMember
     /// <exception cref="NotLeaderException">The current node is not a leader.</exception>
     /// <exception cref="OperationCanceledException">The operation has been canceled or the cluster elects a new leader.</exception>
     public Task<bool> RemoveMemberAsync(EndPoint address, CancellationToken token = default)
-        => RemoveMemberAsync(ClusterMemberId.FromEndPoint(address), configurationStorage, GetAddress, token);
+        => RemoveMemberAsync(ClusterMemberId.FromEndPoint(address), ConfigurationStorage, GetAddress, token);
 
     private async Task ConfigurationPollingLoop()
     {
@@ -209,7 +277,7 @@ public partial class RaftCluster : RaftCluster<RaftClusterMember>, ILocalMember
 
     /// <inheritdoc />
     protected sealed override ValueTask UnavailableMemberDetected(RaftClusterMember member, long term, CancellationToken token)
-        => UnavailableMemberDetected(configurationStorage, GetAddress(member), term, token);
+        => UnavailableMemberDetected(ConfigurationStorage, GetAddress(member), term, token);
 
     /// <inheritdoc />
     bool ILocalMember.IsLeader(IRaftClusterMember member) => ReferenceEquals(Leader, member);
@@ -262,6 +330,13 @@ public partial class RaftCluster : RaftCluster<RaftClusterMember>, ILocalMember
     /// <inheritdoc />
     ValueTask<long?> ILocalMember.SynchronizeAsync(long commitIndex, CancellationToken token)
         => SynchronizeAsync(commitIndex, token);
+
+    TimeSpan ILocalMember.this[TimeoutType timeout] => timeout switch
+    {
+        TimeoutType.RequestTimeout => RequestTimeout,
+        TimeoutType.HeartbeatTimeout => HeartbeatTimeout,
+        _ => throw new ArgumentOutOfRangeException(nameof(timeout)),
+    };
 
     /// <inheritdoc/>
     protected override void Dispose(bool disposing)

@@ -40,24 +40,26 @@ internal sealed partial class RaftHttpCluster : RaftCluster<RaftClusterMember>, 
         ILogger logger)
         : base(config.CurrentValue, GetMeasurementTags(config.CurrentValue, out var localNode))
     {
+        var currentConfig = config.CurrentValue;
         syncRoot = new();
-        openConnectionForEachRequest = config.CurrentValue.OpenConnectionForEachRequest;
-        metadata = new(config.CurrentValue.Metadata);
-        requestTimeout = config.CurrentValue.RequestTimeout;
-        raftRpcTimeout = config.CurrentValue.RpcTimeout;
-        connectTimeout = TimeSpan.FromMilliseconds(config.CurrentValue.LowerElectionTimeout);
-        duplicationDetector = new(config.CurrentValue.RequestJournal);
-        clientHandlerName = config.CurrentValue.ClientHandlerName;
-        protocolVersion = config.CurrentValue.ProtocolVersion;
-        protocolVersionPolicy = config.CurrentValue.ProtocolVersionPolicy;
+        openConnectionForEachRequest = currentConfig.OpenConnectionForEachRequest;
+        metadata = new(currentConfig.Metadata);
+        requestTimeout = currentConfig.RequestTimeout;
+        raftRpcTimeout = currentConfig.RpcTimeout;
+        connectTimeout = TimeSpan.FromMilliseconds(currentConfig.LowerElectionTimeout * currentConfig.HeartbeatThreshold);
+        duplicationDetector = new(currentConfig.RequestJournal);
+        clientHandlerName = currentConfig.ClientHandlerName;
+        protocolVersion = currentConfig.ProtocolVersion;
+        protocolVersionPolicy = currentConfig.ProtocolVersionPolicy;
         this.localNode = localNode;
         localNodeId = ClusterMemberId.FromEndPoint(localNode);
         ProtocolPath = new(localNode.Uri.GetComponents(UriComponents.Path, UriFormat.Unescaped) is { Length: > 0 } protocolPath
             ? string.Concat("/", protocolPath)
             : RaftClusterMember.DefaultProtocolPath);
-        coldStart = config.CurrentValue.ColdStart;
-        warmupRounds = config.CurrentValue.WarmupRounds;
+        coldStart = currentConfig.ColdStart;
+        warmupRounds = currentConfig.WarmupRounds;
         messageHandlers = [];
+        SuppressGcDuringReplication = currentConfig.SuppressGcDuringReplication;
 
         if (raftRpcTimeout > requestTimeout)
             throw new RaftProtocolException(ExceptionMessages.InvalidRpcTimeout);
@@ -69,6 +71,8 @@ internal sealed partial class RaftHttpCluster : RaftCluster<RaftClusterMember>, 
         configurationTracker = config.OnChange(ConfigurationChanged);
         configurationEvents = Channel.CreateUnbounded<IClusterConfiguration<UriEndPoint>>(new() { SingleWriter = true, SingleReader = true });
     }
+
+    protected override IEqualityComparer<EndPoint> EndPointComparer => UriEndPoint.Comparer;
 
     int IHostingContext.Version => AuditTrail.Version;
 

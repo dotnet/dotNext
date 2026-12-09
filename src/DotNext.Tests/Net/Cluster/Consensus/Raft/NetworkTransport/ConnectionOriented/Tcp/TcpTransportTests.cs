@@ -6,7 +6,6 @@ using static System.Threading.Timeout;
 
 namespace DotNext.Net.Cluster.Consensus.Raft.NetworkTransport.ConnectionOriented.Tcp;
 
-using Buffers;
 using Membership;
 using NetworkTransport;
 using Replication;
@@ -53,7 +52,6 @@ public sealed partial class TcpTransportTests : TransportTestSuite
         TcpServer CreateServer(ILocalMember member, EndPoint address, TimeSpan timeout) => new(address, 2, member, NullLoggerFactory.Instance)
         {
             ReceiveTimeout = timeout,
-            MemoryAllocator = MemoryAllocator<byte>.Default,
             TransmissionBlockSize = 65535,
             GracefulShutdownTimeout = 2000,
             SslOptions = useSsl ? CreateServerSslOptions() : null
@@ -61,7 +59,6 @@ public sealed partial class TcpTransportTests : TransportTestSuite
 
         TcpClient CreateClient(EndPoint address, ILocalMember member, TimeSpan timeout) => new(member, address)
         {
-            MemoryAllocator = MemoryAllocator<byte>.Default,
             RequestTimeout = timeout,
             ConnectTimeout = timeout,
             TransmissionBlockSize = 65535,
@@ -79,7 +76,6 @@ public sealed partial class TcpTransportTests : TransportTestSuite
         await using var server = new TcpServer(serverAddr, 1, CreateLocalMember(), NullLoggerFactory.Instance)
         {
             ReceiveTimeout = TimeSpan.FromMilliseconds(300),
-            MemoryAllocator = MemoryAllocator<byte>.Default,
             TransmissionBlockSize = 65535,
             GracefulShutdownTimeout = 2000,
             SslOptions = CreateServerSslOptions()
@@ -106,7 +102,6 @@ public sealed partial class TcpTransportTests : TransportTestSuite
         // the server still answers
         using var client = new TcpClient(CreateLocalMember(), serverAddr)
         {
-            MemoryAllocator = MemoryAllocator<byte>.Default,
             RequestTimeout = DefaultTimeout,
             ConnectTimeout = DefaultTimeout,
             TransmissionBlockSize = 65535,
@@ -120,7 +115,6 @@ public sealed partial class TcpTransportTests : TransportTestSuite
     {
         static TcpServer CreateServer(ILocalMember member, EndPoint address, TimeSpan timeout) => new(address, 100, member, NullLoggerFactory.Instance)
         {
-            MemoryAllocator = MemoryAllocator<byte>.Default,
             ReceiveTimeout = timeout,
             TransmissionBlockSize = 65535,
             GracefulShutdownTimeout = 2000
@@ -128,7 +122,6 @@ public sealed partial class TcpTransportTests : TransportTestSuite
 
         static TcpClient CreateClient(EndPoint address, ILocalMember member, TimeSpan timeout) => new(member, address)
         {
-            MemoryAllocator = MemoryAllocator<byte>.Default,
             RequestTimeout = timeout,
             ConnectTimeout = timeout,
             TransmissionBlockSize = 65535,
@@ -142,7 +135,6 @@ public sealed partial class TcpTransportTests : TransportTestSuite
     {
         static TcpServer CreateServer(ILocalMember member, EndPoint address, TimeSpan timeout) => new(address, 2, member, NullLoggerFactory.Instance)
         {
-            MemoryAllocator = MemoryAllocator<byte>.Default,
             ReceiveTimeout = timeout,
             TransmissionBlockSize = 65535,
             GracefulShutdownTimeout = 2000
@@ -150,7 +142,6 @@ public sealed partial class TcpTransportTests : TransportTestSuite
 
         static TcpClient CreateClient(EndPoint address, ILocalMember member, TimeSpan timeout) => new(member, address)
         {
-            MemoryAllocator = MemoryAllocator<byte>.Default,
             RequestTimeout = timeout,
             ConnectTimeout = timeout,
             TransmissionBlockSize = 65535,
@@ -166,7 +157,6 @@ public sealed partial class TcpTransportTests : TransportTestSuite
     {
         static TcpServer CreateServer(ILocalMember member, EndPoint address, TimeSpan timeout) => new(address, 100, member, NullLoggerFactory.Instance)
         {
-            MemoryAllocator = MemoryAllocator<byte>.Default,
             ReceiveTimeout = timeout,
             TransmissionBlockSize = 300,
             GracefulShutdownTimeout = 2000
@@ -174,7 +164,6 @@ public sealed partial class TcpTransportTests : TransportTestSuite
 
         static TcpClient CreateClient(EndPoint address, ILocalMember member, TimeSpan timeout) => new(member, address)
         {
-            MemoryAllocator = MemoryAllocator<byte>.Default,
             RequestTimeout = timeout,
             ConnectTimeout = timeout,
             TransmissionBlockSize = 300,
@@ -212,7 +201,6 @@ public sealed partial class TcpTransportTests : TransportTestSuite
     {
         static TcpServer CreateServer(ILocalMember member, EndPoint address, TimeSpan timeout) => new(address, 100, member, NullLoggerFactory.Instance)
         {
-            MemoryAllocator = MemoryAllocator<byte>.Default,
             TransmissionBlockSize = 400,
             ReceiveTimeout = timeout,
             GracefulShutdownTimeout = 2000
@@ -220,7 +208,6 @@ public sealed partial class TcpTransportTests : TransportTestSuite
 
         static TcpClient CreateClient(EndPoint address, ILocalMember member, TimeSpan timeout) => new(member, address)
         {
-            MemoryAllocator = MemoryAllocator<byte>.Default,
             TransmissionBlockSize = 400,
             RequestTimeout = timeout,
             ConnectTimeout = timeout,
@@ -234,7 +221,6 @@ public sealed partial class TcpTransportTests : TransportTestSuite
     {
         static TcpServer CreateServer(ILocalMember member, EndPoint address, TimeSpan timeout) => new(address, 100, member, NullLoggerFactory.Instance)
         {
-            MemoryAllocator = MemoryAllocator<byte>.Default,
             TransmissionBlockSize = 400,
             ReceiveTimeout = timeout,
             GracefulShutdownTimeout = 2000
@@ -242,7 +228,6 @@ public sealed partial class TcpTransportTests : TransportTestSuite
 
         static TcpClient CreateClient(EndPoint address, ILocalMember member, TimeSpan timeout) => new(member, address)
         {
-            MemoryAllocator = MemoryAllocator<byte>.Default,
             TransmissionBlockSize = 400,
             RequestTimeout = timeout,
             ConnectTimeout = timeout,
@@ -268,14 +253,12 @@ public sealed partial class TcpTransportTests : TransportTestSuite
     {
         static TcpServer CreateServer(ILocalMember member, EndPoint address, TimeSpan timeout) => new(address, 100, member, NullLoggerFactory.Instance)
         {
-            MemoryAllocator = MemoryAllocator<byte>.Default,
             ReceiveTimeout = timeout,
             GracefulShutdownTimeout = 2000
         };
 
         static TcpClient CreateClient(EndPoint address, ILocalMember member, TimeSpan timeout) => new(member, address)
         {
-            MemoryAllocator = MemoryAllocator<byte>.Default,
             RequestTimeout = timeout,
             ConnectTimeout = timeout,
         };
@@ -291,7 +274,6 @@ public sealed partial class TcpTransportTests : TransportTestSuite
     {
         static TcpServer CreateServer(ILocalMember member, EndPoint address, TimeSpan timeout) => new(address, 100, member, NullLoggerFactory.Instance)
         {
-            MemoryAllocator = MemoryAllocator<byte>.Default,
             TransmissionBlockSize = 350,
             ReceiveTimeout = timeout,
             GracefulShutdownTimeout = 2000
@@ -299,7 +281,6 @@ public sealed partial class TcpTransportTests : TransportTestSuite
 
         static TcpClient CreateClient(EndPoint address, ILocalMember member, TimeSpan timeout) => new(member, address)
         {
-            MemoryAllocator = MemoryAllocator<byte>.Default,
             RequestTimeout = timeout,
             ConnectTimeout = timeout,
             TransmissionBlockSize = 350,
@@ -375,7 +356,6 @@ public sealed partial class TcpTransportTests : TransportTestSuite
     {
         static TcpServer CreateServer(ILocalMember member, EndPoint address, TimeSpan timeout) => new(address, 100, member, NullLoggerFactory.Instance)
         {
-            MemoryAllocator = MemoryAllocator<byte>.Default,
             TransmissionBlockSize = 350,
             ReceiveTimeout = timeout,
             GracefulShutdownTimeout = 2000
@@ -383,7 +363,6 @@ public sealed partial class TcpTransportTests : TransportTestSuite
 
         static TcpClient CreateClient(EndPoint address, ILocalMember member, TimeSpan timeout) => new(member, address)
         {
-            MemoryAllocator = MemoryAllocator<byte>.Default,
             RequestTimeout = timeout,
             ConnectTimeout = timeout,
             TransmissionBlockSize = 350,
@@ -489,12 +468,12 @@ public sealed partial class TcpTransportTests : TransportTestSuite
         Equal(0L, wal1.LastEntryIndex);
 
         // Simulate AuditTrail.Term advancing while LeaderState is still on the previous term
-        await ((IPersistentState)wal1).UpdateTermAsync(currentTerm + 1L, resetLastVote: false, TestToken);
+        await wal1.As<IPersistentState>().UpdateTermAsync(currentTerm + 1L, resetLastVote: false, TestToken);
         await ThrowsAsync<NotLeaderException>(host1.ReplicateAsync(ReadOnlyMemory<byte>.Empty, token: TestToken).AsTask);
         Equal(0L, wal1.LastEntryIndex);
 
         // Simulate a higher-term entry present in AuditTrail while LeaderState is still on the previous term
-        await ((IPersistentState)wal1).AppendAsync(new EmptyLogEntry { Term = currentTerm + 1L }, TestToken);
+        await wal1.As<IPersistentState>().AppendAsync(new EmptyLogEntry { Term = currentTerm + 1L }, TestToken);
         var ex = await ThrowsAsync<NotLeaderException>(host1.ReplicateAsync(new EmptyLogEntry { Term = currentTerm }, TestToken).AsTask);
         IsType<TermViolationException>(ex.InnerException);
         Equal(1L, wal1.LastEntryIndex);

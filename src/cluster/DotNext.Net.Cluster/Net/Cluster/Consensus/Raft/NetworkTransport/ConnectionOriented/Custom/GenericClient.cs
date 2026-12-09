@@ -67,8 +67,6 @@ internal sealed class GenericClient : Client
     {
     }
     
-    public required MemoryAllocator<byte> DefaultAllocator { get; init; }
-    
     public required IConnectionFactory ConnectionFactory { get; init; }
 
     private protected override async ValueTask<IConnectionContext> ConnectAsync(CancellationToken token)
@@ -85,6 +83,6 @@ internal sealed class GenericClient : Client
             await connectDurationTracker.DisposeAsync().ConfigureAwait(false);
         }
 
-        return new GenericConnectionContext(transport, DefaultAllocator);
+        return new GenericConnectionContext(transport, localMember.MemoryAllocator);
     }
 }

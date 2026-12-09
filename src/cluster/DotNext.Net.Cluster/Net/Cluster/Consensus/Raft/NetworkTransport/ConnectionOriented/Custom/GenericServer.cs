@@ -23,19 +23,16 @@ internal sealed class GenericServer : Server
     internal GenericServer(EndPoint address, ILocalMember localMember, ILoggerFactory loggerFactory)
         : base(address, localMember, loggerFactory)
     {
+        ReceiveTimeout = localMember[TimeoutType.RequestTimeout];
         transmissionState = new();
         lifecycleToken = transmissionState.Token; // cache token here to avoid ObjectDisposedException in HandleConnection
 
         multiplexer = new() { MaximumRetained = 100 };
     }
-    
+
     public required IConnectionListenerFactory ListenerFactory { get; init; }
 
-    public override TimeSpan ReceiveTimeout
-    {
-        get;
-        init;
-    }
+    public override required TimeSpan ReceiveTimeout { get; init; }
 
     [AsyncMethodBuilder(typeof(SpawningAsyncTaskMethodBuilder))]
     private async Task HandleConnection(ConnectionContext connection, int transmissionSize, EndPoint? clientAddress, MemoryAllocator<byte> allocator)

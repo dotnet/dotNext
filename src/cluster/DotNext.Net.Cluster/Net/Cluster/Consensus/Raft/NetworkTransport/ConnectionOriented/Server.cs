@@ -26,7 +26,7 @@ internal abstract partial class Server : Disposable, IServer
         logger = loggerFactory.CreateLogger(GetType());
     }
 
-    public abstract TimeSpan ReceiveTimeout
+    public abstract required TimeSpan ReceiveTimeout
     {
         get;
         init;
@@ -34,7 +34,7 @@ internal abstract partial class Server : Disposable, IServer
 
     public EndPoint Address { get; }
 
-    public required MemoryAllocator<byte> MemoryAllocator { get; init; }
+    protected MemoryAllocator<byte> MemoryAllocator => localMember.MemoryAllocator;
 
     public abstract ValueTask StartAsync(CancellationToken token);
 

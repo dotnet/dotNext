@@ -206,7 +206,7 @@ public partial class RaftCluster<TMember>
 
         var leaderState = LeaderStateOrException;
         var tokenSource = CombineTokens(token, leaderState.Token);
-        var process = new ReplicationProcess<TMember>(member, replicationLag)
+        var process = new ReplicationProcess<TMember>(member, MaxReplicationLag)
         {
             Logger = Logger,
             Term = leaderState.Term,
