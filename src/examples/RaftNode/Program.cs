@@ -111,9 +111,8 @@ static async Task UseAspNetCoreHost(int port, string? persistentStorage, Cancell
     }
 }
 
-static async Task UseConfiguration(RaftCluster.NodeConfiguration config, string? persistentStorage, CancellationToken token)
+static async Task UseTcpTransport(int port, string? persistentStorage, bool useSsl, CancellationToken token)
 {
-    AddMembersToCluster((InMemoryClusterConfigurationStorage<EndPoint>)config.ConfigurationStorage);
     Func<IRaftCluster, DataModifier?> factory;
     IPersistentState wal;
     if (persistentStorage is { Length: > 0 })
@@ -129,7 +128,26 @@ static async Task UseConfiguration(RaftCluster.NodeConfiguration config, string?
         factory = Func<IRaftCluster?, DataModifier?>.Constant(null);
     }
 
-    await using var cluster = new RaftCluster(config) { AuditTrail = wal };
+    var config = new RaftCluster.TcpConfiguration(new IPEndPoint(IPAddress.Loopback, port))
+    {
+        TransmissionBlockSize = 4096,
+        SslOptions = useSsl ? CreateSslOptions() : null,
+        LoggerFactory = LoggerFactory.Create(ConfigureLogging)
+    };
+
+    await using var cluster = new RaftCluster(config)
+    {
+        ElectionTimeoutBoundaries = new()
+        {
+            LowerValue = 150,
+            UpperValue = 300,
+        },
+
+        ColdStart = false,
+        AuditTrail = wal
+    };
+
+    AddMembersToCluster((InMemoryClusterConfigurationStorage<EndPoint>)cluster.ConfigurationStorage);
     var modifier = factory.Invoke(cluster);
     cluster.LeaderChanged += ClusterConfigurator.LeaderChanged;
     await cluster.StartAsync(token);
@@ -151,26 +169,6 @@ static async Task UseConfiguration(RaftCluster.NodeConfiguration config, string?
 
         builder.Build();
     }
-}
-
-static void ConfigureLogging(ILoggingBuilder builder)
-    => builder.AddConsole().SetMinimumLevel(LogLevel.Error);
-
-static Task UseTcpTransport(int port, string? persistentStorage, bool useSsl, CancellationToken token)
-{
-    var configuration = new RaftCluster.TcpConfiguration(new IPEndPoint(IPAddress.Loopback, port))
-    {
-        RequestTimeout = TimeSpan.FromMilliseconds(140),
-        LowerElectionTimeout = 150,
-        UpperElectionTimeout = 300,
-        TransmissionBlockSize = 4096,
-        ColdStart = false,
-        SslOptions = useSsl ? CreateSslOptions() : null,
-        ConfigurationStorage = null, // use in-memory static config
-        LoggerFactory = LoggerFactory.Create(ConfigureLogging),
-    };
-
-    return UseConfiguration(configuration, persistentStorage, token);
 
     static SslOptions CreateSslOptions() => new()
     {
@@ -185,6 +183,9 @@ static Task UseTcpTransport(int port, string? persistentStorage, bool useSsl, Ca
         }
     };
 }
+
+static void ConfigureLogging(ILoggingBuilder builder)
+    => builder.AddConsole().SetMinimumLevel(LogLevel.Error);
 
 static Task StartNode(string protocol, int port, string? persistentStorage, CancellationToken token)
 {

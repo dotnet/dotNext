@@ -31,9 +31,12 @@ public partial class RaftCluster : RaftCluster<RaftClusterMember>, ILocalMember
     /// </summary>
     /// <param name="configuration">The configuration of the cluster.</param>
     public RaftCluster(NodeConfiguration configuration)
+#pragma warning disable CS0618 // Type or member is obsolete
         : base(configuration, configuration.MeasurementTags)
+#pragma warning restore CS0618 // Type or member is obsolete
     {
         EndPointComparer = configuration.As<INodeConfiguration>().EndPointComparer;
+#pragma warning disable CS0618 // Type or member is obsolete
         metadata = configuration.Metadata.ToFrozenDictionary(StringComparer.Ordinal);
         MemoryAllocator = configuration.MemoryAllocator;
         Announcer = configuration.Announcer;
@@ -41,6 +44,7 @@ public partial class RaftCluster : RaftCluster<RaftClusterMember>, ILocalMember
         ColdStart = configuration.ColdStart;
         ConfigurationStorage = configuration.ConfigurationStorage;
         RequestTimeout = configuration.RequestTimeout;
+#pragma warning restore CS0618 // Type or member is obsolete
 
         clientFactory = configuration.CreateClient;
         serverFactory = configuration.CreateServer;

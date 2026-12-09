@@ -111,14 +111,18 @@ public sealed class CustomTransportTests : TransportTestSuite
 
         static RaftCluster CreateCluster(int port, bool coldStart, IPersistentState wal)
         {
-            var config = new RaftCluster.CustomTransportConfiguration(new IPEndPoint(IPAddress.Loopback, port), CreateServerFactory(), CreateClientFactory())
+            var config = new RaftCluster.CustomTransportConfiguration(
+                new IPEndPoint(IPAddress.Loopback, port),
+                CreateServerFactory(),
+                CreateClientFactory());
+
+            return new(config)
             {
                 ColdStart = coldStart,
                 ConfigurationStorage = null,
                 IsLeaderLeaseEnabled = true,
+                AuditTrail = wal
             };
-
-            return new(config) { AuditTrail = wal };
         }
     }
 }

@@ -5,7 +5,10 @@ namespace DotNext.Net.Cluster.Consensus.Raft;
 /// <summary>
 /// Represents configuration of cluster member.
 /// </summary>
-public class ClusterMemberConfiguration : IClusterMemberConfiguration
+public class ClusterMemberConfiguration :
+#pragma warning disable CS0618 // Type or member is obsolete
+    IClusterMemberConfiguration
+#pragma warning restore CS0618 // Type or member is obsolete
 {
     private ElectionTimeout electionTimeout = ElectionTimeout.Recommended;
     private TimeSpan? rpcTimeout;

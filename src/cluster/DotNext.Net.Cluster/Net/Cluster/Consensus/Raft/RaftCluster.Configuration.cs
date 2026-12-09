@@ -20,7 +20,10 @@ public partial class RaftCluster
     /// <summary>
     /// Represents transport-agnostic configuration of cluster member.
     /// </summary>
-    public abstract class NodeConfiguration : INodeConfiguration, IClusterMemberConfiguration
+    public abstract class NodeConfiguration : INodeConfiguration,
+#pragma warning disable CS0618 // Type or member is obsolete
+        IClusterMemberConfiguration
+#pragma warning restore CS0618 // Type or member is obsolete
     {
         private readonly ElectionTimeout electionTimeout;
         private readonly TimeSpan? requestTimeout;
@@ -229,7 +232,9 @@ public partial class RaftCluster
         /// </summary>
         public TimeSpan ConnectTimeout
         {
+#pragma warning disable CS0618 // Type or member is obsolete
             get => connectTimeout ?? TimeSpan.FromMilliseconds(LowerElectionTimeout * HeartbeatThreshold);
+#pragma warning restore CS0618 // Type or member is obsolete
             init => connectTimeout = value > TimeSpan.Zero ? value : throw new ArgumentOutOfRangeException(nameof(value));
         }
 
@@ -328,7 +333,9 @@ public partial class RaftCluster
         /// </summary>
         public TimeSpan GracefulShutdownTimeout
         {
+#pragma warning disable CS0618 // Type or member is obsolete
             get => gracefulShutdown ?? RequestTimeout;
+#pragma warning restore CS0618 // Type or member is obsolete
             init => gracefulShutdown = value;
         }
 
@@ -364,7 +371,9 @@ public partial class RaftCluster
         /// </summary>
         public TimeSpan ConnectTimeout
         {
+#pragma warning disable CS0618 // Type or member is obsolete
             get => connectTimeout ?? TimeSpan.FromMilliseconds(LowerElectionTimeout * HeartbeatThreshold);
+#pragma warning restore CS0618 // Type or member is obsolete
             init => connectTimeout = value > TimeSpan.Zero ? value : throw new ArgumentOutOfRangeException(nameof(value));
         }
 

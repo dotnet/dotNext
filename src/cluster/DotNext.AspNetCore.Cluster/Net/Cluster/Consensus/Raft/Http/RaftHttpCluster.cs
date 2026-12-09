@@ -38,7 +38,9 @@ internal sealed partial class RaftHttpCluster : RaftCluster<RaftClusterMember>, 
     private RaftHttpCluster(
         IOptionsMonitor<HttpClusterMemberConfiguration> config,
         ILogger logger)
+#pragma warning disable CS0618 // Type or member is obsolete
         : base(config.CurrentValue, GetMeasurementTags(config.CurrentValue, out var localNode))
+#pragma warning restore CS0618 // Type or member is obsolete
     {
         var currentConfig = config.CurrentValue;
         syncRoot = new();

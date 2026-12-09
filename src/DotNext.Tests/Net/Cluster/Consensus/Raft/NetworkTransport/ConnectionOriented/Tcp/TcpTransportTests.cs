@@ -296,15 +296,13 @@ public sealed partial class TcpTransportTests : TransportTestSuite
 
         static RaftCluster CreateCluster(int port, bool coldStart,  IPersistentState wal)
         {
-            var config = new RaftCluster.TcpConfiguration(new IPEndPoint(IPAddress.Loopback, port))
+            var config = new RaftCluster.TcpConfiguration(new IPEndPoint(IPAddress.Loopback, port));
+
+            return new(config)
             {
                 ColdStart = coldStart,
                 ConfigurationStorage = null,
                 IsLeaderLeaseEnabled = true,
-            };
-
-            return new(config)
-            {
                 AuditTrail = wal,
             };
         }
@@ -319,14 +317,12 @@ public sealed partial class TcpTransportTests : TransportTestSuite
 
         static RaftCluster CreateCluster(int port, bool coldStart, IPersistentState wal)
         {
-            var config = new RaftCluster.TcpConfiguration(new IPEndPoint(IPAddress.Loopback, port))
-            {
-                ColdStart = coldStart,
-                ConfigurationStorage = null,
-            };
+            var config = new RaftCluster.TcpConfiguration(new IPEndPoint(IPAddress.Loopback, port));
 
             return new(config)
             {
+                ColdStart = coldStart,
+                ConfigurationStorage = null,
                 AuditTrail = wal,
             };
         }
@@ -339,13 +335,12 @@ public sealed partial class TcpTransportTests : TransportTestSuite
 
         static RaftCluster CreateCluster(int port, bool coldStart, IPersistentState log)
         {
-            var config = new RaftCluster.TcpConfiguration(new IPEndPoint(IPAddress.Loopback, port))
+            var config = new RaftCluster.TcpConfiguration(new IPEndPoint(IPAddress.Loopback, port));
+
+            return new(config)
             {
                 ColdStart = coldStart,
                 ConfigurationStorage = null,
-            };
-            return new(config)
-            {
                 AuditTrail = log,
             };
         }
@@ -372,11 +367,27 @@ public sealed partial class TcpTransportTests : TransportTestSuite
     }
 
     [Fact]
-    public static async Task ConcurrentElection()   // https://github.com/dotnet/dotNext/issues/168
+    public static async Task ConcurrentElection() // https://github.com/dotnet/dotNext/issues/168
     {
-        await using var host1 = new RaftCluster(CreateConfiguration(Host1Port)) { AuditTrail = new ConsensusOnlyState() };
-        await using var host2 = new RaftCluster(CreateConfiguration(Host2Port)) { AuditTrail = new ConsensusOnlyState() };
-        await using var host3 = new RaftCluster(CreateConfiguration(Host3Port)) { AuditTrail = new ConsensusOnlyState() };
+        await using var host1 = new RaftCluster(CreateConfiguration(Host1Port))
+        {
+            ColdStart = false,
+            AuditTrail = new ConsensusOnlyState()
+        };
+        AddTestNodes(host1);
+
+        await using var host2 = new RaftCluster(CreateConfiguration(Host2Port))
+        {
+            ColdStart = false,
+            AuditTrail = new ConsensusOnlyState()
+        };
+        AddTestNodes(host2);
+        await using var host3 = new RaftCluster(CreateConfiguration(Host3Port))
+        {
+            ColdStart = false,
+            AuditTrail = new ConsensusOnlyState()
+        };
+        AddTestNodes(host3);
 
         // start in parallel
         await Task.WhenAll(
@@ -407,20 +418,35 @@ public sealed partial class TcpTransportTests : TransportTestSuite
         await host2.StopAsync(TestToken);
         await host3.StopAsync(TestToken);
     }
-    
+
     [Fact]
     public static async Task ReplicateLogEntry()
     {
         await using var wal1 = CreateWal();
-        await using var host1 = new RaftCluster(CreateConfiguration(Host1Port)) { AuditTrail = wal1 };
+        await using var host1 = new RaftCluster(CreateConfiguration(Host1Port))
+        {
+            ColdStart = false,
+            AuditTrail = wal1
+        };
+        AddTestNodes(host1);
         await host1.StartAsync(TestToken);
-        
+
         await using var wal2 = CreateWal();
-        await using var host2 = new RaftCluster(CreateConfiguration(Host2Port)) { AuditTrail = wal2 };
+        await using var host2 = new RaftCluster(CreateConfiguration(Host2Port))
+        {
+            ColdStart = false,
+            AuditTrail = wal2
+        };
+        AddTestNodes(host2);
         await host2.StartAsync(TestToken);
-        
+
         await using var wal3 = CreateWal();
-        await using var host3 = new RaftCluster(CreateConfiguration(Host3Port)) { AuditTrail = wal3 };
+        await using var host3 = new RaftCluster(CreateConfiguration(Host3Port))
+        {
+            ColdStart = false,
+            AuditTrail = wal3
+        };
+        AddTestNodes(host3);
         await host3.StartAsync(TestToken);
 
         await AssertLeadershipAsync(EqualityComparer<EndPoint>.Default, host1, host2, host3);
@@ -441,7 +467,11 @@ public sealed partial class TcpTransportTests : TransportTestSuite
     public static async Task SingleNodeDeployment()
     {
         await using var wal1 = CreateWal();
-        await using var host1 = new RaftCluster(CreateConfiguration(Host1Port, coldStart: true)) { AuditTrail = wal1 };
+        await using var host1 = new RaftCluster(CreateConfiguration(Host1Port))
+        {
+            ColdStart = true,
+            AuditTrail = wal1
+        };
         await host1.StartAsync(TestToken);
 
         var leadershipToken = await host1.WaitForLeadershipAsync(TestToken);
@@ -457,7 +487,11 @@ public sealed partial class TcpTransportTests : TransportTestSuite
     public static async Task RejectEntryWithMismatchedTerm()
     {
         await using var wal1 = CreateWal();
-        await using var host1 = new RaftCluster(CreateConfiguration(Host1Port, coldStart: true)) { AuditTrail = wal1 };
+        await using var host1 = new RaftCluster(CreateConfiguration(Host1Port))
+        {
+            ColdStart = true,
+            AuditTrail = wal1
+        };
         await host1.StartAsync(TestToken);
 
         await host1.WaitForLeadershipAsync(TestToken);
@@ -485,42 +519,46 @@ public sealed partial class TcpTransportTests : TransportTestSuite
     public static async Task WalVersioning()
     {
         await using var wal1 = CreateWal(version: 1);
-        await using var host1 = new RaftCluster(CreateConfiguration(Host1Port)) { AuditTrail = wal1 };
+        await using var host1 = new RaftCluster(CreateConfiguration(Host1Port))
+        {
+            ColdStart = false,
+            AuditTrail = wal1
+        };
+        AddTestNodes(host1);
         await host1.StartAsync(TestToken);
 
         await using var wal2 = CreateWal();
-        await using var host2 = new RaftCluster(CreateConfiguration(Host2Port)) { AuditTrail = wal2 };
+        await using var host2 = new RaftCluster(CreateConfiguration(Host2Port))
+        {
+            ColdStart = false,
+            AuditTrail = wal2
+        };
+        AddTestNodes(host2);
         await host2.StartAsync(TestToken);
 
         // host1 has higher version, so it cannot be a leader
         await host2.WaitForLeadershipAsync(TestToken);
     }
-    
-    private static RaftCluster.TcpConfiguration CreateConfiguration(int port, bool coldStart = false)
+
+    private static RaftCluster.TcpConfiguration CreateConfiguration(int port) => new(new IPEndPoint(IPAddress.Loopback, port))
     {
-        var result = new RaftCluster.TcpConfiguration(new IPEndPoint(IPAddress.Loopback, port))
-        {
-            // LowerElectionTimeout = 1000,
-            // UpperElectionTimeout = 2000,
-            ColdStart = coldStart,
-            LoggerFactory = CreateDebugLoggerFactory(port),
-            ConfigurationStorage = null,
-        };
+        // LowerElectionTimeout = 1000,
+        // UpperElectionTimeout = 2000,
+        LoggerFactory = CreateDebugLoggerFactory(port),
+    };
 
-        if (!coldStart)
-        {
-            var configuration = result.ConfigurationStorage as InMemoryClusterConfigurationStorage<EndPoint>;
-            NotNull(configuration);
-            var builder = configuration.CreateInitialConfigurationBuilder();
+    private static void AddTestNodes(RaftCluster cluster)
+    {
+        False(cluster.ColdStart);
+        var configuration = cluster.ConfigurationStorage as InMemoryClusterConfigurationStorage<EndPoint>;
+        NotNull(configuration);
+        var builder = configuration.CreateInitialConfigurationBuilder();
 
-            builder.Add(new IPEndPoint(IPAddress.Loopback, Host1Port));
-            builder.Add(new IPEndPoint(IPAddress.Loopback, Host2Port));
-            builder.Add(new IPEndPoint(IPAddress.Loopback, Host3Port));
+        builder.Add(new IPEndPoint(IPAddress.Loopback, Host1Port));
+        builder.Add(new IPEndPoint(IPAddress.Loopback, Host2Port));
+        builder.Add(new IPEndPoint(IPAddress.Loopback, Host3Port));
 
-            builder.Build();
-        }
-
-        return result;
+        builder.Build();
     }
 
     [Fact]
@@ -535,7 +573,11 @@ public sealed partial class TcpTransportTests : TransportTestSuite
         var applyGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var auditTrail = new DelayedApplyPersistentState(inner, applyGate);
 
-        await using var host = new RaftCluster(CreateConfiguration(Host1Port, coldStart: true)) { AuditTrail = auditTrail };
+        await using var host = new RaftCluster(CreateConfiguration(Host1Port))
+        {
+            ColdStart = true,
+            AuditTrail = auditTrail
+        };
         await host.StartAsync(TestToken);
         var ticket = NotNull(host.GetLeadershipTicket(out var expectedToken));
 
@@ -619,3 +661,4 @@ file sealed class DelayedApplyPersistentState(IPersistentState inner, TaskComple
         where TEntryImpl : IRaftLogEntry
         => inner.AppendAsync(entry, token);
 }
+
