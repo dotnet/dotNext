@@ -17013,6 +17013,21 @@ references:
   commentId: Overload:DotNext.IO.MemoryMappedFiles.ReadOnlySequenceAccessor.Dispose
   fullName: DotNext.IO.MemoryMappedFiles.ReadOnlySequenceAccessor.Dispose
   nameWithType: ReadOnlySequenceAccessor.Dispose
+- uid: DotNext.IO.MemoryMappedFiles.ReadOnlySequenceAccessor.Finalize
+  name: ~ReadOnlySequenceAccessor()
+  href: api/DotNext.IO.MemoryMappedFiles.ReadOnlySequenceAccessor.html#DotNext_IO_MemoryMappedFiles_ReadOnlySequenceAccessor_Finalize
+  commentId: M:DotNext.IO.MemoryMappedFiles.ReadOnlySequenceAccessor.Finalize
+  name.vb: ''
+  fullName: DotNext.IO.MemoryMappedFiles.ReadOnlySequenceAccessor.~ReadOnlySequenceAccessor()
+  fullName.vb: ''
+  nameWithType: ReadOnlySequenceAccessor.~ReadOnlySequenceAccessor()
+  nameWithType.vb: ''
+- uid: DotNext.IO.MemoryMappedFiles.ReadOnlySequenceAccessor.Finalize*
+  name: ~ReadOnlySequenceAccessor
+  href: api/DotNext.IO.MemoryMappedFiles.ReadOnlySequenceAccessor.html#DotNext_IO_MemoryMappedFiles_ReadOnlySequenceAccessor_Finalize_
+  commentId: Overload:DotNext.IO.MemoryMappedFiles.ReadOnlySequenceAccessor.Finalize
+  fullName: DotNext.IO.MemoryMappedFiles.ReadOnlySequenceAccessor.~ReadOnlySequenceAccessor
+  nameWithType: ReadOnlySequenceAccessor.~ReadOnlySequenceAccessor
 - uid: DotNext.IO.MemoryMappedFiles.ReadOnlySequenceAccessor.Sequence
   name: Sequence
   href: api/DotNext.IO.MemoryMappedFiles.ReadOnlySequenceAccessor.html#DotNext_IO_MemoryMappedFiles_ReadOnlySequenceAccessor_Sequence
@@ -17574,6 +17589,12 @@ references:
   fullName.vb: DotNext.IO.ModernTextReader.New
   nameWithType: ModernTextReader.ModernTextReader
   nameWithType.vb: ModernTextReader.New
+- uid: DotNext.IO.ModernTextReader.Read
+  name: Read()
+  href: api/DotNext.IO.ModernTextReader.html#DotNext_IO_ModernTextReader_Read
+  commentId: M:DotNext.IO.ModernTextReader.Read
+  fullName: DotNext.IO.ModernTextReader.Read()
+  nameWithType: ModernTextReader.Read()
 - uid: DotNext.IO.ModernTextReader.Read(System.Char[],System.Int32,System.Int32)
   name: Read(char[], int, int)
   href: api/DotNext.IO.ModernTextReader.html#DotNext_IO_ModernTextReader_Read_System_Char___System_Int32_System_Int32_
@@ -24467,6 +24488,198 @@ references:
   commentId: Overload:DotNext.Linq.Expressions.SliceExpression.VisitChildren
   fullName: DotNext.Linq.Expressions.SliceExpression.VisitChildren
   nameWithType: SliceExpression.VisitChildren
+- uid: DotNext.Linq.Expressions.TupleAccessExpression
+  name: TupleAccessExpression
+  href: api/DotNext.Linq.Expressions.TupleAccessExpression.html
+  commentId: T:DotNext.Linq.Expressions.TupleAccessExpression
+  fullName: DotNext.Linq.Expressions.TupleAccessExpression
+  nameWithType: TupleAccessExpression
+- uid: DotNext.Linq.Expressions.TupleAccessExpression.#ctor(System.Linq.Expressions.Expression,System.Int32)
+  name: TupleAccessExpression(Expression, int)
+  href: api/DotNext.Linq.Expressions.TupleAccessExpression.html#DotNext_Linq_Expressions_TupleAccessExpression__ctor_System_Linq_Expressions_Expression_System_Int32_
+  commentId: M:DotNext.Linq.Expressions.TupleAccessExpression.#ctor(System.Linq.Expressions.Expression,System.Int32)
+  name.vb: New(Expression, Integer)
+  fullName: DotNext.Linq.Expressions.TupleAccessExpression.TupleAccessExpression(System.Linq.Expressions.Expression, int)
+  fullName.vb: DotNext.Linq.Expressions.TupleAccessExpression.New(System.Linq.Expressions.Expression, Integer)
+  nameWithType: TupleAccessExpression.TupleAccessExpression(Expression, int)
+  nameWithType.vb: TupleAccessExpression.New(Expression, Integer)
+- uid: DotNext.Linq.Expressions.TupleAccessExpression.#ctor*
+  name: TupleAccessExpression
+  href: api/DotNext.Linq.Expressions.TupleAccessExpression.html#DotNext_Linq_Expressions_TupleAccessExpression__ctor_
+  commentId: Overload:DotNext.Linq.Expressions.TupleAccessExpression.#ctor
+  name.vb: New
+  fullName: DotNext.Linq.Expressions.TupleAccessExpression.TupleAccessExpression
+  fullName.vb: DotNext.Linq.Expressions.TupleAccessExpression.New
+  nameWithType: TupleAccessExpression.TupleAccessExpression
+  nameWithType.vb: TupleAccessExpression.New
+- uid: DotNext.Linq.Expressions.TupleAccessExpression.Index
+  name: Index
+  href: api/DotNext.Linq.Expressions.TupleAccessExpression.html#DotNext_Linq_Expressions_TupleAccessExpression_Index
+  commentId: P:DotNext.Linq.Expressions.TupleAccessExpression.Index
+  fullName: DotNext.Linq.Expressions.TupleAccessExpression.Index
+  nameWithType: TupleAccessExpression.Index
+- uid: DotNext.Linq.Expressions.TupleAccessExpression.Index*
+  name: Index
+  href: api/DotNext.Linq.Expressions.TupleAccessExpression.html#DotNext_Linq_Expressions_TupleAccessExpression_Index_
+  commentId: Overload:DotNext.Linq.Expressions.TupleAccessExpression.Index
+  fullName: DotNext.Linq.Expressions.TupleAccessExpression.Index
+  nameWithType: TupleAccessExpression.Index
+- uid: DotNext.Linq.Expressions.TupleAccessExpression.Reduce
+  name: Reduce()
+  href: api/DotNext.Linq.Expressions.TupleAccessExpression.html#DotNext_Linq_Expressions_TupleAccessExpression_Reduce
+  commentId: M:DotNext.Linq.Expressions.TupleAccessExpression.Reduce
+  fullName: DotNext.Linq.Expressions.TupleAccessExpression.Reduce()
+  nameWithType: TupleAccessExpression.Reduce()
+- uid: DotNext.Linq.Expressions.TupleAccessExpression.Reduce*
+  name: Reduce
+  href: api/DotNext.Linq.Expressions.TupleAccessExpression.html#DotNext_Linq_Expressions_TupleAccessExpression_Reduce_
+  commentId: Overload:DotNext.Linq.Expressions.TupleAccessExpression.Reduce
+  fullName: DotNext.Linq.Expressions.TupleAccessExpression.Reduce
+  nameWithType: TupleAccessExpression.Reduce
+- uid: DotNext.Linq.Expressions.TupleAccessExpression.Tuple
+  name: Tuple
+  href: api/DotNext.Linq.Expressions.TupleAccessExpression.html#DotNext_Linq_Expressions_TupleAccessExpression_Tuple
+  commentId: P:DotNext.Linq.Expressions.TupleAccessExpression.Tuple
+  fullName: DotNext.Linq.Expressions.TupleAccessExpression.Tuple
+  nameWithType: TupleAccessExpression.Tuple
+- uid: DotNext.Linq.Expressions.TupleAccessExpression.Tuple*
+  name: Tuple
+  href: api/DotNext.Linq.Expressions.TupleAccessExpression.html#DotNext_Linq_Expressions_TupleAccessExpression_Tuple_
+  commentId: Overload:DotNext.Linq.Expressions.TupleAccessExpression.Tuple
+  fullName: DotNext.Linq.Expressions.TupleAccessExpression.Tuple
+  nameWithType: TupleAccessExpression.Tuple
+- uid: DotNext.Linq.Expressions.TupleAccessExpression.Type
+  name: Type
+  href: api/DotNext.Linq.Expressions.TupleAccessExpression.html#DotNext_Linq_Expressions_TupleAccessExpression_Type
+  commentId: P:DotNext.Linq.Expressions.TupleAccessExpression.Type
+  fullName: DotNext.Linq.Expressions.TupleAccessExpression.Type
+  nameWithType: TupleAccessExpression.Type
+- uid: DotNext.Linq.Expressions.TupleAccessExpression.Type*
+  name: Type
+  href: api/DotNext.Linq.Expressions.TupleAccessExpression.html#DotNext_Linq_Expressions_TupleAccessExpression_Type_
+  commentId: Overload:DotNext.Linq.Expressions.TupleAccessExpression.Type
+  fullName: DotNext.Linq.Expressions.TupleAccessExpression.Type
+  nameWithType: TupleAccessExpression.Type
+- uid: DotNext.Linq.Expressions.TupleAccessExpression.Update(System.Linq.Expressions.Expression)
+  name: Update(Expression)
+  href: api/DotNext.Linq.Expressions.TupleAccessExpression.html#DotNext_Linq_Expressions_TupleAccessExpression_Update_System_Linq_Expressions_Expression_
+  commentId: M:DotNext.Linq.Expressions.TupleAccessExpression.Update(System.Linq.Expressions.Expression)
+  fullName: DotNext.Linq.Expressions.TupleAccessExpression.Update(System.Linq.Expressions.Expression)
+  nameWithType: TupleAccessExpression.Update(Expression)
+- uid: DotNext.Linq.Expressions.TupleAccessExpression.Update*
+  name: Update
+  href: api/DotNext.Linq.Expressions.TupleAccessExpression.html#DotNext_Linq_Expressions_TupleAccessExpression_Update_
+  commentId: Overload:DotNext.Linq.Expressions.TupleAccessExpression.Update
+  fullName: DotNext.Linq.Expressions.TupleAccessExpression.Update
+  nameWithType: TupleAccessExpression.Update
+- uid: DotNext.Linq.Expressions.TupleAccessExpression.VisitChildren(System.Linq.Expressions.ExpressionVisitor)
+  name: VisitChildren(ExpressionVisitor)
+  href: api/DotNext.Linq.Expressions.TupleAccessExpression.html#DotNext_Linq_Expressions_TupleAccessExpression_VisitChildren_System_Linq_Expressions_ExpressionVisitor_
+  commentId: M:DotNext.Linq.Expressions.TupleAccessExpression.VisitChildren(System.Linq.Expressions.ExpressionVisitor)
+  fullName: DotNext.Linq.Expressions.TupleAccessExpression.VisitChildren(System.Linq.Expressions.ExpressionVisitor)
+  nameWithType: TupleAccessExpression.VisitChildren(ExpressionVisitor)
+- uid: DotNext.Linq.Expressions.TupleAccessExpression.VisitChildren*
+  name: VisitChildren
+  href: api/DotNext.Linq.Expressions.TupleAccessExpression.html#DotNext_Linq_Expressions_TupleAccessExpression_VisitChildren_
+  commentId: Overload:DotNext.Linq.Expressions.TupleAccessExpression.VisitChildren
+  fullName: DotNext.Linq.Expressions.TupleAccessExpression.VisitChildren
+  nameWithType: TupleAccessExpression.VisitChildren
+- uid: DotNext.Linq.Expressions.TupleExpression
+  name: TupleExpression
+  href: api/DotNext.Linq.Expressions.TupleExpression.html
+  commentId: T:DotNext.Linq.Expressions.TupleExpression
+  fullName: DotNext.Linq.Expressions.TupleExpression
+  nameWithType: TupleExpression
+- uid: DotNext.Linq.Expressions.TupleExpression.#ctor(System.Collections.Generic.IEnumerable{System.Linq.Expressions.Expression})
+  name: TupleExpression(IEnumerable<Expression>)
+  href: api/DotNext.Linq.Expressions.TupleExpression.html#DotNext_Linq_Expressions_TupleExpression__ctor_System_Collections_Generic_IEnumerable_System_Linq_Expressions_Expression__
+  commentId: M:DotNext.Linq.Expressions.TupleExpression.#ctor(System.Collections.Generic.IEnumerable{System.Linq.Expressions.Expression})
+  name.vb: New(IEnumerable(Of Expression))
+  fullName: DotNext.Linq.Expressions.TupleExpression.TupleExpression(System.Collections.Generic.IEnumerable<System.Linq.Expressions.Expression>)
+  fullName.vb: DotNext.Linq.Expressions.TupleExpression.New(System.Collections.Generic.IEnumerable(Of System.Linq.Expressions.Expression))
+  nameWithType: TupleExpression.TupleExpression(IEnumerable<Expression>)
+  nameWithType.vb: TupleExpression.New(IEnumerable(Of Expression))
+- uid: DotNext.Linq.Expressions.TupleExpression.#ctor(System.ReadOnlySpan{System.Linq.Expressions.Expression})
+  name: TupleExpression(params ReadOnlySpan<Expression>)
+  href: api/DotNext.Linq.Expressions.TupleExpression.html#DotNext_Linq_Expressions_TupleExpression__ctor_System_ReadOnlySpan_System_Linq_Expressions_Expression__
+  commentId: M:DotNext.Linq.Expressions.TupleExpression.#ctor(System.ReadOnlySpan{System.Linq.Expressions.Expression})
+  name.vb: New(ReadOnlySpan(Of Expression))
+  fullName: DotNext.Linq.Expressions.TupleExpression.TupleExpression(params System.ReadOnlySpan<System.Linq.Expressions.Expression>)
+  fullName.vb: DotNext.Linq.Expressions.TupleExpression.New(System.ReadOnlySpan(Of System.Linq.Expressions.Expression))
+  nameWithType: TupleExpression.TupleExpression(params ReadOnlySpan<Expression>)
+  nameWithType.vb: TupleExpression.New(ReadOnlySpan(Of Expression))
+- uid: DotNext.Linq.Expressions.TupleExpression.#ctor*
+  name: TupleExpression
+  href: api/DotNext.Linq.Expressions.TupleExpression.html#DotNext_Linq_Expressions_TupleExpression__ctor_
+  commentId: Overload:DotNext.Linq.Expressions.TupleExpression.#ctor
+  name.vb: New
+  fullName: DotNext.Linq.Expressions.TupleExpression.TupleExpression
+  fullName.vb: DotNext.Linq.Expressions.TupleExpression.New
+  nameWithType: TupleExpression.TupleExpression
+  nameWithType.vb: TupleExpression.New
+- uid: DotNext.Linq.Expressions.TupleExpression.Elements
+  name: Elements
+  href: api/DotNext.Linq.Expressions.TupleExpression.html#DotNext_Linq_Expressions_TupleExpression_Elements
+  commentId: P:DotNext.Linq.Expressions.TupleExpression.Elements
+  fullName: DotNext.Linq.Expressions.TupleExpression.Elements
+  nameWithType: TupleExpression.Elements
+- uid: DotNext.Linq.Expressions.TupleExpression.Elements*
+  name: Elements
+  href: api/DotNext.Linq.Expressions.TupleExpression.html#DotNext_Linq_Expressions_TupleExpression_Elements_
+  commentId: Overload:DotNext.Linq.Expressions.TupleExpression.Elements
+  fullName: DotNext.Linq.Expressions.TupleExpression.Elements
+  nameWithType: TupleExpression.Elements
+- uid: DotNext.Linq.Expressions.TupleExpression.Reduce
+  name: Reduce()
+  href: api/DotNext.Linq.Expressions.TupleExpression.html#DotNext_Linq_Expressions_TupleExpression_Reduce
+  commentId: M:DotNext.Linq.Expressions.TupleExpression.Reduce
+  fullName: DotNext.Linq.Expressions.TupleExpression.Reduce()
+  nameWithType: TupleExpression.Reduce()
+- uid: DotNext.Linq.Expressions.TupleExpression.Reduce*
+  name: Reduce
+  href: api/DotNext.Linq.Expressions.TupleExpression.html#DotNext_Linq_Expressions_TupleExpression_Reduce_
+  commentId: Overload:DotNext.Linq.Expressions.TupleExpression.Reduce
+  fullName: DotNext.Linq.Expressions.TupleExpression.Reduce
+  nameWithType: TupleExpression.Reduce
+- uid: DotNext.Linq.Expressions.TupleExpression.Type
+  name: Type
+  href: api/DotNext.Linq.Expressions.TupleExpression.html#DotNext_Linq_Expressions_TupleExpression_Type
+  commentId: P:DotNext.Linq.Expressions.TupleExpression.Type
+  fullName: DotNext.Linq.Expressions.TupleExpression.Type
+  nameWithType: TupleExpression.Type
+- uid: DotNext.Linq.Expressions.TupleExpression.Type*
+  name: Type
+  href: api/DotNext.Linq.Expressions.TupleExpression.html#DotNext_Linq_Expressions_TupleExpression_Type_
+  commentId: Overload:DotNext.Linq.Expressions.TupleExpression.Type
+  fullName: DotNext.Linq.Expressions.TupleExpression.Type
+  nameWithType: TupleExpression.Type
+- uid: DotNext.Linq.Expressions.TupleExpression.Update(System.ReadOnlySpan{System.Linq.Expressions.Expression})
+  name: Update(params ReadOnlySpan<Expression>)
+  href: api/DotNext.Linq.Expressions.TupleExpression.html#DotNext_Linq_Expressions_TupleExpression_Update_System_ReadOnlySpan_System_Linq_Expressions_Expression__
+  commentId: M:DotNext.Linq.Expressions.TupleExpression.Update(System.ReadOnlySpan{System.Linq.Expressions.Expression})
+  name.vb: Update(ReadOnlySpan(Of Expression))
+  fullName: DotNext.Linq.Expressions.TupleExpression.Update(params System.ReadOnlySpan<System.Linq.Expressions.Expression>)
+  fullName.vb: DotNext.Linq.Expressions.TupleExpression.Update(System.ReadOnlySpan(Of System.Linq.Expressions.Expression))
+  nameWithType: TupleExpression.Update(params ReadOnlySpan<Expression>)
+  nameWithType.vb: TupleExpression.Update(ReadOnlySpan(Of Expression))
+- uid: DotNext.Linq.Expressions.TupleExpression.Update*
+  name: Update
+  href: api/DotNext.Linq.Expressions.TupleExpression.html#DotNext_Linq_Expressions_TupleExpression_Update_
+  commentId: Overload:DotNext.Linq.Expressions.TupleExpression.Update
+  fullName: DotNext.Linq.Expressions.TupleExpression.Update
+  nameWithType: TupleExpression.Update
+- uid: DotNext.Linq.Expressions.TupleExpression.VisitChildren(System.Linq.Expressions.ExpressionVisitor)
+  name: VisitChildren(ExpressionVisitor)
+  href: api/DotNext.Linq.Expressions.TupleExpression.html#DotNext_Linq_Expressions_TupleExpression_VisitChildren_System_Linq_Expressions_ExpressionVisitor_
+  commentId: M:DotNext.Linq.Expressions.TupleExpression.VisitChildren(System.Linq.Expressions.ExpressionVisitor)
+  fullName: DotNext.Linq.Expressions.TupleExpression.VisitChildren(System.Linq.Expressions.ExpressionVisitor)
+  nameWithType: TupleExpression.VisitChildren(ExpressionVisitor)
+- uid: DotNext.Linq.Expressions.TupleExpression.VisitChildren*
+  name: VisitChildren
+  href: api/DotNext.Linq.Expressions.TupleExpression.html#DotNext_Linq_Expressions_TupleExpression_VisitChildren_
+  commentId: Overload:DotNext.Linq.Expressions.TupleExpression.VisitChildren
+  fullName: DotNext.Linq.Expressions.TupleExpression.VisitChildren
+  nameWithType: TupleExpression.VisitChildren
 - uid: DotNext.Linq.Expressions.UnsignedRightShiftExpression
   name: UnsignedRightShiftExpression
   href: api/DotNext.Linq.Expressions.UnsignedRightShiftExpression.html
@@ -28640,6 +28853,18 @@ references:
   commentId: Overload:DotNext.Net.Cluster.Consensus.Raft.ClusterMemberConfiguration.Standby
   fullName: DotNext.Net.Cluster.Consensus.Raft.ClusterMemberConfiguration.Standby
   nameWithType: ClusterMemberConfiguration.Standby
+- uid: DotNext.Net.Cluster.Consensus.Raft.ClusterMemberConfiguration.SuppressGcDuringReplication
+  name: SuppressGcDuringReplication
+  href: api/DotNext.Net.Cluster.Consensus.Raft.ClusterMemberConfiguration.html#DotNext_Net_Cluster_Consensus_Raft_ClusterMemberConfiguration_SuppressGcDuringReplication
+  commentId: P:DotNext.Net.Cluster.Consensus.Raft.ClusterMemberConfiguration.SuppressGcDuringReplication
+  fullName: DotNext.Net.Cluster.Consensus.Raft.ClusterMemberConfiguration.SuppressGcDuringReplication
+  nameWithType: ClusterMemberConfiguration.SuppressGcDuringReplication
+- uid: DotNext.Net.Cluster.Consensus.Raft.ClusterMemberConfiguration.SuppressGcDuringReplication*
+  name: SuppressGcDuringReplication
+  href: api/DotNext.Net.Cluster.Consensus.Raft.ClusterMemberConfiguration.html#DotNext_Net_Cluster_Consensus_Raft_ClusterMemberConfiguration_SuppressGcDuringReplication_
+  commentId: Overload:DotNext.Net.Cluster.Consensus.Raft.ClusterMemberConfiguration.SuppressGcDuringReplication
+  fullName: DotNext.Net.Cluster.Consensus.Raft.ClusterMemberConfiguration.SuppressGcDuringReplication
+  nameWithType: ClusterMemberConfiguration.SuppressGcDuringReplication
 - uid: DotNext.Net.Cluster.Consensus.Raft.ClusterMemberConfiguration.UpperElectionTimeout
   name: UpperElectionTimeout
   href: api/DotNext.Net.Cluster.Consensus.Raft.ClusterMemberConfiguration.html#DotNext_Net_Cluster_Consensus_Raft_ClusterMemberConfiguration_UpperElectionTimeout
@@ -29653,18 +29878,6 @@ references:
   commentId: Overload:DotNext.Net.Cluster.Consensus.Raft.IClusterMemberConfiguration.ElectionTimeout
   fullName: DotNext.Net.Cluster.Consensus.Raft.IClusterMemberConfiguration.ElectionTimeout
   nameWithType: IClusterMemberConfiguration.ElectionTimeout
-- uid: DotNext.Net.Cluster.Consensus.Raft.IClusterMemberConfiguration.EndPointComparer
-  name: EndPointComparer
-  href: api/DotNext.Net.Cluster.Consensus.Raft.IClusterMemberConfiguration.html#DotNext_Net_Cluster_Consensus_Raft_IClusterMemberConfiguration_EndPointComparer
-  commentId: P:DotNext.Net.Cluster.Consensus.Raft.IClusterMemberConfiguration.EndPointComparer
-  fullName: DotNext.Net.Cluster.Consensus.Raft.IClusterMemberConfiguration.EndPointComparer
-  nameWithType: IClusterMemberConfiguration.EndPointComparer
-- uid: DotNext.Net.Cluster.Consensus.Raft.IClusterMemberConfiguration.EndPointComparer*
-  name: EndPointComparer
-  href: api/DotNext.Net.Cluster.Consensus.Raft.IClusterMemberConfiguration.html#DotNext_Net_Cluster_Consensus_Raft_IClusterMemberConfiguration_EndPointComparer_
-  commentId: Overload:DotNext.Net.Cluster.Consensus.Raft.IClusterMemberConfiguration.EndPointComparer
-  fullName: DotNext.Net.Cluster.Consensus.Raft.IClusterMemberConfiguration.EndPointComparer
-  nameWithType: IClusterMemberConfiguration.EndPointComparer
 - uid: DotNext.Net.Cluster.Consensus.Raft.IClusterMemberConfiguration.HeartbeatThreshold
   name: HeartbeatThreshold
   href: api/DotNext.Net.Cluster.Consensus.Raft.IClusterMemberConfiguration.html#DotNext_Net_Cluster_Consensus_Raft_IClusterMemberConfiguration_HeartbeatThreshold
@@ -29866,6 +30079,12 @@ references:
   commentId: T:DotNext.Net.Cluster.Consensus.Raft.IRaftCluster
   fullName: DotNext.Net.Cluster.Consensus.Raft.IRaftCluster
   nameWithType: IRaftCluster
+- uid: DotNext.Net.Cluster.Consensus.Raft.IRaftCluster.ApplyReadBarrierAsync(DotNext.Net.Cluster.Consensus.Raft.LeadershipTicket,DotNext.Net.Cluster.Consensus.Raft.ReadBarrierType,System.Threading.CancellationToken)
+  name: ApplyReadBarrierAsync(LeadershipTicket, ReadBarrierType, CancellationToken)
+  href: api/DotNext.Net.Cluster.Consensus.Raft.IRaftCluster.html#DotNext_Net_Cluster_Consensus_Raft_IRaftCluster_ApplyReadBarrierAsync_DotNext_Net_Cluster_Consensus_Raft_LeadershipTicket_DotNext_Net_Cluster_Consensus_Raft_ReadBarrierType_System_Threading_CancellationToken_
+  commentId: M:DotNext.Net.Cluster.Consensus.Raft.IRaftCluster.ApplyReadBarrierAsync(DotNext.Net.Cluster.Consensus.Raft.LeadershipTicket,DotNext.Net.Cluster.Consensus.Raft.ReadBarrierType,System.Threading.CancellationToken)
+  fullName: DotNext.Net.Cluster.Consensus.Raft.IRaftCluster.ApplyReadBarrierAsync(DotNext.Net.Cluster.Consensus.Raft.LeadershipTicket, DotNext.Net.Cluster.Consensus.Raft.ReadBarrierType, System.Threading.CancellationToken)
+  nameWithType: IRaftCluster.ApplyReadBarrierAsync(LeadershipTicket, ReadBarrierType, CancellationToken)
 - uid: DotNext.Net.Cluster.Consensus.Raft.IRaftCluster.ApplyReadBarrierAsync(DotNext.Net.Cluster.Consensus.Raft.ReadBarrierType,System.Threading.CancellationToken)
   name: ApplyReadBarrierAsync(ReadBarrierType, CancellationToken)
   href: api/DotNext.Net.Cluster.Consensus.Raft.IRaftCluster.html#DotNext_Net_Cluster_Consensus_Raft_IRaftCluster_ApplyReadBarrierAsync_DotNext_Net_Cluster_Consensus_Raft_ReadBarrierType_System_Threading_CancellationToken_
@@ -29890,18 +30109,6 @@ references:
   commentId: Overload:DotNext.Net.Cluster.Consensus.Raft.IRaftCluster.AuditTrail
   fullName: DotNext.Net.Cluster.Consensus.Raft.IRaftCluster.AuditTrail
   nameWithType: IRaftCluster.AuditTrail
-- uid: DotNext.Net.Cluster.Consensus.Raft.IRaftCluster.ConfirmLeadershipAsync(DotNext.Net.Cluster.Consensus.Raft.LeadershipTicket,System.Threading.CancellationToken)
-  name: ConfirmLeadershipAsync(LeadershipTicket, CancellationToken)
-  href: api/DotNext.Net.Cluster.Consensus.Raft.IRaftCluster.html#DotNext_Net_Cluster_Consensus_Raft_IRaftCluster_ConfirmLeadershipAsync_DotNext_Net_Cluster_Consensus_Raft_LeadershipTicket_System_Threading_CancellationToken_
-  commentId: M:DotNext.Net.Cluster.Consensus.Raft.IRaftCluster.ConfirmLeadershipAsync(DotNext.Net.Cluster.Consensus.Raft.LeadershipTicket,System.Threading.CancellationToken)
-  fullName: DotNext.Net.Cluster.Consensus.Raft.IRaftCluster.ConfirmLeadershipAsync(DotNext.Net.Cluster.Consensus.Raft.LeadershipTicket, System.Threading.CancellationToken)
-  nameWithType: IRaftCluster.ConfirmLeadershipAsync(LeadershipTicket, CancellationToken)
-- uid: DotNext.Net.Cluster.Consensus.Raft.IRaftCluster.ConfirmLeadershipAsync*
-  name: ConfirmLeadershipAsync
-  href: api/DotNext.Net.Cluster.Consensus.Raft.IRaftCluster.html#DotNext_Net_Cluster_Consensus_Raft_IRaftCluster_ConfirmLeadershipAsync_
-  commentId: Overload:DotNext.Net.Cluster.Consensus.Raft.IRaftCluster.ConfirmLeadershipAsync
-  fullName: DotNext.Net.Cluster.Consensus.Raft.IRaftCluster.ConfirmLeadershipAsync
-  nameWithType: IRaftCluster.ConfirmLeadershipAsync
 - uid: DotNext.Net.Cluster.Consensus.Raft.IRaftCluster.ConsensusToken
   name: ConsensusToken
   href: api/DotNext.Net.Cluster.Consensus.Raft.IRaftCluster.html#DotNext_Net_Cluster_Consensus_Raft_IRaftCluster_ConsensusToken
@@ -29926,30 +30133,33 @@ references:
   commentId: Overload:DotNext.Net.Cluster.Consensus.Raft.IRaftCluster.ElectionTimeout
   fullName: DotNext.Net.Cluster.Consensus.Raft.IRaftCluster.ElectionTimeout
   nameWithType: IRaftCluster.ElectionTimeout
-- uid: DotNext.Net.Cluster.Consensus.Raft.IRaftCluster.LeadershipTicket
-  name: LeadershipTicket
-  href: api/DotNext.Net.Cluster.Consensus.Raft.IRaftCluster.html#DotNext_Net_Cluster_Consensus_Raft_IRaftCluster_LeadershipTicket
-  commentId: P:DotNext.Net.Cluster.Consensus.Raft.IRaftCluster.LeadershipTicket
-  fullName: DotNext.Net.Cluster.Consensus.Raft.IRaftCluster.LeadershipTicket
-  nameWithType: IRaftCluster.LeadershipTicket
-- uid: DotNext.Net.Cluster.Consensus.Raft.IRaftCluster.LeadershipTicket*
-  name: LeadershipTicket
-  href: api/DotNext.Net.Cluster.Consensus.Raft.IRaftCluster.html#DotNext_Net_Cluster_Consensus_Raft_IRaftCluster_LeadershipTicket_
-  commentId: Overload:DotNext.Net.Cluster.Consensus.Raft.IRaftCluster.LeadershipTicket
-  fullName: DotNext.Net.Cluster.Consensus.Raft.IRaftCluster.LeadershipTicket
-  nameWithType: IRaftCluster.LeadershipTicket
-- uid: DotNext.Net.Cluster.Consensus.Raft.IRaftCluster.LeadershipToken
-  name: LeadershipToken
-  href: api/DotNext.Net.Cluster.Consensus.Raft.IRaftCluster.html#DotNext_Net_Cluster_Consensus_Raft_IRaftCluster_LeadershipToken
-  commentId: P:DotNext.Net.Cluster.Consensus.Raft.IRaftCluster.LeadershipToken
-  fullName: DotNext.Net.Cluster.Consensus.Raft.IRaftCluster.LeadershipToken
-  nameWithType: IRaftCluster.LeadershipToken
-- uid: DotNext.Net.Cluster.Consensus.Raft.IRaftCluster.LeadershipToken*
-  name: LeadershipToken
-  href: api/DotNext.Net.Cluster.Consensus.Raft.IRaftCluster.html#DotNext_Net_Cluster_Consensus_Raft_IRaftCluster_LeadershipToken_
-  commentId: Overload:DotNext.Net.Cluster.Consensus.Raft.IRaftCluster.LeadershipToken
-  fullName: DotNext.Net.Cluster.Consensus.Raft.IRaftCluster.LeadershipToken
-  nameWithType: IRaftCluster.LeadershipToken
+- uid: DotNext.Net.Cluster.Consensus.Raft.IRaftCluster.EnsureLeadershipAsync(DotNext.Net.Cluster.Consensus.Raft.LeadershipTicket,System.Threading.CancellationToken)
+  name: EnsureLeadershipAsync(LeadershipTicket, CancellationToken)
+  href: api/DotNext.Net.Cluster.Consensus.Raft.IRaftCluster.html#DotNext_Net_Cluster_Consensus_Raft_IRaftCluster_EnsureLeadershipAsync_DotNext_Net_Cluster_Consensus_Raft_LeadershipTicket_System_Threading_CancellationToken_
+  commentId: M:DotNext.Net.Cluster.Consensus.Raft.IRaftCluster.EnsureLeadershipAsync(DotNext.Net.Cluster.Consensus.Raft.LeadershipTicket,System.Threading.CancellationToken)
+  fullName: DotNext.Net.Cluster.Consensus.Raft.IRaftCluster.EnsureLeadershipAsync(DotNext.Net.Cluster.Consensus.Raft.LeadershipTicket, System.Threading.CancellationToken)
+  nameWithType: IRaftCluster.EnsureLeadershipAsync(LeadershipTicket, CancellationToken)
+- uid: DotNext.Net.Cluster.Consensus.Raft.IRaftCluster.EnsureLeadershipAsync*
+  name: EnsureLeadershipAsync
+  href: api/DotNext.Net.Cluster.Consensus.Raft.IRaftCluster.html#DotNext_Net_Cluster_Consensus_Raft_IRaftCluster_EnsureLeadershipAsync_
+  commentId: Overload:DotNext.Net.Cluster.Consensus.Raft.IRaftCluster.EnsureLeadershipAsync
+  fullName: DotNext.Net.Cluster.Consensus.Raft.IRaftCluster.EnsureLeadershipAsync
+  nameWithType: IRaftCluster.EnsureLeadershipAsync
+- uid: DotNext.Net.Cluster.Consensus.Raft.IRaftCluster.GetLeadershipTicket(System.Threading.CancellationToken@)
+  name: GetLeadershipTicket(out CancellationToken)
+  href: api/DotNext.Net.Cluster.Consensus.Raft.IRaftCluster.html#DotNext_Net_Cluster_Consensus_Raft_IRaftCluster_GetLeadershipTicket_System_Threading_CancellationToken__
+  commentId: M:DotNext.Net.Cluster.Consensus.Raft.IRaftCluster.GetLeadershipTicket(System.Threading.CancellationToken@)
+  name.vb: GetLeadershipTicket(CancellationToken)
+  fullName: DotNext.Net.Cluster.Consensus.Raft.IRaftCluster.GetLeadershipTicket(out System.Threading.CancellationToken)
+  fullName.vb: DotNext.Net.Cluster.Consensus.Raft.IRaftCluster.GetLeadershipTicket(System.Threading.CancellationToken)
+  nameWithType: IRaftCluster.GetLeadershipTicket(out CancellationToken)
+  nameWithType.vb: IRaftCluster.GetLeadershipTicket(CancellationToken)
+- uid: DotNext.Net.Cluster.Consensus.Raft.IRaftCluster.GetLeadershipTicket*
+  name: GetLeadershipTicket
+  href: api/DotNext.Net.Cluster.Consensus.Raft.IRaftCluster.html#DotNext_Net_Cluster_Consensus_Raft_IRaftCluster_GetLeadershipTicket_
+  commentId: Overload:DotNext.Net.Cluster.Consensus.Raft.IRaftCluster.GetLeadershipTicket
+  fullName: DotNext.Net.Cluster.Consensus.Raft.IRaftCluster.GetLeadershipTicket
+  nameWithType: IRaftCluster.GetLeadershipTicket
 - uid: DotNext.Net.Cluster.Consensus.Raft.IRaftCluster.LocalAddressMeterAttributeName
   name: LocalAddressMeterAttributeName
   href: api/DotNext.Net.Cluster.Consensus.Raft.IRaftCluster.html#DotNext_Net_Cluster_Consensus_Raft_IRaftCluster_LocalAddressMeterAttributeName
@@ -29992,15 +30202,15 @@ references:
   commentId: Overload:DotNext.Net.Cluster.Consensus.Raft.IRaftCluster.SetConfigurationStorage
   fullName: DotNext.Net.Cluster.Consensus.Raft.IRaftCluster.SetConfigurationStorage
   nameWithType: IRaftCluster.SetConfigurationStorage
-- uid: DotNext.Net.Cluster.Consensus.Raft.IRaftCluster.TryGetLeaseToken(System.Threading.CancellationToken@)
-  name: TryGetLeaseToken(out CancellationToken)
-  href: api/DotNext.Net.Cluster.Consensus.Raft.IRaftCluster.html#DotNext_Net_Cluster_Consensus_Raft_IRaftCluster_TryGetLeaseToken_System_Threading_CancellationToken__
-  commentId: M:DotNext.Net.Cluster.Consensus.Raft.IRaftCluster.TryGetLeaseToken(System.Threading.CancellationToken@)
-  name.vb: TryGetLeaseToken(CancellationToken)
-  fullName: DotNext.Net.Cluster.Consensus.Raft.IRaftCluster.TryGetLeaseToken(out System.Threading.CancellationToken)
-  fullName.vb: DotNext.Net.Cluster.Consensus.Raft.IRaftCluster.TryGetLeaseToken(System.Threading.CancellationToken)
-  nameWithType: IRaftCluster.TryGetLeaseToken(out CancellationToken)
-  nameWithType.vb: IRaftCluster.TryGetLeaseToken(CancellationToken)
+- uid: DotNext.Net.Cluster.Consensus.Raft.IRaftCluster.TryGetLeaseToken(DotNext.Net.Cluster.Consensus.Raft.LeadershipTicket@,System.Threading.CancellationToken@)
+  name: TryGetLeaseToken(in LeadershipTicket, out CancellationToken)
+  href: api/DotNext.Net.Cluster.Consensus.Raft.IRaftCluster.html#DotNext_Net_Cluster_Consensus_Raft_IRaftCluster_TryGetLeaseToken_DotNext_Net_Cluster_Consensus_Raft_LeadershipTicket__System_Threading_CancellationToken__
+  commentId: M:DotNext.Net.Cluster.Consensus.Raft.IRaftCluster.TryGetLeaseToken(DotNext.Net.Cluster.Consensus.Raft.LeadershipTicket@,System.Threading.CancellationToken@)
+  name.vb: TryGetLeaseToken(LeadershipTicket, CancellationToken)
+  fullName: DotNext.Net.Cluster.Consensus.Raft.IRaftCluster.TryGetLeaseToken(in DotNext.Net.Cluster.Consensus.Raft.LeadershipTicket, out System.Threading.CancellationToken)
+  fullName.vb: DotNext.Net.Cluster.Consensus.Raft.IRaftCluster.TryGetLeaseToken(DotNext.Net.Cluster.Consensus.Raft.LeadershipTicket, System.Threading.CancellationToken)
+  nameWithType: IRaftCluster.TryGetLeaseToken(in LeadershipTicket, out CancellationToken)
+  nameWithType.vb: IRaftCluster.TryGetLeaseToken(LeadershipTicket, CancellationToken)
 - uid: DotNext.Net.Cluster.Consensus.Raft.IRaftCluster.TryGetLeaseToken*
   name: TryGetLeaseToken
   href: api/DotNext.Net.Cluster.Consensus.Raft.IRaftCluster.html#DotNext_Net_Cluster_Consensus_Raft_IRaftCluster_TryGetLeaseToken_
@@ -31094,6 +31304,18 @@ references:
   commentId: Overload:DotNext.Net.Cluster.Consensus.Raft.RaftCluster.AddMemberAsync
   fullName: DotNext.Net.Cluster.Consensus.Raft.RaftCluster.AddMemberAsync
   nameWithType: RaftCluster.AddMemberAsync
+- uid: DotNext.Net.Cluster.Consensus.Raft.RaftCluster.Announcer
+  name: Announcer
+  href: api/DotNext.Net.Cluster.Consensus.Raft.RaftCluster.html#DotNext_Net_Cluster_Consensus_Raft_RaftCluster_Announcer
+  commentId: P:DotNext.Net.Cluster.Consensus.Raft.RaftCluster.Announcer
+  fullName: DotNext.Net.Cluster.Consensus.Raft.RaftCluster.Announcer
+  nameWithType: RaftCluster.Announcer
+- uid: DotNext.Net.Cluster.Consensus.Raft.RaftCluster.Announcer*
+  name: Announcer
+  href: api/DotNext.Net.Cluster.Consensus.Raft.RaftCluster.html#DotNext_Net_Cluster_Consensus_Raft_RaftCluster_Announcer_
+  commentId: Overload:DotNext.Net.Cluster.Consensus.Raft.RaftCluster.Announcer
+  fullName: DotNext.Net.Cluster.Consensus.Raft.RaftCluster.Announcer
+  nameWithType: RaftCluster.Announcer
 - uid: DotNext.Net.Cluster.Consensus.Raft.RaftCluster.BuiltInTransportConfiguration
   name: RaftCluster.BuiltInTransportConfiguration
   href: api/DotNext.Net.Cluster.Consensus.Raft.RaftCluster.BuiltInTransportConfiguration.html
@@ -31136,6 +31358,30 @@ references:
   commentId: Overload:DotNext.Net.Cluster.Consensus.Raft.RaftCluster.BuiltInTransportConfiguration.TimeToLive
   fullName: DotNext.Net.Cluster.Consensus.Raft.RaftCluster.BuiltInTransportConfiguration.TimeToLive
   nameWithType: RaftCluster.BuiltInTransportConfiguration.TimeToLive
+- uid: DotNext.Net.Cluster.Consensus.Raft.RaftCluster.ColdStart
+  name: ColdStart
+  href: api/DotNext.Net.Cluster.Consensus.Raft.RaftCluster.html#DotNext_Net_Cluster_Consensus_Raft_RaftCluster_ColdStart
+  commentId: P:DotNext.Net.Cluster.Consensus.Raft.RaftCluster.ColdStart
+  fullName: DotNext.Net.Cluster.Consensus.Raft.RaftCluster.ColdStart
+  nameWithType: RaftCluster.ColdStart
+- uid: DotNext.Net.Cluster.Consensus.Raft.RaftCluster.ColdStart*
+  name: ColdStart
+  href: api/DotNext.Net.Cluster.Consensus.Raft.RaftCluster.html#DotNext_Net_Cluster_Consensus_Raft_RaftCluster_ColdStart_
+  commentId: Overload:DotNext.Net.Cluster.Consensus.Raft.RaftCluster.ColdStart
+  fullName: DotNext.Net.Cluster.Consensus.Raft.RaftCluster.ColdStart
+  nameWithType: RaftCluster.ColdStart
+- uid: DotNext.Net.Cluster.Consensus.Raft.RaftCluster.ConfigurationStorage
+  name: ConfigurationStorage
+  href: api/DotNext.Net.Cluster.Consensus.Raft.RaftCluster.html#DotNext_Net_Cluster_Consensus_Raft_RaftCluster_ConfigurationStorage
+  commentId: P:DotNext.Net.Cluster.Consensus.Raft.RaftCluster.ConfigurationStorage
+  fullName: DotNext.Net.Cluster.Consensus.Raft.RaftCluster.ConfigurationStorage
+  nameWithType: RaftCluster.ConfigurationStorage
+- uid: DotNext.Net.Cluster.Consensus.Raft.RaftCluster.ConfigurationStorage*
+  name: ConfigurationStorage
+  href: api/DotNext.Net.Cluster.Consensus.Raft.RaftCluster.html#DotNext_Net_Cluster_Consensus_Raft_RaftCluster_ConfigurationStorage_
+  commentId: Overload:DotNext.Net.Cluster.Consensus.Raft.RaftCluster.ConfigurationStorage
+  fullName: DotNext.Net.Cluster.Consensus.Raft.RaftCluster.ConfigurationStorage
+  nameWithType: RaftCluster.ConfigurationStorage
 - uid: DotNext.Net.Cluster.Consensus.Raft.RaftCluster.CustomTransportConfiguration
   name: RaftCluster.CustomTransportConfiguration
   href: api/DotNext.Net.Cluster.Consensus.Raft.RaftCluster.CustomTransportConfiguration.html
@@ -31211,6 +31457,18 @@ references:
   commentId: Overload:DotNext.Net.Cluster.Consensus.Raft.RaftCluster.Dispose
   fullName: DotNext.Net.Cluster.Consensus.Raft.RaftCluster.Dispose
   nameWithType: RaftCluster.Dispose
+- uid: DotNext.Net.Cluster.Consensus.Raft.RaftCluster.EndPointComparer
+  name: EndPointComparer
+  href: api/DotNext.Net.Cluster.Consensus.Raft.RaftCluster.html#DotNext_Net_Cluster_Consensus_Raft_RaftCluster_EndPointComparer
+  commentId: P:DotNext.Net.Cluster.Consensus.Raft.RaftCluster.EndPointComparer
+  fullName: DotNext.Net.Cluster.Consensus.Raft.RaftCluster.EndPointComparer
+  nameWithType: RaftCluster.EndPointComparer
+- uid: DotNext.Net.Cluster.Consensus.Raft.RaftCluster.EndPointComparer*
+  name: EndPointComparer
+  href: api/DotNext.Net.Cluster.Consensus.Raft.RaftCluster.html#DotNext_Net_Cluster_Consensus_Raft_RaftCluster_EndPointComparer_
+  commentId: Overload:DotNext.Net.Cluster.Consensus.Raft.RaftCluster.EndPointComparer
+  fullName: DotNext.Net.Cluster.Consensus.Raft.RaftCluster.EndPointComparer
+  nameWithType: RaftCluster.EndPointComparer
 - uid: DotNext.Net.Cluster.Consensus.Raft.RaftCluster.LocalMemberAddress
   name: LocalMemberAddress
   href: api/DotNext.Net.Cluster.Consensus.Raft.RaftCluster.html#DotNext_Net_Cluster_Consensus_Raft_RaftCluster_LocalMemberAddress
@@ -31235,6 +31493,30 @@ references:
   commentId: Overload:DotNext.Net.Cluster.Consensus.Raft.RaftCluster.Logger
   fullName: DotNext.Net.Cluster.Consensus.Raft.RaftCluster.Logger
   nameWithType: RaftCluster.Logger
+- uid: DotNext.Net.Cluster.Consensus.Raft.RaftCluster.MemoryAllocator
+  name: MemoryAllocator
+  href: api/DotNext.Net.Cluster.Consensus.Raft.RaftCluster.html#DotNext_Net_Cluster_Consensus_Raft_RaftCluster_MemoryAllocator
+  commentId: P:DotNext.Net.Cluster.Consensus.Raft.RaftCluster.MemoryAllocator
+  fullName: DotNext.Net.Cluster.Consensus.Raft.RaftCluster.MemoryAllocator
+  nameWithType: RaftCluster.MemoryAllocator
+- uid: DotNext.Net.Cluster.Consensus.Raft.RaftCluster.MemoryAllocator*
+  name: MemoryAllocator
+  href: api/DotNext.Net.Cluster.Consensus.Raft.RaftCluster.html#DotNext_Net_Cluster_Consensus_Raft_RaftCluster_MemoryAllocator_
+  commentId: Overload:DotNext.Net.Cluster.Consensus.Raft.RaftCluster.MemoryAllocator
+  fullName: DotNext.Net.Cluster.Consensus.Raft.RaftCluster.MemoryAllocator
+  nameWithType: RaftCluster.MemoryAllocator
+- uid: DotNext.Net.Cluster.Consensus.Raft.RaftCluster.Metadata
+  name: Metadata
+  href: api/DotNext.Net.Cluster.Consensus.Raft.RaftCluster.html#DotNext_Net_Cluster_Consensus_Raft_RaftCluster_Metadata
+  commentId: P:DotNext.Net.Cluster.Consensus.Raft.RaftCluster.Metadata
+  fullName: DotNext.Net.Cluster.Consensus.Raft.RaftCluster.Metadata
+  nameWithType: RaftCluster.Metadata
+- uid: DotNext.Net.Cluster.Consensus.Raft.RaftCluster.Metadata*
+  name: Metadata
+  href: api/DotNext.Net.Cluster.Consensus.Raft.RaftCluster.html#DotNext_Net_Cluster_Consensus_Raft_RaftCluster_Metadata_
+  commentId: Overload:DotNext.Net.Cluster.Consensus.Raft.RaftCluster.Metadata
+  fullName: DotNext.Net.Cluster.Consensus.Raft.RaftCluster.Metadata
+  nameWithType: RaftCluster.Metadata
 - uid: DotNext.Net.Cluster.Consensus.Raft.RaftCluster.NodeConfiguration
   name: RaftCluster.NodeConfiguration
   href: api/DotNext.Net.Cluster.Consensus.Raft.RaftCluster.NodeConfiguration.html
@@ -31457,6 +31739,18 @@ references:
   commentId: Overload:DotNext.Net.Cluster.Consensus.Raft.RaftCluster.RemoveMemberAsync
   fullName: DotNext.Net.Cluster.Consensus.Raft.RaftCluster.RemoveMemberAsync
   nameWithType: RaftCluster.RemoveMemberAsync
+- uid: DotNext.Net.Cluster.Consensus.Raft.RaftCluster.RequestTimeout
+  name: RequestTimeout
+  href: api/DotNext.Net.Cluster.Consensus.Raft.RaftCluster.html#DotNext_Net_Cluster_Consensus_Raft_RaftCluster_RequestTimeout
+  commentId: P:DotNext.Net.Cluster.Consensus.Raft.RaftCluster.RequestTimeout
+  fullName: DotNext.Net.Cluster.Consensus.Raft.RaftCluster.RequestTimeout
+  nameWithType: RaftCluster.RequestTimeout
+- uid: DotNext.Net.Cluster.Consensus.Raft.RaftCluster.RequestTimeout*
+  name: RequestTimeout
+  href: api/DotNext.Net.Cluster.Consensus.Raft.RaftCluster.html#DotNext_Net_Cluster_Consensus_Raft_RaftCluster_RequestTimeout_
+  commentId: Overload:DotNext.Net.Cluster.Consensus.Raft.RaftCluster.RequestTimeout
+  fullName: DotNext.Net.Cluster.Consensus.Raft.RaftCluster.RequestTimeout
+  nameWithType: RaftCluster.RequestTimeout
 - uid: DotNext.Net.Cluster.Consensus.Raft.RaftCluster.StartAsync(System.Threading.CancellationToken)
   name: StartAsync(CancellationToken)
   href: api/DotNext.Net.Cluster.Consensus.Raft.RaftCluster.html#DotNext_Net_Cluster_Consensus_Raft_RaftCluster_StartAsync_System_Threading_CancellationToken_
@@ -31580,6 +31874,18 @@ references:
   commentId: Overload:DotNext.Net.Cluster.Consensus.Raft.RaftCluster.UnavailableMemberDetected
   fullName: DotNext.Net.Cluster.Consensus.Raft.RaftCluster.UnavailableMemberDetected
   nameWithType: RaftCluster.UnavailableMemberDetected
+- uid: DotNext.Net.Cluster.Consensus.Raft.RaftCluster.WarmupRounds
+  name: WarmupRounds
+  href: api/DotNext.Net.Cluster.Consensus.Raft.RaftCluster.html#DotNext_Net_Cluster_Consensus_Raft_RaftCluster_WarmupRounds
+  commentId: P:DotNext.Net.Cluster.Consensus.Raft.RaftCluster.WarmupRounds
+  fullName: DotNext.Net.Cluster.Consensus.Raft.RaftCluster.WarmupRounds
+  nameWithType: RaftCluster.WarmupRounds
+- uid: DotNext.Net.Cluster.Consensus.Raft.RaftCluster.WarmupRounds*
+  name: WarmupRounds
+  href: api/DotNext.Net.Cluster.Consensus.Raft.RaftCluster.html#DotNext_Net_Cluster_Consensus_Raft_RaftCluster_WarmupRounds_
+  commentId: Overload:DotNext.Net.Cluster.Consensus.Raft.RaftCluster.WarmupRounds
+  fullName: DotNext.Net.Cluster.Consensus.Raft.RaftCluster.WarmupRounds
+  nameWithType: RaftCluster.WarmupRounds
 - uid: DotNext.Net.Cluster.Consensus.Raft.RaftClusterConfiguration
   name: RaftClusterConfiguration
   href: api/DotNext.Net.Cluster.Consensus.Raft.RaftClusterConfiguration.html
@@ -31757,6 +32063,45 @@ references:
   fullName.vb: DotNext.Net.Cluster.Consensus.Raft.RaftClusterExtensions.ReplicateJsonAsync(Of T)(DotNext.Net.Cluster.Consensus.Raft.IRaftCluster, T, Object, System.Threading.CancellationToken)
   nameWithType: RaftClusterExtensions.ReplicateJsonAsync<T>(IRaftCluster, T, object?, CancellationToken)
   nameWithType.vb: RaftClusterExtensions.ReplicateJsonAsync(Of T)(IRaftCluster, T, Object, CancellationToken)
+- uid: DotNext.Net.Cluster.Consensus.Raft.RaftClusterExtensions.TryGetLeaseToken(DotNext.Net.Cluster.Consensus.Raft.IRaftCluster,System.Threading.CancellationToken@)
+  name: TryGetLeaseToken(IRaftCluster, out CancellationToken)
+  href: api/DotNext.Net.Cluster.Consensus.Raft.RaftClusterExtensions.html#DotNext_Net_Cluster_Consensus_Raft_RaftClusterExtensions_TryGetLeaseToken_DotNext_Net_Cluster_Consensus_Raft_IRaftCluster_System_Threading_CancellationToken__
+  commentId: M:DotNext.Net.Cluster.Consensus.Raft.RaftClusterExtensions.TryGetLeaseToken(DotNext.Net.Cluster.Consensus.Raft.IRaftCluster,System.Threading.CancellationToken@)
+  name.vb: TryGetLeaseToken(IRaftCluster, CancellationToken)
+  fullName: DotNext.Net.Cluster.Consensus.Raft.RaftClusterExtensions.TryGetLeaseToken(DotNext.Net.Cluster.Consensus.Raft.IRaftCluster, out System.Threading.CancellationToken)
+  fullName.vb: DotNext.Net.Cluster.Consensus.Raft.RaftClusterExtensions.TryGetLeaseToken(DotNext.Net.Cluster.Consensus.Raft.IRaftCluster, System.Threading.CancellationToken)
+  nameWithType: RaftClusterExtensions.TryGetLeaseToken(IRaftCluster, out CancellationToken)
+  nameWithType.vb: RaftClusterExtensions.TryGetLeaseToken(IRaftCluster, CancellationToken)
+- uid: DotNext.Net.Cluster.Consensus.Raft.RaftClusterExtensions.TryGetLeaseToken*
+  name: TryGetLeaseToken
+  href: api/DotNext.Net.Cluster.Consensus.Raft.RaftClusterExtensions.html#DotNext_Net_Cluster_Consensus_Raft_RaftClusterExtensions_TryGetLeaseToken_
+  commentId: Overload:DotNext.Net.Cluster.Consensus.Raft.RaftClusterExtensions.TryGetLeaseToken
+  fullName: DotNext.Net.Cluster.Consensus.Raft.RaftClusterExtensions.TryGetLeaseToken
+  nameWithType: RaftClusterExtensions.TryGetLeaseToken
+- uid: DotNext.Net.Cluster.Consensus.Raft.RaftClusterExtensions.get_LeadershipTicket(DotNext.Net.Cluster.Consensus.Raft.IRaftCluster)
+  name: get_LeadershipTicket(IRaftCluster)
+  href: api/DotNext.Net.Cluster.Consensus.Raft.RaftClusterExtensions.html#DotNext_Net_Cluster_Consensus_Raft_RaftClusterExtensions_get_LeadershipTicket_DotNext_Net_Cluster_Consensus_Raft_IRaftCluster_
+  commentId: M:DotNext.Net.Cluster.Consensus.Raft.RaftClusterExtensions.get_LeadershipTicket(DotNext.Net.Cluster.Consensus.Raft.IRaftCluster)
+  fullName: DotNext.Net.Cluster.Consensus.Raft.RaftClusterExtensions.get_LeadershipTicket(DotNext.Net.Cluster.Consensus.Raft.IRaftCluster)
+  nameWithType: RaftClusterExtensions.get_LeadershipTicket(IRaftCluster)
+- uid: DotNext.Net.Cluster.Consensus.Raft.RaftClusterExtensions.get_LeadershipTicket*
+  name: get_LeadershipTicket
+  href: api/DotNext.Net.Cluster.Consensus.Raft.RaftClusterExtensions.html#DotNext_Net_Cluster_Consensus_Raft_RaftClusterExtensions_get_LeadershipTicket_
+  commentId: Overload:DotNext.Net.Cluster.Consensus.Raft.RaftClusterExtensions.get_LeadershipTicket
+  fullName: DotNext.Net.Cluster.Consensus.Raft.RaftClusterExtensions.get_LeadershipTicket
+  nameWithType: RaftClusterExtensions.get_LeadershipTicket
+- uid: DotNext.Net.Cluster.Consensus.Raft.RaftClusterExtensions.get_LeadershipToken(DotNext.Net.Cluster.Consensus.Raft.IRaftCluster)
+  name: get_LeadershipToken(IRaftCluster)
+  href: api/DotNext.Net.Cluster.Consensus.Raft.RaftClusterExtensions.html#DotNext_Net_Cluster_Consensus_Raft_RaftClusterExtensions_get_LeadershipToken_DotNext_Net_Cluster_Consensus_Raft_IRaftCluster_
+  commentId: M:DotNext.Net.Cluster.Consensus.Raft.RaftClusterExtensions.get_LeadershipToken(DotNext.Net.Cluster.Consensus.Raft.IRaftCluster)
+  fullName: DotNext.Net.Cluster.Consensus.Raft.RaftClusterExtensions.get_LeadershipToken(DotNext.Net.Cluster.Consensus.Raft.IRaftCluster)
+  nameWithType: RaftClusterExtensions.get_LeadershipToken(IRaftCluster)
+- uid: DotNext.Net.Cluster.Consensus.Raft.RaftClusterExtensions.get_LeadershipToken*
+  name: get_LeadershipToken
+  href: api/DotNext.Net.Cluster.Consensus.Raft.RaftClusterExtensions.html#DotNext_Net_Cluster_Consensus_Raft_RaftClusterExtensions_get_LeadershipToken_
+  commentId: Overload:DotNext.Net.Cluster.Consensus.Raft.RaftClusterExtensions.get_LeadershipToken
+  fullName: DotNext.Net.Cluster.Consensus.Raft.RaftClusterExtensions.get_LeadershipToken
+  nameWithType: RaftClusterExtensions.get_LeadershipToken
 - uid: DotNext.Net.Cluster.Consensus.Raft.RaftClusterExtensions.get_Term(DotNext.Net.Cluster.Consensus.Raft.IRaftCluster)
   name: get_Term(IRaftCluster)
   href: api/DotNext.Net.Cluster.Consensus.Raft.RaftClusterExtensions.html#DotNext_Net_Cluster_Consensus_Raft_RaftClusterExtensions_get_Term_DotNext_Net_Cluster_Consensus_Raft_IRaftCluster_
@@ -31944,6 +32289,15 @@ references:
   fullName.vb: DotNext.Net.Cluster.Consensus.Raft.RaftCluster(Of TMember)
   nameWithType: RaftCluster<TMember>
   nameWithType.vb: RaftCluster(Of TMember)
+- uid: DotNext.Net.Cluster.Consensus.Raft.RaftCluster`1.#ctor
+  name: RaftCluster()
+  href: api/DotNext.Net.Cluster.Consensus.Raft.RaftCluster-1.html#DotNext_Net_Cluster_Consensus_Raft_RaftCluster_1__ctor
+  commentId: M:DotNext.Net.Cluster.Consensus.Raft.RaftCluster`1.#ctor
+  name.vb: New()
+  fullName: DotNext.Net.Cluster.Consensus.Raft.RaftCluster<TMember>.RaftCluster()
+  fullName.vb: DotNext.Net.Cluster.Consensus.Raft.RaftCluster(Of TMember).New()
+  nameWithType: RaftCluster<TMember>.RaftCluster()
+  nameWithType.vb: RaftCluster(Of TMember).New()
 - uid: DotNext.Net.Cluster.Consensus.Raft.RaftCluster`1.#ctor(DotNext.Net.Cluster.Consensus.Raft.IClusterMemberConfiguration)
   name: RaftCluster(IClusterMemberConfiguration)
   href: api/DotNext.Net.Cluster.Consensus.Raft.RaftCluster-1.html#DotNext_Net_Cluster_Consensus_Raft_RaftCluster_1__ctor_DotNext_Net_Cluster_Consensus_Raft_IClusterMemberConfiguration_
@@ -31962,6 +32316,15 @@ references:
   fullName.vb: DotNext.Net.Cluster.Consensus.Raft.RaftCluster(Of TMember).New(DotNext.Net.Cluster.Consensus.Raft.IClusterMemberConfiguration, System.Diagnostics.TagList)
   nameWithType: RaftCluster<TMember>.RaftCluster(IClusterMemberConfiguration, in TagList)
   nameWithType.vb: RaftCluster(Of TMember).New(IClusterMemberConfiguration, TagList)
+- uid: DotNext.Net.Cluster.Consensus.Raft.RaftCluster`1.#ctor(System.Diagnostics.TagList@)
+  name: RaftCluster(in TagList)
+  href: api/DotNext.Net.Cluster.Consensus.Raft.RaftCluster-1.html#DotNext_Net_Cluster_Consensus_Raft_RaftCluster_1__ctor_System_Diagnostics_TagList__
+  commentId: M:DotNext.Net.Cluster.Consensus.Raft.RaftCluster`1.#ctor(System.Diagnostics.TagList@)
+  name.vb: New(TagList)
+  fullName: DotNext.Net.Cluster.Consensus.Raft.RaftCluster<TMember>.RaftCluster(in System.Diagnostics.TagList)
+  fullName.vb: DotNext.Net.Cluster.Consensus.Raft.RaftCluster(Of TMember).New(System.Diagnostics.TagList)
+  nameWithType: RaftCluster<TMember>.RaftCluster(in TagList)
+  nameWithType.vb: RaftCluster(Of TMember).New(TagList)
 - uid: DotNext.Net.Cluster.Consensus.Raft.RaftCluster`1.#ctor*
   name: RaftCluster
   href: api/DotNext.Net.Cluster.Consensus.Raft.RaftCluster-1.html#DotNext_Net_Cluster_Consensus_Raft_RaftCluster_1__ctor_
@@ -31988,6 +32351,22 @@ references:
   fullName.vb: DotNext.Net.Cluster.Consensus.Raft.RaftCluster(Of TMember).AddMemberAsync(Of TAddress)(TMember, Integer, DotNext.Net.Cluster.Consensus.Raft.Membership.IClusterConfigurationStorage(Of TAddress), System.Func(Of TMember, TAddress), System.Threading.CancellationToken)
   nameWithType: RaftCluster<TMember>.AddMemberAsync<TAddress>(TMember, int, IClusterConfigurationStorage<TAddress>, Func<TMember, TAddress>, CancellationToken)
   nameWithType.vb: RaftCluster(Of TMember).AddMemberAsync(Of TAddress)(TMember, Integer, IClusterConfigurationStorage(Of TAddress), Func(Of TMember, TAddress), CancellationToken)
+- uid: DotNext.Net.Cluster.Consensus.Raft.RaftCluster`1.AggressiveLeaderStickiness
+  name: AggressiveLeaderStickiness
+  href: api/DotNext.Net.Cluster.Consensus.Raft.RaftCluster-1.html#DotNext_Net_Cluster_Consensus_Raft_RaftCluster_1_AggressiveLeaderStickiness
+  commentId: P:DotNext.Net.Cluster.Consensus.Raft.RaftCluster`1.AggressiveLeaderStickiness
+  fullName: DotNext.Net.Cluster.Consensus.Raft.RaftCluster<TMember>.AggressiveLeaderStickiness
+  fullName.vb: DotNext.Net.Cluster.Consensus.Raft.RaftCluster(Of TMember).AggressiveLeaderStickiness
+  nameWithType: RaftCluster<TMember>.AggressiveLeaderStickiness
+  nameWithType.vb: RaftCluster(Of TMember).AggressiveLeaderStickiness
+- uid: DotNext.Net.Cluster.Consensus.Raft.RaftCluster`1.AggressiveLeaderStickiness*
+  name: AggressiveLeaderStickiness
+  href: api/DotNext.Net.Cluster.Consensus.Raft.RaftCluster-1.html#DotNext_Net_Cluster_Consensus_Raft_RaftCluster_1_AggressiveLeaderStickiness_
+  commentId: Overload:DotNext.Net.Cluster.Consensus.Raft.RaftCluster`1.AggressiveLeaderStickiness
+  fullName: DotNext.Net.Cluster.Consensus.Raft.RaftCluster<TMember>.AggressiveLeaderStickiness
+  fullName.vb: DotNext.Net.Cluster.Consensus.Raft.RaftCluster(Of TMember).AggressiveLeaderStickiness
+  nameWithType: RaftCluster<TMember>.AggressiveLeaderStickiness
+  nameWithType.vb: RaftCluster(Of TMember).AggressiveLeaderStickiness
 - uid: DotNext.Net.Cluster.Consensus.Raft.RaftCluster`1.AppendEntriesAsync*
   name: AppendEntriesAsync
   href: api/DotNext.Net.Cluster.Consensus.Raft.RaftCluster-1.html#DotNext_Net_Cluster_Consensus_Raft_RaftCluster_1_AppendEntriesAsync_
@@ -32005,6 +32384,14 @@ references:
   fullName.vb: DotNext.Net.Cluster.Consensus.Raft.RaftCluster(Of TMember).AppendEntriesAsync(Of TEntry)(DotNext.Net.Cluster.ClusterMemberId, Long, DotNext.IO.Log.ILogEntryProducer(Of TEntry), Long, Long, Long, Integer, System.Threading.CancellationToken)
   nameWithType: RaftCluster<TMember>.AppendEntriesAsync<TEntry>(ClusterMemberId, long, ILogEntryProducer<TEntry>, long, long, long, int, CancellationToken)
   nameWithType.vb: RaftCluster(Of TMember).AppendEntriesAsync(Of TEntry)(ClusterMemberId, Long, ILogEntryProducer(Of TEntry), Long, Long, Long, Integer, CancellationToken)
+- uid: DotNext.Net.Cluster.Consensus.Raft.RaftCluster`1.ApplyReadBarrierAsync(DotNext.Net.Cluster.Consensus.Raft.LeadershipTicket,DotNext.Net.Cluster.Consensus.Raft.ReadBarrierType,System.Threading.CancellationToken)
+  name: ApplyReadBarrierAsync(LeadershipTicket, ReadBarrierType, CancellationToken)
+  href: api/DotNext.Net.Cluster.Consensus.Raft.RaftCluster-1.html#DotNext_Net_Cluster_Consensus_Raft_RaftCluster_1_ApplyReadBarrierAsync_DotNext_Net_Cluster_Consensus_Raft_LeadershipTicket_DotNext_Net_Cluster_Consensus_Raft_ReadBarrierType_System_Threading_CancellationToken_
+  commentId: M:DotNext.Net.Cluster.Consensus.Raft.RaftCluster`1.ApplyReadBarrierAsync(DotNext.Net.Cluster.Consensus.Raft.LeadershipTicket,DotNext.Net.Cluster.Consensus.Raft.ReadBarrierType,System.Threading.CancellationToken)
+  fullName: DotNext.Net.Cluster.Consensus.Raft.RaftCluster<TMember>.ApplyReadBarrierAsync(DotNext.Net.Cluster.Consensus.Raft.LeadershipTicket, DotNext.Net.Cluster.Consensus.Raft.ReadBarrierType, System.Threading.CancellationToken)
+  fullName.vb: DotNext.Net.Cluster.Consensus.Raft.RaftCluster(Of TMember).ApplyReadBarrierAsync(DotNext.Net.Cluster.Consensus.Raft.LeadershipTicket, DotNext.Net.Cluster.Consensus.Raft.ReadBarrierType, System.Threading.CancellationToken)
+  nameWithType: RaftCluster<TMember>.ApplyReadBarrierAsync(LeadershipTicket, ReadBarrierType, CancellationToken)
+  nameWithType.vb: RaftCluster(Of TMember).ApplyReadBarrierAsync(LeadershipTicket, ReadBarrierType, CancellationToken)
 - uid: DotNext.Net.Cluster.Consensus.Raft.RaftCluster`1.ApplyReadBarrierAsync(DotNext.Net.Cluster.Consensus.Raft.ReadBarrierType,System.Threading.CancellationToken)
   name: ApplyReadBarrierAsync(ReadBarrierType, CancellationToken)
   href: api/DotNext.Net.Cluster.Consensus.Raft.RaftCluster-1.html#DotNext_Net_Cluster_Consensus_Raft_RaftCluster_1_ApplyReadBarrierAsync_DotNext_Net_Cluster_Consensus_Raft_ReadBarrierType_System_Threading_CancellationToken_
@@ -32053,6 +32440,22 @@ references:
   fullName.vb: DotNext.Net.Cluster.Consensus.Raft.RaftCluster(Of TMember).ChangeConfigurationAsync
   nameWithType: RaftCluster<TMember>.ChangeConfigurationAsync
   nameWithType.vb: RaftCluster(Of TMember).ChangeConfigurationAsync
+- uid: DotNext.Net.Cluster.Consensus.Raft.RaftCluster`1.ClockDriftBound
+  name: ClockDriftBound
+  href: api/DotNext.Net.Cluster.Consensus.Raft.RaftCluster-1.html#DotNext_Net_Cluster_Consensus_Raft_RaftCluster_1_ClockDriftBound
+  commentId: P:DotNext.Net.Cluster.Consensus.Raft.RaftCluster`1.ClockDriftBound
+  fullName: DotNext.Net.Cluster.Consensus.Raft.RaftCluster<TMember>.ClockDriftBound
+  fullName.vb: DotNext.Net.Cluster.Consensus.Raft.RaftCluster(Of TMember).ClockDriftBound
+  nameWithType: RaftCluster<TMember>.ClockDriftBound
+  nameWithType.vb: RaftCluster(Of TMember).ClockDriftBound
+- uid: DotNext.Net.Cluster.Consensus.Raft.RaftCluster`1.ClockDriftBound*
+  name: ClockDriftBound
+  href: api/DotNext.Net.Cluster.Consensus.Raft.RaftCluster-1.html#DotNext_Net_Cluster_Consensus_Raft_RaftCluster_1_ClockDriftBound_
+  commentId: Overload:DotNext.Net.Cluster.Consensus.Raft.RaftCluster`1.ClockDriftBound
+  fullName: DotNext.Net.Cluster.Consensus.Raft.RaftCluster<TMember>.ClockDriftBound
+  fullName.vb: DotNext.Net.Cluster.Consensus.Raft.RaftCluster(Of TMember).ClockDriftBound
+  nameWithType: RaftCluster<TMember>.ClockDriftBound
+  nameWithType.vb: RaftCluster(Of TMember).ClockDriftBound
 - uid: DotNext.Net.Cluster.Consensus.Raft.RaftCluster`1.CombineTokens(System.ReadOnlySpan{System.Threading.CancellationToken})
   name: CombineTokens(params ReadOnlySpan<CancellationToken>)
   href: api/DotNext.Net.Cluster.Consensus.Raft.RaftCluster-1.html#DotNext_Net_Cluster_Consensus_Raft_RaftCluster_1_CombineTokens_System_ReadOnlySpan_System_Threading_CancellationToken__
@@ -32152,22 +32555,6 @@ references:
   fullName.vb: DotNext.Net.Cluster.Consensus.Raft.RaftCluster(Of TMember).ConfigurationChangeScope.Members
   nameWithType: RaftCluster<TMember>.ConfigurationChangeScope.Members
   nameWithType.vb: RaftCluster(Of TMember).ConfigurationChangeScope.Members
-- uid: DotNext.Net.Cluster.Consensus.Raft.RaftCluster`1.ConfirmLeadershipAsync(DotNext.Net.Cluster.Consensus.Raft.LeadershipTicket,System.Threading.CancellationToken)
-  name: ConfirmLeadershipAsync(LeadershipTicket, CancellationToken)
-  href: api/DotNext.Net.Cluster.Consensus.Raft.RaftCluster-1.html#DotNext_Net_Cluster_Consensus_Raft_RaftCluster_1_ConfirmLeadershipAsync_DotNext_Net_Cluster_Consensus_Raft_LeadershipTicket_System_Threading_CancellationToken_
-  commentId: M:DotNext.Net.Cluster.Consensus.Raft.RaftCluster`1.ConfirmLeadershipAsync(DotNext.Net.Cluster.Consensus.Raft.LeadershipTicket,System.Threading.CancellationToken)
-  fullName: DotNext.Net.Cluster.Consensus.Raft.RaftCluster<TMember>.ConfirmLeadershipAsync(DotNext.Net.Cluster.Consensus.Raft.LeadershipTicket, System.Threading.CancellationToken)
-  fullName.vb: DotNext.Net.Cluster.Consensus.Raft.RaftCluster(Of TMember).ConfirmLeadershipAsync(DotNext.Net.Cluster.Consensus.Raft.LeadershipTicket, System.Threading.CancellationToken)
-  nameWithType: RaftCluster<TMember>.ConfirmLeadershipAsync(LeadershipTicket, CancellationToken)
-  nameWithType.vb: RaftCluster(Of TMember).ConfirmLeadershipAsync(LeadershipTicket, CancellationToken)
-- uid: DotNext.Net.Cluster.Consensus.Raft.RaftCluster`1.ConfirmLeadershipAsync*
-  name: ConfirmLeadershipAsync
-  href: api/DotNext.Net.Cluster.Consensus.Raft.RaftCluster-1.html#DotNext_Net_Cluster_Consensus_Raft_RaftCluster_1_ConfirmLeadershipAsync_
-  commentId: Overload:DotNext.Net.Cluster.Consensus.Raft.RaftCluster`1.ConfirmLeadershipAsync
-  fullName: DotNext.Net.Cluster.Consensus.Raft.RaftCluster<TMember>.ConfirmLeadershipAsync
-  fullName.vb: DotNext.Net.Cluster.Consensus.Raft.RaftCluster(Of TMember).ConfirmLeadershipAsync
-  nameWithType: RaftCluster<TMember>.ConfirmLeadershipAsync
-  nameWithType.vb: RaftCluster(Of TMember).ConfirmLeadershipAsync
 - uid: DotNext.Net.Cluster.Consensus.Raft.RaftCluster`1.ConsensusToken
   name: ConsensusToken
   href: api/DotNext.Net.Cluster.Consensus.Raft.RaftCluster-1.html#DotNext_Net_Cluster_Consensus_Raft_RaftCluster_1_ConsensusToken
@@ -32249,6 +32636,22 @@ references:
   fullName.vb: DotNext.Net.Cluster.Consensus.Raft.RaftCluster(Of TMember).ElectionTimeout
   nameWithType: RaftCluster<TMember>.ElectionTimeout
   nameWithType.vb: RaftCluster(Of TMember).ElectionTimeout
+- uid: DotNext.Net.Cluster.Consensus.Raft.RaftCluster`1.ElectionTimeoutBoundaries
+  name: ElectionTimeoutBoundaries
+  href: api/DotNext.Net.Cluster.Consensus.Raft.RaftCluster-1.html#DotNext_Net_Cluster_Consensus_Raft_RaftCluster_1_ElectionTimeoutBoundaries
+  commentId: P:DotNext.Net.Cluster.Consensus.Raft.RaftCluster`1.ElectionTimeoutBoundaries
+  fullName: DotNext.Net.Cluster.Consensus.Raft.RaftCluster<TMember>.ElectionTimeoutBoundaries
+  fullName.vb: DotNext.Net.Cluster.Consensus.Raft.RaftCluster(Of TMember).ElectionTimeoutBoundaries
+  nameWithType: RaftCluster<TMember>.ElectionTimeoutBoundaries
+  nameWithType.vb: RaftCluster(Of TMember).ElectionTimeoutBoundaries
+- uid: DotNext.Net.Cluster.Consensus.Raft.RaftCluster`1.ElectionTimeoutBoundaries*
+  name: ElectionTimeoutBoundaries
+  href: api/DotNext.Net.Cluster.Consensus.Raft.RaftCluster-1.html#DotNext_Net_Cluster_Consensus_Raft_RaftCluster_1_ElectionTimeoutBoundaries_
+  commentId: Overload:DotNext.Net.Cluster.Consensus.Raft.RaftCluster`1.ElectionTimeoutBoundaries
+  fullName: DotNext.Net.Cluster.Consensus.Raft.RaftCluster<TMember>.ElectionTimeoutBoundaries
+  fullName.vb: DotNext.Net.Cluster.Consensus.Raft.RaftCluster(Of TMember).ElectionTimeoutBoundaries
+  nameWithType: RaftCluster<TMember>.ElectionTimeoutBoundaries
+  nameWithType.vb: RaftCluster(Of TMember).ElectionTimeoutBoundaries
 - uid: DotNext.Net.Cluster.Consensus.Raft.RaftCluster`1.EnableStandbyModeAsync(System.Threading.CancellationToken)
   name: EnableStandbyModeAsync(CancellationToken)
   href: api/DotNext.Net.Cluster.Consensus.Raft.RaftCluster-1.html#DotNext_Net_Cluster_Consensus_Raft_RaftCluster_1_EnableStandbyModeAsync_System_Threading_CancellationToken_
@@ -32281,6 +32684,22 @@ references:
   fullName.vb: DotNext.Net.Cluster.Consensus.Raft.RaftCluster(Of TMember).EndPointComparer
   nameWithType: RaftCluster<TMember>.EndPointComparer
   nameWithType.vb: RaftCluster(Of TMember).EndPointComparer
+- uid: DotNext.Net.Cluster.Consensus.Raft.RaftCluster`1.EnsureLeadershipAsync(DotNext.Net.Cluster.Consensus.Raft.LeadershipTicket,System.Threading.CancellationToken)
+  name: EnsureLeadershipAsync(LeadershipTicket, CancellationToken)
+  href: api/DotNext.Net.Cluster.Consensus.Raft.RaftCluster-1.html#DotNext_Net_Cluster_Consensus_Raft_RaftCluster_1_EnsureLeadershipAsync_DotNext_Net_Cluster_Consensus_Raft_LeadershipTicket_System_Threading_CancellationToken_
+  commentId: M:DotNext.Net.Cluster.Consensus.Raft.RaftCluster`1.EnsureLeadershipAsync(DotNext.Net.Cluster.Consensus.Raft.LeadershipTicket,System.Threading.CancellationToken)
+  fullName: DotNext.Net.Cluster.Consensus.Raft.RaftCluster<TMember>.EnsureLeadershipAsync(DotNext.Net.Cluster.Consensus.Raft.LeadershipTicket, System.Threading.CancellationToken)
+  fullName.vb: DotNext.Net.Cluster.Consensus.Raft.RaftCluster(Of TMember).EnsureLeadershipAsync(DotNext.Net.Cluster.Consensus.Raft.LeadershipTicket, System.Threading.CancellationToken)
+  nameWithType: RaftCluster<TMember>.EnsureLeadershipAsync(LeadershipTicket, CancellationToken)
+  nameWithType.vb: RaftCluster(Of TMember).EnsureLeadershipAsync(LeadershipTicket, CancellationToken)
+- uid: DotNext.Net.Cluster.Consensus.Raft.RaftCluster`1.EnsureLeadershipAsync*
+  name: EnsureLeadershipAsync
+  href: api/DotNext.Net.Cluster.Consensus.Raft.RaftCluster-1.html#DotNext_Net_Cluster_Consensus_Raft_RaftCluster_1_EnsureLeadershipAsync_
+  commentId: Overload:DotNext.Net.Cluster.Consensus.Raft.RaftCluster`1.EnsureLeadershipAsync
+  fullName: DotNext.Net.Cluster.Consensus.Raft.RaftCluster<TMember>.EnsureLeadershipAsync
+  fullName.vb: DotNext.Net.Cluster.Consensus.Raft.RaftCluster(Of TMember).EnsureLeadershipAsync
+  nameWithType: RaftCluster<TMember>.EnsureLeadershipAsync
+  nameWithType.vb: RaftCluster(Of TMember).EnsureLeadershipAsync
 - uid: DotNext.Net.Cluster.Consensus.Raft.RaftCluster`1.FailureDetectorFactory
   name: FailureDetectorFactory
   href: api/DotNext.Net.Cluster.Consensus.Raft.RaftCluster-1.html#DotNext_Net_Cluster_Consensus_Raft_RaftCluster_1_FailureDetectorFactory
@@ -32313,6 +32732,55 @@ references:
   fullName.vb: DotNext.Net.Cluster.Consensus.Raft.RaftCluster(Of TMember).ForceReplicationAsync
   nameWithType: RaftCluster<TMember>.ForceReplicationAsync
   nameWithType.vb: RaftCluster(Of TMember).ForceReplicationAsync
+- uid: DotNext.Net.Cluster.Consensus.Raft.RaftCluster`1.GetLeadershipTicket(System.Threading.CancellationToken@)
+  name: GetLeadershipTicket(out CancellationToken)
+  href: api/DotNext.Net.Cluster.Consensus.Raft.RaftCluster-1.html#DotNext_Net_Cluster_Consensus_Raft_RaftCluster_1_GetLeadershipTicket_System_Threading_CancellationToken__
+  commentId: M:DotNext.Net.Cluster.Consensus.Raft.RaftCluster`1.GetLeadershipTicket(System.Threading.CancellationToken@)
+  name.vb: GetLeadershipTicket(CancellationToken)
+  fullName: DotNext.Net.Cluster.Consensus.Raft.RaftCluster<TMember>.GetLeadershipTicket(out System.Threading.CancellationToken)
+  fullName.vb: DotNext.Net.Cluster.Consensus.Raft.RaftCluster(Of TMember).GetLeadershipTicket(System.Threading.CancellationToken)
+  nameWithType: RaftCluster<TMember>.GetLeadershipTicket(out CancellationToken)
+  nameWithType.vb: RaftCluster(Of TMember).GetLeadershipTicket(CancellationToken)
+- uid: DotNext.Net.Cluster.Consensus.Raft.RaftCluster`1.GetLeadershipTicket*
+  name: GetLeadershipTicket
+  href: api/DotNext.Net.Cluster.Consensus.Raft.RaftCluster-1.html#DotNext_Net_Cluster_Consensus_Raft_RaftCluster_1_GetLeadershipTicket_
+  commentId: Overload:DotNext.Net.Cluster.Consensus.Raft.RaftCluster`1.GetLeadershipTicket
+  fullName: DotNext.Net.Cluster.Consensus.Raft.RaftCluster<TMember>.GetLeadershipTicket
+  fullName.vb: DotNext.Net.Cluster.Consensus.Raft.RaftCluster(Of TMember).GetLeadershipTicket
+  nameWithType: RaftCluster<TMember>.GetLeadershipTicket
+  nameWithType.vb: RaftCluster(Of TMember).GetLeadershipTicket
+- uid: DotNext.Net.Cluster.Consensus.Raft.RaftCluster`1.HeartbeatThreshold
+  name: HeartbeatThreshold
+  href: api/DotNext.Net.Cluster.Consensus.Raft.RaftCluster-1.html#DotNext_Net_Cluster_Consensus_Raft_RaftCluster_1_HeartbeatThreshold
+  commentId: P:DotNext.Net.Cluster.Consensus.Raft.RaftCluster`1.HeartbeatThreshold
+  fullName: DotNext.Net.Cluster.Consensus.Raft.RaftCluster<TMember>.HeartbeatThreshold
+  fullName.vb: DotNext.Net.Cluster.Consensus.Raft.RaftCluster(Of TMember).HeartbeatThreshold
+  nameWithType: RaftCluster<TMember>.HeartbeatThreshold
+  nameWithType.vb: RaftCluster(Of TMember).HeartbeatThreshold
+- uid: DotNext.Net.Cluster.Consensus.Raft.RaftCluster`1.HeartbeatThreshold*
+  name: HeartbeatThreshold
+  href: api/DotNext.Net.Cluster.Consensus.Raft.RaftCluster-1.html#DotNext_Net_Cluster_Consensus_Raft_RaftCluster_1_HeartbeatThreshold_
+  commentId: Overload:DotNext.Net.Cluster.Consensus.Raft.RaftCluster`1.HeartbeatThreshold
+  fullName: DotNext.Net.Cluster.Consensus.Raft.RaftCluster<TMember>.HeartbeatThreshold
+  fullName.vb: DotNext.Net.Cluster.Consensus.Raft.RaftCluster(Of TMember).HeartbeatThreshold
+  nameWithType: RaftCluster<TMember>.HeartbeatThreshold
+  nameWithType.vb: RaftCluster(Of TMember).HeartbeatThreshold
+- uid: DotNext.Net.Cluster.Consensus.Raft.RaftCluster`1.HeartbeatTimeout
+  name: HeartbeatTimeout
+  href: api/DotNext.Net.Cluster.Consensus.Raft.RaftCluster-1.html#DotNext_Net_Cluster_Consensus_Raft_RaftCluster_1_HeartbeatTimeout
+  commentId: P:DotNext.Net.Cluster.Consensus.Raft.RaftCluster`1.HeartbeatTimeout
+  fullName: DotNext.Net.Cluster.Consensus.Raft.RaftCluster<TMember>.HeartbeatTimeout
+  fullName.vb: DotNext.Net.Cluster.Consensus.Raft.RaftCluster(Of TMember).HeartbeatTimeout
+  nameWithType: RaftCluster<TMember>.HeartbeatTimeout
+  nameWithType.vb: RaftCluster(Of TMember).HeartbeatTimeout
+- uid: DotNext.Net.Cluster.Consensus.Raft.RaftCluster`1.HeartbeatTimeout*
+  name: HeartbeatTimeout
+  href: api/DotNext.Net.Cluster.Consensus.Raft.RaftCluster-1.html#DotNext_Net_Cluster_Consensus_Raft_RaftCluster_1_HeartbeatTimeout_
+  commentId: Overload:DotNext.Net.Cluster.Consensus.Raft.RaftCluster`1.HeartbeatTimeout
+  fullName: DotNext.Net.Cluster.Consensus.Raft.RaftCluster<TMember>.HeartbeatTimeout
+  fullName.vb: DotNext.Net.Cluster.Consensus.Raft.RaftCluster(Of TMember).HeartbeatTimeout
+  nameWithType: RaftCluster<TMember>.HeartbeatTimeout
+  nameWithType.vb: RaftCluster(Of TMember).HeartbeatTimeout
 - uid: DotNext.Net.Cluster.Consensus.Raft.RaftCluster`1.InstallConfigurationAsync*
   name: InstallConfigurationAsync
   href: api/DotNext.Net.Cluster.Consensus.Raft.RaftCluster-1.html#DotNext_Net_Cluster_Consensus_Raft_RaftCluster_1_InstallConfigurationAsync_
@@ -32347,6 +32815,22 @@ references:
   fullName.vb: DotNext.Net.Cluster.Consensus.Raft.RaftCluster(Of TMember).InstallSnapshotAsync(Of TSnapshot)(DotNext.Net.Cluster.ClusterMemberId, Long, TSnapshot, Long, Integer, System.Threading.CancellationToken)
   nameWithType: RaftCluster<TMember>.InstallSnapshotAsync<TSnapshot>(ClusterMemberId, long, TSnapshot, long, int, CancellationToken)
   nameWithType.vb: RaftCluster(Of TMember).InstallSnapshotAsync(Of TSnapshot)(ClusterMemberId, Long, TSnapshot, Long, Integer, CancellationToken)
+- uid: DotNext.Net.Cluster.Consensus.Raft.RaftCluster`1.IsLeaderLeaseEnabled
+  name: IsLeaderLeaseEnabled
+  href: api/DotNext.Net.Cluster.Consensus.Raft.RaftCluster-1.html#DotNext_Net_Cluster_Consensus_Raft_RaftCluster_1_IsLeaderLeaseEnabled
+  commentId: P:DotNext.Net.Cluster.Consensus.Raft.RaftCluster`1.IsLeaderLeaseEnabled
+  fullName: DotNext.Net.Cluster.Consensus.Raft.RaftCluster<TMember>.IsLeaderLeaseEnabled
+  fullName.vb: DotNext.Net.Cluster.Consensus.Raft.RaftCluster(Of TMember).IsLeaderLeaseEnabled
+  nameWithType: RaftCluster<TMember>.IsLeaderLeaseEnabled
+  nameWithType.vb: RaftCluster(Of TMember).IsLeaderLeaseEnabled
+- uid: DotNext.Net.Cluster.Consensus.Raft.RaftCluster`1.IsLeaderLeaseEnabled*
+  name: IsLeaderLeaseEnabled
+  href: api/DotNext.Net.Cluster.Consensus.Raft.RaftCluster-1.html#DotNext_Net_Cluster_Consensus_Raft_RaftCluster_1_IsLeaderLeaseEnabled_
+  commentId: Overload:DotNext.Net.Cluster.Consensus.Raft.RaftCluster`1.IsLeaderLeaseEnabled
+  fullName: DotNext.Net.Cluster.Consensus.Raft.RaftCluster<TMember>.IsLeaderLeaseEnabled
+  fullName.vb: DotNext.Net.Cluster.Consensus.Raft.RaftCluster(Of TMember).IsLeaderLeaseEnabled
+  nameWithType: RaftCluster<TMember>.IsLeaderLeaseEnabled
+  nameWithType.vb: RaftCluster(Of TMember).IsLeaderLeaseEnabled
 - uid: DotNext.Net.Cluster.Consensus.Raft.RaftCluster`1.Leader
   name: Leader
   href: api/DotNext.Net.Cluster.Consensus.Raft.RaftCluster-1.html#DotNext_Net_Cluster_Consensus_Raft_RaftCluster_1_Leader
@@ -32371,38 +32855,6 @@ references:
   fullName.vb: DotNext.Net.Cluster.Consensus.Raft.RaftCluster(Of TMember).LeaderChanged
   nameWithType: RaftCluster<TMember>.LeaderChanged
   nameWithType.vb: RaftCluster(Of TMember).LeaderChanged
-- uid: DotNext.Net.Cluster.Consensus.Raft.RaftCluster`1.LeadershipTicket
-  name: LeadershipTicket
-  href: api/DotNext.Net.Cluster.Consensus.Raft.RaftCluster-1.html#DotNext_Net_Cluster_Consensus_Raft_RaftCluster_1_LeadershipTicket
-  commentId: P:DotNext.Net.Cluster.Consensus.Raft.RaftCluster`1.LeadershipTicket
-  fullName: DotNext.Net.Cluster.Consensus.Raft.RaftCluster<TMember>.LeadershipTicket
-  fullName.vb: DotNext.Net.Cluster.Consensus.Raft.RaftCluster(Of TMember).LeadershipTicket
-  nameWithType: RaftCluster<TMember>.LeadershipTicket
-  nameWithType.vb: RaftCluster(Of TMember).LeadershipTicket
-- uid: DotNext.Net.Cluster.Consensus.Raft.RaftCluster`1.LeadershipTicket*
-  name: LeadershipTicket
-  href: api/DotNext.Net.Cluster.Consensus.Raft.RaftCluster-1.html#DotNext_Net_Cluster_Consensus_Raft_RaftCluster_1_LeadershipTicket_
-  commentId: Overload:DotNext.Net.Cluster.Consensus.Raft.RaftCluster`1.LeadershipTicket
-  fullName: DotNext.Net.Cluster.Consensus.Raft.RaftCluster<TMember>.LeadershipTicket
-  fullName.vb: DotNext.Net.Cluster.Consensus.Raft.RaftCluster(Of TMember).LeadershipTicket
-  nameWithType: RaftCluster<TMember>.LeadershipTicket
-  nameWithType.vb: RaftCluster(Of TMember).LeadershipTicket
-- uid: DotNext.Net.Cluster.Consensus.Raft.RaftCluster`1.LeadershipToken
-  name: LeadershipToken
-  href: api/DotNext.Net.Cluster.Consensus.Raft.RaftCluster-1.html#DotNext_Net_Cluster_Consensus_Raft_RaftCluster_1_LeadershipToken
-  commentId: P:DotNext.Net.Cluster.Consensus.Raft.RaftCluster`1.LeadershipToken
-  fullName: DotNext.Net.Cluster.Consensus.Raft.RaftCluster<TMember>.LeadershipToken
-  fullName.vb: DotNext.Net.Cluster.Consensus.Raft.RaftCluster(Of TMember).LeadershipToken
-  nameWithType: RaftCluster<TMember>.LeadershipToken
-  nameWithType.vb: RaftCluster(Of TMember).LeadershipToken
-- uid: DotNext.Net.Cluster.Consensus.Raft.RaftCluster`1.LeadershipToken*
-  name: LeadershipToken
-  href: api/DotNext.Net.Cluster.Consensus.Raft.RaftCluster-1.html#DotNext_Net_Cluster_Consensus_Raft_RaftCluster_1_LeadershipToken_
-  commentId: Overload:DotNext.Net.Cluster.Consensus.Raft.RaftCluster`1.LeadershipToken
-  fullName: DotNext.Net.Cluster.Consensus.Raft.RaftCluster<TMember>.LeadershipToken
-  fullName.vb: DotNext.Net.Cluster.Consensus.Raft.RaftCluster(Of TMember).LeadershipToken
-  nameWithType: RaftCluster<TMember>.LeadershipToken
-  nameWithType.vb: RaftCluster(Of TMember).LeadershipToken
 - uid: DotNext.Net.Cluster.Consensus.Raft.RaftCluster`1.LifecycleToken
   name: LifecycleToken
   href: api/DotNext.Net.Cluster.Consensus.Raft.RaftCluster-1.html#DotNext_Net_Cluster_Consensus_Raft_RaftCluster_1_LifecycleToken
@@ -32435,6 +32887,22 @@ references:
   fullName.vb: DotNext.Net.Cluster.Consensus.Raft.RaftCluster(Of TMember).Logger
   nameWithType: RaftCluster<TMember>.Logger
   nameWithType.vb: RaftCluster(Of TMember).Logger
+- uid: DotNext.Net.Cluster.Consensus.Raft.RaftCluster`1.MaxReplicationLag
+  name: MaxReplicationLag
+  href: api/DotNext.Net.Cluster.Consensus.Raft.RaftCluster-1.html#DotNext_Net_Cluster_Consensus_Raft_RaftCluster_1_MaxReplicationLag
+  commentId: P:DotNext.Net.Cluster.Consensus.Raft.RaftCluster`1.MaxReplicationLag
+  fullName: DotNext.Net.Cluster.Consensus.Raft.RaftCluster<TMember>.MaxReplicationLag
+  fullName.vb: DotNext.Net.Cluster.Consensus.Raft.RaftCluster(Of TMember).MaxReplicationLag
+  nameWithType: RaftCluster<TMember>.MaxReplicationLag
+  nameWithType.vb: RaftCluster(Of TMember).MaxReplicationLag
+- uid: DotNext.Net.Cluster.Consensus.Raft.RaftCluster`1.MaxReplicationLag*
+  name: MaxReplicationLag
+  href: api/DotNext.Net.Cluster.Consensus.Raft.RaftCluster-1.html#DotNext_Net_Cluster_Consensus_Raft_RaftCluster_1_MaxReplicationLag_
+  commentId: Overload:DotNext.Net.Cluster.Consensus.Raft.RaftCluster`1.MaxReplicationLag
+  fullName: DotNext.Net.Cluster.Consensus.Raft.RaftCluster<TMember>.MaxReplicationLag
+  fullName.vb: DotNext.Net.Cluster.Consensus.Raft.RaftCluster(Of TMember).MaxReplicationLag
+  nameWithType: RaftCluster<TMember>.MaxReplicationLag
+  nameWithType.vb: RaftCluster(Of TMember).MaxReplicationLag
 - uid: DotNext.Net.Cluster.Consensus.Raft.RaftCluster`1.MemberAdded
   name: MemberAdded
   href: api/DotNext.Net.Cluster.Consensus.Raft.RaftCluster-1.html#DotNext_Net_Cluster_Consensus_Raft_RaftCluster_1_MemberAdded
@@ -32638,6 +33106,22 @@ references:
   fullName.vb: DotNext.Net.Cluster.Consensus.Raft.RaftCluster(Of TMember).StopAsync
   nameWithType: RaftCluster<TMember>.StopAsync
   nameWithType.vb: RaftCluster(Of TMember).StopAsync
+- uid: DotNext.Net.Cluster.Consensus.Raft.RaftCluster`1.SuppressGcDuringReplication
+  name: SuppressGcDuringReplication
+  href: api/DotNext.Net.Cluster.Consensus.Raft.RaftCluster-1.html#DotNext_Net_Cluster_Consensus_Raft_RaftCluster_1_SuppressGcDuringReplication
+  commentId: P:DotNext.Net.Cluster.Consensus.Raft.RaftCluster`1.SuppressGcDuringReplication
+  fullName: DotNext.Net.Cluster.Consensus.Raft.RaftCluster<TMember>.SuppressGcDuringReplication
+  fullName.vb: DotNext.Net.Cluster.Consensus.Raft.RaftCluster(Of TMember).SuppressGcDuringReplication
+  nameWithType: RaftCluster<TMember>.SuppressGcDuringReplication
+  nameWithType.vb: RaftCluster(Of TMember).SuppressGcDuringReplication
+- uid: DotNext.Net.Cluster.Consensus.Raft.RaftCluster`1.SuppressGcDuringReplication*
+  name: SuppressGcDuringReplication
+  href: api/DotNext.Net.Cluster.Consensus.Raft.RaftCluster-1.html#DotNext_Net_Cluster_Consensus_Raft_RaftCluster_1_SuppressGcDuringReplication_
+  commentId: Overload:DotNext.Net.Cluster.Consensus.Raft.RaftCluster`1.SuppressGcDuringReplication
+  fullName: DotNext.Net.Cluster.Consensus.Raft.RaftCluster<TMember>.SuppressGcDuringReplication
+  fullName.vb: DotNext.Net.Cluster.Consensus.Raft.RaftCluster(Of TMember).SuppressGcDuringReplication
+  nameWithType: RaftCluster<TMember>.SuppressGcDuringReplication
+  nameWithType.vb: RaftCluster(Of TMember).SuppressGcDuringReplication
 - uid: DotNext.Net.Cluster.Consensus.Raft.RaftCluster`1.SynchronizeAsync(System.Int64,System.Threading.CancellationToken)
   name: SynchronizeAsync(long, CancellationToken)
   href: api/DotNext.Net.Cluster.Consensus.Raft.RaftCluster-1.html#DotNext_Net_Cluster_Consensus_Raft_RaftCluster_1_SynchronizeAsync_System_Int64_System_Threading_CancellationToken_
@@ -32655,15 +33139,15 @@ references:
   fullName.vb: DotNext.Net.Cluster.Consensus.Raft.RaftCluster(Of TMember).SynchronizeAsync
   nameWithType: RaftCluster<TMember>.SynchronizeAsync
   nameWithType.vb: RaftCluster(Of TMember).SynchronizeAsync
-- uid: DotNext.Net.Cluster.Consensus.Raft.RaftCluster`1.TryGetLeaseToken(System.Threading.CancellationToken@)
-  name: TryGetLeaseToken(out CancellationToken)
-  href: api/DotNext.Net.Cluster.Consensus.Raft.RaftCluster-1.html#DotNext_Net_Cluster_Consensus_Raft_RaftCluster_1_TryGetLeaseToken_System_Threading_CancellationToken__
-  commentId: M:DotNext.Net.Cluster.Consensus.Raft.RaftCluster`1.TryGetLeaseToken(System.Threading.CancellationToken@)
-  name.vb: TryGetLeaseToken(CancellationToken)
-  fullName: DotNext.Net.Cluster.Consensus.Raft.RaftCluster<TMember>.TryGetLeaseToken(out System.Threading.CancellationToken)
-  fullName.vb: DotNext.Net.Cluster.Consensus.Raft.RaftCluster(Of TMember).TryGetLeaseToken(System.Threading.CancellationToken)
-  nameWithType: RaftCluster<TMember>.TryGetLeaseToken(out CancellationToken)
-  nameWithType.vb: RaftCluster(Of TMember).TryGetLeaseToken(CancellationToken)
+- uid: DotNext.Net.Cluster.Consensus.Raft.RaftCluster`1.TryGetLeaseToken(DotNext.Net.Cluster.Consensus.Raft.LeadershipTicket@,System.Threading.CancellationToken@)
+  name: TryGetLeaseToken(in LeadershipTicket, out CancellationToken)
+  href: api/DotNext.Net.Cluster.Consensus.Raft.RaftCluster-1.html#DotNext_Net_Cluster_Consensus_Raft_RaftCluster_1_TryGetLeaseToken_DotNext_Net_Cluster_Consensus_Raft_LeadershipTicket__System_Threading_CancellationToken__
+  commentId: M:DotNext.Net.Cluster.Consensus.Raft.RaftCluster`1.TryGetLeaseToken(DotNext.Net.Cluster.Consensus.Raft.LeadershipTicket@,System.Threading.CancellationToken@)
+  name.vb: TryGetLeaseToken(LeadershipTicket, CancellationToken)
+  fullName: DotNext.Net.Cluster.Consensus.Raft.RaftCluster<TMember>.TryGetLeaseToken(in DotNext.Net.Cluster.Consensus.Raft.LeadershipTicket, out System.Threading.CancellationToken)
+  fullName.vb: DotNext.Net.Cluster.Consensus.Raft.RaftCluster(Of TMember).TryGetLeaseToken(DotNext.Net.Cluster.Consensus.Raft.LeadershipTicket, System.Threading.CancellationToken)
+  nameWithType: RaftCluster<TMember>.TryGetLeaseToken(in LeadershipTicket, out CancellationToken)
+  nameWithType.vb: RaftCluster(Of TMember).TryGetLeaseToken(LeadershipTicket, CancellationToken)
 - uid: DotNext.Net.Cluster.Consensus.Raft.RaftCluster`1.TryGetLeaseToken*
   name: TryGetLeaseToken
   href: api/DotNext.Net.Cluster.Consensus.Raft.RaftCluster-1.html#DotNext_Net_Cluster_Consensus_Raft_RaftCluster_1_TryGetLeaseToken_
@@ -40907,6 +41391,24 @@ references:
   commentId: Overload:DotNext.Reflection.TypeExtensions.get_IsVoid
   fullName: DotNext.Reflection.TypeExtensions.get_IsVoid
   nameWithType: TypeExtensions.get_IsVoid
+- uid: DotNext.Reflection.ValueTupleType
+  name: ValueTupleType
+  href: api/DotNext.Reflection.ValueTupleType.html
+  commentId: T:DotNext.Reflection.ValueTupleType
+  fullName: DotNext.Reflection.ValueTupleType
+  nameWithType: ValueTupleType
+- uid: DotNext.Reflection.ValueTupleType.get_IsValueTuple(System.Type)
+  name: get_IsValueTuple(Type)
+  href: api/DotNext.Reflection.ValueTupleType.html#DotNext_Reflection_ValueTupleType_get_IsValueTuple_System_Type_
+  commentId: M:DotNext.Reflection.ValueTupleType.get_IsValueTuple(System.Type)
+  fullName: DotNext.Reflection.ValueTupleType.get_IsValueTuple(System.Type)
+  nameWithType: ValueTupleType.get_IsValueTuple(Type)
+- uid: DotNext.Reflection.ValueTupleType.get_IsValueTuple*
+  name: get_IsValueTuple
+  href: api/DotNext.Reflection.ValueTupleType.html#DotNext_Reflection_ValueTupleType_get_IsValueTuple_
+  commentId: Overload:DotNext.Reflection.ValueTupleType.get_IsValueTuple
+  fullName: DotNext.Reflection.ValueTupleType.get_IsValueTuple
+  nameWithType: ValueTupleType.get_IsValueTuple
 - uid: DotNext.Resources
   name: DotNext.Resources
   href: api/DotNext.Resources.html
@@ -57017,6 +57519,15 @@ references:
   commentId: Overload:DotNext.Threading.Leases.LeaseConsumer.ExecuteAsync
   fullName: DotNext.Threading.Leases.LeaseConsumer.ExecuteAsync
   nameWithType: LeaseConsumer.ExecuteAsync
+- uid: DotNext.Threading.Leases.LeaseConsumer.ExecuteAsync``1(System.Func{DotNext.Threading.Leases.LeaseConsumer.LeaseContext,System.Threading.CancellationToken,System.Threading.Tasks.Task{``0}},System.Threading.CancellationToken)
+  name: ExecuteAsync<TResult>(Func<LeaseContext, CancellationToken, Task<TResult>>, CancellationToken)
+  href: api/DotNext.Threading.Leases.LeaseConsumer.html#DotNext_Threading_Leases_LeaseConsumer_ExecuteAsync__1_System_Func_DotNext_Threading_Leases_LeaseConsumer_LeaseContext_System_Threading_CancellationToken_System_Threading_Tasks_Task___0___System_Threading_CancellationToken_
+  commentId: M:DotNext.Threading.Leases.LeaseConsumer.ExecuteAsync``1(System.Func{DotNext.Threading.Leases.LeaseConsumer.LeaseContext,System.Threading.CancellationToken,System.Threading.Tasks.Task{``0}},System.Threading.CancellationToken)
+  name.vb: ExecuteAsync(Of TResult)(Func(Of LeaseContext, CancellationToken, Task(Of TResult)), CancellationToken)
+  fullName: DotNext.Threading.Leases.LeaseConsumer.ExecuteAsync<TResult>(System.Func<DotNext.Threading.Leases.LeaseConsumer.LeaseContext, System.Threading.CancellationToken, System.Threading.Tasks.Task<TResult>>, System.Threading.CancellationToken)
+  fullName.vb: DotNext.Threading.Leases.LeaseConsumer.ExecuteAsync(Of TResult)(System.Func(Of DotNext.Threading.Leases.LeaseConsumer.LeaseContext, System.Threading.CancellationToken, System.Threading.Tasks.Task(Of TResult)), System.Threading.CancellationToken)
+  nameWithType: LeaseConsumer.ExecuteAsync<TResult>(Func<LeaseConsumer.LeaseContext, CancellationToken, Task<TResult>>, CancellationToken)
+  nameWithType.vb: LeaseConsumer.ExecuteAsync(Of TResult)(Func(Of LeaseConsumer.LeaseContext, CancellationToken, Task(Of TResult)), CancellationToken)
 - uid: DotNext.Threading.Leases.LeaseConsumer.ExecuteAsync``1(System.Func{System.Threading.CancellationToken,System.Threading.Tasks.Task{``0}},System.Threading.CancellationToken)
   name: ExecuteAsync<TResult>(Func<CancellationToken, Task<TResult>>, CancellationToken)
   href: api/DotNext.Threading.Leases.LeaseConsumer.html#DotNext_Threading_Leases_LeaseConsumer_ExecuteAsync__1_System_Func_System_Threading_CancellationToken_System_Threading_Tasks_Task___0___System_Threading_CancellationToken_
@@ -57038,6 +57549,24 @@ references:
   commentId: Overload:DotNext.Threading.Leases.LeaseConsumer.Expiration
   fullName: DotNext.Threading.Leases.LeaseConsumer.Expiration
   nameWithType: LeaseConsumer.Expiration
+- uid: DotNext.Threading.Leases.LeaseConsumer.LeaseContext
+  name: LeaseConsumer.LeaseContext
+  href: api/DotNext.Threading.Leases.LeaseConsumer.LeaseContext.html
+  commentId: T:DotNext.Threading.Leases.LeaseConsumer.LeaseContext
+  fullName: DotNext.Threading.Leases.LeaseConsumer.LeaseContext
+  nameWithType: LeaseConsumer.LeaseContext
+- uid: DotNext.Threading.Leases.LeaseConsumer.LeaseContext.RenewAsync(System.Threading.CancellationToken)
+  name: RenewAsync(CancellationToken)
+  href: api/DotNext.Threading.Leases.LeaseConsumer.LeaseContext.html#DotNext_Threading_Leases_LeaseConsumer_LeaseContext_RenewAsync_System_Threading_CancellationToken_
+  commentId: M:DotNext.Threading.Leases.LeaseConsumer.LeaseContext.RenewAsync(System.Threading.CancellationToken)
+  fullName: DotNext.Threading.Leases.LeaseConsumer.LeaseContext.RenewAsync(System.Threading.CancellationToken)
+  nameWithType: LeaseConsumer.LeaseContext.RenewAsync(CancellationToken)
+- uid: DotNext.Threading.Leases.LeaseConsumer.LeaseContext.RenewAsync*
+  name: RenewAsync
+  href: api/DotNext.Threading.Leases.LeaseConsumer.LeaseContext.html#DotNext_Threading_Leases_LeaseConsumer_LeaseContext_RenewAsync_
+  commentId: Overload:DotNext.Threading.Leases.LeaseConsumer.LeaseContext.RenewAsync
+  fullName: DotNext.Threading.Leases.LeaseConsumer.LeaseContext.RenewAsync
+  nameWithType: LeaseConsumer.LeaseContext.RenewAsync
 - uid: DotNext.Threading.Leases.LeaseConsumer.ReleaseAsync(System.Threading.CancellationToken)
   name: ReleaseAsync(CancellationToken)
   href: api/DotNext.Threading.Leases.LeaseConsumer.html#DotNext_Threading_Leases_LeaseConsumer_ReleaseAsync_System_Threading_CancellationToken_

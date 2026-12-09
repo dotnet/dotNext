@@ -100,7 +100,10 @@
       <a class="xref" href="DotNext.Net.Cluster.Consensus.Raft.RaftCluster-1.html#DotNext_Net_Cluster_Consensus_Raft_RaftCluster_1_CombineTokens_System_ReadOnlySpan_System_Threading_CancellationToken__">RaftCluster&lt;RaftClusterMember&gt;.CombineTokens(params ReadOnlySpan&lt;CancellationToken&gt;)</a>
     </div>
     <div>
-      <a class="xref" href="DotNext.Net.Cluster.Consensus.Raft.RaftCluster-1.html#DotNext_Net_Cluster_Consensus_Raft_RaftCluster_1_TryGetLeaseToken_System_Threading_CancellationToken__">RaftCluster&lt;RaftClusterMember&gt;.TryGetLeaseToken(out CancellationToken)</a>
+      <a class="xref" href="DotNext.Net.Cluster.Consensus.Raft.RaftCluster-1.html#DotNext_Net_Cluster_Consensus_Raft_RaftCluster_1_TryGetLeaseToken_DotNext_Net_Cluster_Consensus_Raft_LeadershipTicket__System_Threading_CancellationToken__">RaftCluster&lt;RaftClusterMember&gt;.TryGetLeaseToken(in LeadershipTicket, out CancellationToken)</a>
+    </div>
+    <div>
+      <a class="xref" href="DotNext.Net.Cluster.Consensus.Raft.RaftCluster-1.html#DotNext_Net_Cluster_Consensus_Raft_RaftCluster_1_GetLeadershipTicket_System_Threading_CancellationToken__">RaftCluster&lt;RaftClusterMember&gt;.GetLeadershipTicket(out CancellationToken)</a>
     </div>
     <div>
       <a class="xref" href="DotNext.Net.Cluster.Consensus.Raft.RaftCluster-1.html#DotNext_Net_Cluster_Consensus_Raft_RaftCluster_1_WaitForLeaderAsync_System_TimeSpan_System_Threading_CancellationToken_">RaftCluster&lt;RaftClusterMember&gt;.WaitForLeaderAsync(TimeSpan, CancellationToken)</a>
@@ -109,7 +112,7 @@
       <a class="xref" href="DotNext.Net.Cluster.Consensus.Raft.RaftCluster-1.html#DotNext_Net_Cluster_Consensus_Raft_RaftCluster_1_WaitForLeadershipAsync_System_Threading_CancellationToken_">RaftCluster&lt;RaftClusterMember&gt;.WaitForLeadershipAsync(CancellationToken)</a>
     </div>
     <div>
-      <a class="xref" href="DotNext.Net.Cluster.Consensus.Raft.RaftCluster-1.html#DotNext_Net_Cluster_Consensus_Raft_RaftCluster_1_ConfirmLeadershipAsync_DotNext_Net_Cluster_Consensus_Raft_LeadershipTicket_System_Threading_CancellationToken_">RaftCluster&lt;RaftClusterMember&gt;.ConfirmLeadershipAsync(LeadershipTicket, CancellationToken)</a>
+      <a class="xref" href="DotNext.Net.Cluster.Consensus.Raft.RaftCluster-1.html#DotNext_Net_Cluster_Consensus_Raft_RaftCluster_1_EnsureLeadershipAsync_DotNext_Net_Cluster_Consensus_Raft_LeadershipTicket_System_Threading_CancellationToken_">RaftCluster&lt;RaftClusterMember&gt;.EnsureLeadershipAsync(LeadershipTicket, CancellationToken)</a>
     </div>
     <div>
       <a class="xref" href="DotNext.Net.Cluster.Consensus.Raft.RaftCluster-1.html#DotNext_Net_Cluster_Consensus_Raft_RaftCluster_1_StartFollowing">RaftCluster&lt;RaftClusterMember&gt;.StartFollowing()</a>
@@ -145,6 +148,9 @@
       <a class="xref" href="DotNext.Net.Cluster.Consensus.Raft.RaftCluster-1.html#DotNext_Net_Cluster_Consensus_Raft_RaftCluster_1_ApplyReadBarrierAsync_DotNext_Net_Cluster_Consensus_Raft_ReadBarrierType_System_Threading_CancellationToken_">RaftCluster&lt;RaftClusterMember&gt;.ApplyReadBarrierAsync(ReadBarrierType, CancellationToken)</a>
     </div>
     <div>
+      <a class="xref" href="DotNext.Net.Cluster.Consensus.Raft.RaftCluster-1.html#DotNext_Net_Cluster_Consensus_Raft_RaftCluster_1_ApplyReadBarrierAsync_DotNext_Net_Cluster_Consensus_Raft_LeadershipTicket_DotNext_Net_Cluster_Consensus_Raft_ReadBarrierType_System_Threading_CancellationToken_">RaftCluster&lt;RaftClusterMember&gt;.ApplyReadBarrierAsync(LeadershipTicket, ReadBarrierType, CancellationToken)</a>
+    </div>
+    <div>
       <a class="xref" href="DotNext.Net.Cluster.Consensus.Raft.RaftCluster-1.html#DotNext_Net_Cluster_Consensus_Raft_RaftCluster_1_ForceReplicationAsync_System_Threading_CancellationToken_">RaftCluster&lt;RaftClusterMember&gt;.ForceReplicationAsync(CancellationToken)</a>
     </div>
     <div>
@@ -172,10 +178,28 @@
       <a class="xref" href="DotNext.Net.Cluster.Consensus.Raft.RaftCluster-1.html#DotNext_Net_Cluster_Consensus_Raft_RaftCluster_1_ChangeConfigurationAsync_System_Threading_CancellationToken_">RaftCluster&lt;RaftClusterMember&gt;.ChangeConfigurationAsync(CancellationToken)</a>
     </div>
     <div>
-      <a class="xref" href="DotNext.Net.Cluster.Consensus.Raft.RaftCluster-1.html#DotNext_Net_Cluster_Consensus_Raft_RaftCluster_1_FailureDetectorFactory">RaftCluster&lt;RaftClusterMember&gt;.FailureDetectorFactory</a>
+      <a class="xref" href="DotNext.Net.Cluster.Consensus.Raft.RaftCluster-1.html#DotNext_Net_Cluster_Consensus_Raft_RaftCluster_1_MaxReplicationLag">RaftCluster&lt;RaftClusterMember&gt;.MaxReplicationLag</a>
     </div>
     <div>
-      <a class="xref" href="DotNext.Net.Cluster.Consensus.Raft.RaftCluster-1.html#DotNext_Net_Cluster_Consensus_Raft_RaftCluster_1_EndPointComparer">RaftCluster&lt;RaftClusterMember&gt;.EndPointComparer</a>
+      <a class="xref" href="DotNext.Net.Cluster.Consensus.Raft.RaftCluster-1.html#DotNext_Net_Cluster_Consensus_Raft_RaftCluster_1_IsLeaderLeaseEnabled">RaftCluster&lt;RaftClusterMember&gt;.IsLeaderLeaseEnabled</a>
+    </div>
+    <div>
+      <a class="xref" href="DotNext.Net.Cluster.Consensus.Raft.RaftCluster-1.html#DotNext_Net_Cluster_Consensus_Raft_RaftCluster_1_SuppressGcDuringReplication">RaftCluster&lt;RaftClusterMember&gt;.SuppressGcDuringReplication</a>
+    </div>
+    <div>
+      <a class="xref" href="DotNext.Net.Cluster.Consensus.Raft.RaftCluster-1.html#DotNext_Net_Cluster_Consensus_Raft_RaftCluster_1_AggressiveLeaderStickiness">RaftCluster&lt;RaftClusterMember&gt;.AggressiveLeaderStickiness</a>
+    </div>
+    <div>
+      <a class="xref" href="DotNext.Net.Cluster.Consensus.Raft.RaftCluster-1.html#DotNext_Net_Cluster_Consensus_Raft_RaftCluster_1_HeartbeatThreshold">RaftCluster&lt;RaftClusterMember&gt;.HeartbeatThreshold</a>
+    </div>
+    <div>
+      <a class="xref" href="DotNext.Net.Cluster.Consensus.Raft.RaftCluster-1.html#DotNext_Net_Cluster_Consensus_Raft_RaftCluster_1_ElectionTimeoutBoundaries">RaftCluster&lt;RaftClusterMember&gt;.ElectionTimeoutBoundaries</a>
+    </div>
+    <div>
+      <a class="xref" href="DotNext.Net.Cluster.Consensus.Raft.RaftCluster-1.html#DotNext_Net_Cluster_Consensus_Raft_RaftCluster_1_ClockDriftBound">RaftCluster&lt;RaftClusterMember&gt;.ClockDriftBound</a>
+    </div>
+    <div>
+      <a class="xref" href="DotNext.Net.Cluster.Consensus.Raft.RaftCluster-1.html#DotNext_Net_Cluster_Consensus_Raft_RaftCluster_1_FailureDetectorFactory">RaftCluster&lt;RaftClusterMember&gt;.FailureDetectorFactory</a>
     </div>
     <div>
       <a class="xref" href="DotNext.Net.Cluster.Consensus.Raft.RaftCluster-1.html#DotNext_Net_Cluster_Consensus_Raft_RaftCluster_1_ElectionTimeout">RaftCluster&lt;RaftClusterMember&gt;.ElectionTimeout</a>
@@ -184,10 +208,7 @@
       <a class="xref" href="DotNext.Net.Cluster.Consensus.Raft.RaftCluster-1.html#DotNext_Net_Cluster_Consensus_Raft_RaftCluster_1_Readiness">RaftCluster&lt;RaftClusterMember&gt;.Readiness</a>
     </div>
     <div>
-      <a class="xref" href="DotNext.Net.Cluster.Consensus.Raft.RaftCluster-1.html#DotNext_Net_Cluster_Consensus_Raft_RaftCluster_1_LeadershipToken">RaftCluster&lt;RaftClusterMember&gt;.LeadershipToken</a>
-    </div>
-    <div>
-      <a class="xref" href="DotNext.Net.Cluster.Consensus.Raft.RaftCluster-1.html#DotNext_Net_Cluster_Consensus_Raft_RaftCluster_1_LeadershipTicket">RaftCluster&lt;RaftClusterMember&gt;.LeadershipTicket</a>
+      <a class="xref" href="DotNext.Net.Cluster.Consensus.Raft.RaftCluster-1.html#DotNext_Net_Cluster_Consensus_Raft_RaftCluster_1_HeartbeatTimeout">RaftCluster&lt;RaftClusterMember&gt;.HeartbeatTimeout</a>
     </div>
     <div>
       <a class="xref" href="DotNext.Net.Cluster.Consensus.Raft.RaftCluster-1.html#DotNext_Net_Cluster_Consensus_Raft_RaftCluster_1_ConsensusToken">RaftCluster&lt;RaftClusterMember&gt;.ConsensusToken</a>
@@ -290,7 +311,7 @@
 </h3>
 
   <span class="small pull-right mobile-hide">
-    <a href="https://github.com/dotnet/dotNext/blob/d79f1d885071e4cf7c77c923eafc911e455e8855/src/cluster/DotNext.Net.Cluster/Net/Cluster/Consensus/Raft/RaftCluster.DefaultImpl.cs">View Source</a>
+    <a href="https://github.com/dotnet/dotNext/blob/68b3c0a643a9d3bae450d5af60c6aba3abcb8394/src/cluster/DotNext.Net.Cluster/Net/Cluster/Consensus/Raft/RaftCluster.DefaultImpl.cs">View Source</a>
   </span>
   <a id="DotNext_Net_Cluster_Consensus_Raft_RaftCluster__ctor_" data-uid="DotNext.Net.Cluster.Consensus.Raft.RaftCluster.#ctor*"></a>
   <h4 id="DotNext_Net_Cluster_Consensus_Raft_RaftCluster__ctor_DotNext_Net_Cluster_Consensus_Raft_RaftCluster_NodeConfiguration_" data-uid="DotNext.Net.Cluster.Consensus.Raft.RaftCluster.#ctor(DotNext.Net.Cluster.Consensus.Raft.RaftCluster.NodeConfiguration)">RaftCluster(NodeConfiguration)</h4>
@@ -323,7 +344,125 @@
 </h3>
 
   <span class="small pull-right mobile-hide">
-    <a href="https://github.com/dotnet/dotNext/blob/d79f1d885071e4cf7c77c923eafc911e455e8855/src/cluster/DotNext.Net.Cluster/Net/Cluster/Consensus/Raft/RaftCluster.DefaultImpl.cs">View Source</a>
+    <a href="https://github.com/dotnet/dotNext/blob/68b3c0a643a9d3bae450d5af60c6aba3abcb8394/src/cluster/DotNext.Net.Cluster/Net/Cluster/Consensus/Raft/RaftCluster.DefaultImpl.cs">View Source</a>
+  </span>
+  <a id="DotNext_Net_Cluster_Consensus_Raft_RaftCluster_Announcer_" data-uid="DotNext.Net.Cluster.Consensus.Raft.RaftCluster.Announcer*"></a>
+  <h4 id="DotNext_Net_Cluster_Consensus_Raft_RaftCluster_Announcer" data-uid="DotNext.Net.Cluster.Consensus.Raft.RaftCluster.Announcer">Announcer</h4>
+  <div class="markdown level1 summary"><p>Gets or sets the delegate that can be used to announce the node to the cluster
+if <a class="xref" href="DotNext.Net.Cluster.Consensus.Raft.RaftCluster.html#DotNext_Net_Cluster_Consensus_Raft_RaftCluster_ColdStart">ColdStart</a> is <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/builtin-types/bool">false</a>.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+  <h5 class="declaration">Declaration</h5>
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public ClusterMemberAnnouncer&lt;EndPoint&gt;? Announcer { get; init; }</code></pre>
+  </div>
+  <h5 class="propertyValue">Property Value</h5>
+  <table class="table table-bordered table-condensed">
+    <thead>
+      <tr>
+        <th>Type</th>
+        <th>Description</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><a class="xref" href="DotNext.Net.Cluster.Consensus.Raft.Membership.ClusterMemberAnnouncer-1.html">ClusterMemberAnnouncer</a>&lt;<a class="xref" href="https://learn.microsoft.com/dotnet/api/system.net.endpoint">EndPoint</a>&gt;</td>
+        <td></td>
+      </tr>
+    </tbody>
+  </table>
+
+  <span class="small pull-right mobile-hide">
+    <a href="https://github.com/dotnet/dotNext/blob/68b3c0a643a9d3bae450d5af60c6aba3abcb8394/src/cluster/DotNext.Net.Cluster/Net/Cluster/Consensus/Raft/RaftCluster.DefaultImpl.cs">View Source</a>
+  </span>
+  <a id="DotNext_Net_Cluster_Consensus_Raft_RaftCluster_ColdStart_" data-uid="DotNext.Net.Cluster.Consensus.Raft.RaftCluster.ColdStart*"></a>
+  <h4 id="DotNext_Net_Cluster_Consensus_Raft_RaftCluster_ColdStart" data-uid="DotNext.Net.Cluster.Consensus.Raft.RaftCluster.ColdStart">ColdStart</h4>
+  <div class="markdown level1 summary"><p>Gets or sets a value indicating that the initial node in the cluster is starting.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+  <h5 class="declaration">Declaration</h5>
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public bool ColdStart { get; init; }</code></pre>
+  </div>
+  <h5 class="propertyValue">Property Value</h5>
+  <table class="table table-bordered table-condensed">
+    <thead>
+      <tr>
+        <th>Type</th>
+        <th>Description</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.boolean">bool</a></td>
+        <td></td>
+      </tr>
+    </tbody>
+  </table>
+
+  <span class="small pull-right mobile-hide">
+    <a href="https://github.com/dotnet/dotNext/blob/68b3c0a643a9d3bae450d5af60c6aba3abcb8394/src/cluster/DotNext.Net.Cluster/Net/Cluster/Consensus/Raft/RaftCluster.DefaultImpl.cs">View Source</a>
+  </span>
+  <a id="DotNext_Net_Cluster_Consensus_Raft_RaftCluster_ConfigurationStorage_" data-uid="DotNext.Net.Cluster.Consensus.Raft.RaftCluster.ConfigurationStorage*"></a>
+  <h4 id="DotNext_Net_Cluster_Consensus_Raft_RaftCluster_ConfigurationStorage" data-uid="DotNext.Net.Cluster.Consensus.Raft.RaftCluster.ConfigurationStorage">ConfigurationStorage</h4>
+  <div class="markdown level1 summary"><p>Gets or sets the storage for cluster configuration.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+  <h5 class="declaration">Declaration</h5>
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public IClusterConfigurationStorage&lt;EndPoint&gt; ConfigurationStorage { get; init; }</code></pre>
+  </div>
+  <h5 class="propertyValue">Property Value</h5>
+  <table class="table table-bordered table-condensed">
+    <thead>
+      <tr>
+        <th>Type</th>
+        <th>Description</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><a class="xref" href="DotNext.Net.Cluster.Consensus.Raft.Membership.IClusterConfigurationStorage-1.html">IClusterConfigurationStorage</a>&lt;<a class="xref" href="https://learn.microsoft.com/dotnet/api/system.net.endpoint">EndPoint</a>&gt;</td>
+        <td></td>
+      </tr>
+    </tbody>
+  </table>
+  <h5 id="DotNext_Net_Cluster_Consensus_Raft_RaftCluster_ConfigurationStorage_remarks">Remarks</h5>
+  <div class="markdown level1 remarks"><p><a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> value means in-memory configuration storage.</p>
+</div>
+
+  <span class="small pull-right mobile-hide">
+    <a href="https://github.com/dotnet/dotNext/blob/68b3c0a643a9d3bae450d5af60c6aba3abcb8394/src/cluster/DotNext.Net.Cluster/Net/Cluster/Consensus/Raft/RaftCluster.DefaultImpl.cs">View Source</a>
+  </span>
+  <a id="DotNext_Net_Cluster_Consensus_Raft_RaftCluster_EndPointComparer_" data-uid="DotNext.Net.Cluster.Consensus.Raft.RaftCluster.EndPointComparer*"></a>
+  <h4 id="DotNext_Net_Cluster_Consensus_Raft_RaftCluster_EndPointComparer" data-uid="DotNext.Net.Cluster.Consensus.Raft.RaftCluster.EndPointComparer">EndPointComparer</h4>
+  <div class="markdown level1 summary"><p>Gets the comparer for <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.net.endpoint">EndPoint</a> type.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+  <h5 class="declaration">Declaration</h5>
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">protected override IEqualityComparer&lt;EndPoint&gt; EndPointComparer { get; }</code></pre>
+  </div>
+  <h5 class="propertyValue">Property Value</h5>
+  <table class="table table-bordered table-condensed">
+    <thead>
+      <tr>
+        <th>Type</th>
+        <th>Description</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.collections.generic.iequalitycomparer-1">IEqualityComparer</a>&lt;<a class="xref" href="https://learn.microsoft.com/dotnet/api/system.net.endpoint">EndPoint</a>&gt;</td>
+        <td></td>
+      </tr>
+    </tbody>
+  </table>
+  <h5 class="overrides">Overrides</h5>
+  <div><a class="xref" href="DotNext.Net.Cluster.Consensus.Raft.RaftCluster-1.html#DotNext_Net_Cluster_Consensus_Raft_RaftCluster_1_EndPointComparer">RaftCluster&lt;RaftClusterMember&gt;.EndPointComparer</a></div>
+
+  <span class="small pull-right mobile-hide">
+    <a href="https://github.com/dotnet/dotNext/blob/68b3c0a643a9d3bae450d5af60c6aba3abcb8394/src/cluster/DotNext.Net.Cluster/Net/Cluster/Consensus/Raft/RaftCluster.DefaultImpl.cs">View Source</a>
   </span>
   <a id="DotNext_Net_Cluster_Consensus_Raft_RaftCluster_LocalMemberAddress_" data-uid="DotNext.Net.Cluster.Consensus.Raft.RaftCluster.LocalMemberAddress*"></a>
   <h4 id="DotNext_Net_Cluster_Consensus_Raft_RaftCluster_LocalMemberAddress" data-uid="DotNext.Net.Cluster.Consensus.Raft.RaftCluster.LocalMemberAddress">LocalMemberAddress</h4>
@@ -351,7 +490,7 @@
   </table>
 
   <span class="small pull-right mobile-hide">
-    <a href="https://github.com/dotnet/dotNext/blob/d79f1d885071e4cf7c77c923eafc911e455e8855/src/cluster/DotNext.Net.Cluster/Net/Cluster/Consensus/Raft/RaftCluster.DefaultImpl.cs">View Source</a>
+    <a href="https://github.com/dotnet/dotNext/blob/68b3c0a643a9d3bae450d5af60c6aba3abcb8394/src/cluster/DotNext.Net.Cluster/Net/Cluster/Consensus/Raft/RaftCluster.DefaultImpl.cs">View Source</a>
   </span>
   <a id="DotNext_Net_Cluster_Consensus_Raft_RaftCluster_Logger_" data-uid="DotNext.Net.Cluster.Consensus.Raft.RaftCluster.Logger*"></a>
   <h4 id="DotNext_Net_Cluster_Consensus_Raft_RaftCluster_Logger" data-uid="DotNext.Net.Cluster.Consensus.Raft.RaftCluster.Logger">Logger</h4>
@@ -379,11 +518,123 @@
   </table>
   <h5 class="overrides">Overrides</h5>
   <div><a class="xref" href="DotNext.Net.Cluster.Consensus.Raft.RaftCluster-1.html#DotNext_Net_Cluster_Consensus_Raft_RaftCluster_1_Logger">RaftCluster&lt;RaftClusterMember&gt;.Logger</a></div>
+
+  <span class="small pull-right mobile-hide">
+    <a href="https://github.com/dotnet/dotNext/blob/68b3c0a643a9d3bae450d5af60c6aba3abcb8394/src/cluster/DotNext.Net.Cluster/Net/Cluster/Consensus/Raft/RaftCluster.DefaultImpl.cs">View Source</a>
+  </span>
+  <a id="DotNext_Net_Cluster_Consensus_Raft_RaftCluster_MemoryAllocator_" data-uid="DotNext.Net.Cluster.Consensus.Raft.RaftCluster.MemoryAllocator*"></a>
+  <h4 id="DotNext_Net_Cluster_Consensus_Raft_RaftCluster_MemoryAllocator" data-uid="DotNext.Net.Cluster.Consensus.Raft.RaftCluster.MemoryAllocator">MemoryAllocator</h4>
+  <div class="markdown level1 summary"><p>Gets or sets memory allocator to be used for network I/O.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+  <h5 class="declaration">Declaration</h5>
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public MemoryAllocator&lt;byte&gt; MemoryAllocator { get; init; }</code></pre>
+  </div>
+  <h5 class="propertyValue">Property Value</h5>
+  <table class="table table-bordered table-condensed">
+    <thead>
+      <tr>
+        <th>Type</th>
+        <th>Description</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><a class="xref" href="DotNext.Buffers.MemoryAllocator-1.html">MemoryAllocator</a>&lt;<a class="xref" href="https://learn.microsoft.com/dotnet/api/system.byte">byte</a>&gt;</td>
+        <td></td>
+      </tr>
+    </tbody>
+  </table>
+
+  <span class="small pull-right mobile-hide">
+    <a href="https://github.com/dotnet/dotNext/blob/68b3c0a643a9d3bae450d5af60c6aba3abcb8394/src/cluster/DotNext.Net.Cluster/Net/Cluster/Consensus/Raft/RaftCluster.DefaultImpl.cs">View Source</a>
+  </span>
+  <a id="DotNext_Net_Cluster_Consensus_Raft_RaftCluster_Metadata_" data-uid="DotNext.Net.Cluster.Consensus.Raft.RaftCluster.Metadata*"></a>
+  <h4 id="DotNext_Net_Cluster_Consensus_Raft_RaftCluster_Metadata" data-uid="DotNext.Net.Cluster.Consensus.Raft.RaftCluster.Metadata">Metadata</h4>
+  <div class="markdown level1 summary"><p>Gets or sets the metadata associated with local cluster member.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+  <h5 class="declaration">Declaration</h5>
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public IReadOnlyDictionary&lt;string, string&gt; Metadata { get; init; }</code></pre>
+  </div>
+  <h5 class="propertyValue">Property Value</h5>
+  <table class="table table-bordered table-condensed">
+    <thead>
+      <tr>
+        <th>Type</th>
+        <th>Description</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.collections.generic.ireadonlydictionary-2">IReadOnlyDictionary</a>&lt;<a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a>, <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a>&gt;</td>
+        <td></td>
+      </tr>
+    </tbody>
+  </table>
+
+  <span class="small pull-right mobile-hide">
+    <a href="https://github.com/dotnet/dotNext/blob/68b3c0a643a9d3bae450d5af60c6aba3abcb8394/src/cluster/DotNext.Net.Cluster/Net/Cluster/Consensus/Raft/RaftCluster.DefaultImpl.cs">View Source</a>
+  </span>
+  <a id="DotNext_Net_Cluster_Consensus_Raft_RaftCluster_RequestTimeout_" data-uid="DotNext.Net.Cluster.Consensus.Raft.RaftCluster.RequestTimeout*"></a>
+  <h4 id="DotNext_Net_Cluster_Consensus_Raft_RaftCluster_RequestTimeout" data-uid="DotNext.Net.Cluster.Consensus.Raft.RaftCluster.RequestTimeout">RequestTimeout</h4>
+  <div class="markdown level1 summary"><p>Gets or sets request processing timeout.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+  <h5 class="declaration">Declaration</h5>
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public TimeSpan RequestTimeout { get; init; }</code></pre>
+  </div>
+  <h5 class="propertyValue">Property Value</h5>
+  <table class="table table-bordered table-condensed">
+    <thead>
+      <tr>
+        <th>Type</th>
+        <th>Description</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.timespan">TimeSpan</a></td>
+        <td></td>
+      </tr>
+    </tbody>
+  </table>
+
+  <span class="small pull-right mobile-hide">
+    <a href="https://github.com/dotnet/dotNext/blob/68b3c0a643a9d3bae450d5af60c6aba3abcb8394/src/cluster/DotNext.Net.Cluster/Net/Cluster/Consensus/Raft/RaftCluster.DefaultImpl.cs">View Source</a>
+  </span>
+  <a id="DotNext_Net_Cluster_Consensus_Raft_RaftCluster_WarmupRounds_" data-uid="DotNext.Net.Cluster.Consensus.Raft.RaftCluster.WarmupRounds*"></a>
+  <h4 id="DotNext_Net_Cluster_Consensus_Raft_RaftCluster_WarmupRounds" data-uid="DotNext.Net.Cluster.Consensus.Raft.RaftCluster.WarmupRounds">WarmupRounds</h4>
+  <div class="markdown level1 summary"><p>Gets or sets the numbers of rounds used to warm up a fresh node which wants to join the cluster.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+  <h5 class="declaration">Declaration</h5>
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public int WarmupRounds { get; init; }</code></pre>
+  </div>
+  <h5 class="propertyValue">Property Value</h5>
+  <table class="table table-bordered table-condensed">
+    <thead>
+      <tr>
+        <th>Type</th>
+        <th>Description</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a></td>
+        <td></td>
+      </tr>
+    </tbody>
+  </table>
   <h3 id="methods">Methods
 </h3>
 
   <span class="small pull-right mobile-hide">
-    <a href="https://github.com/dotnet/dotNext/blob/d79f1d885071e4cf7c77c923eafc911e455e8855/src/cluster/DotNext.Net.Cluster/Net/Cluster/Consensus/Raft/RaftCluster.Configuration.cs">View Source</a>
+    <a href="https://github.com/dotnet/dotNext/blob/68b3c0a643a9d3bae450d5af60c6aba3abcb8394/src/cluster/DotNext.Net.Cluster/Net/Cluster/Consensus/Raft/RaftCluster.Configuration.cs">View Source</a>
   </span>
   <a id="DotNext_Net_Cluster_Consensus_Raft_RaftCluster_AddMemberAsync_" data-uid="DotNext.Net.Cluster.Consensus.Raft.RaftCluster.AddMemberAsync*"></a>
   <h4 id="DotNext_Net_Cluster_Consensus_Raft_RaftCluster_AddMemberAsync_System_Net_EndPoint_System_Threading_CancellationToken_" data-uid="DotNext.Net.Cluster.Consensus.Raft.RaftCluster.AddMemberAsync(System.Net.EndPoint,System.Threading.CancellationToken)">AddMemberAsync(EndPoint, CancellationToken)</h4>
@@ -458,7 +709,7 @@
   </table>
 
   <span class="small pull-right mobile-hide">
-    <a href="https://github.com/dotnet/dotNext/blob/d79f1d885071e4cf7c77c923eafc911e455e8855/src/cluster/DotNext.Net.Cluster/Net/Cluster/Consensus/Raft/RaftCluster.DefaultImpl.cs">View Source</a>
+    <a href="https://github.com/dotnet/dotNext/blob/68b3c0a643a9d3bae450d5af60c6aba3abcb8394/src/cluster/DotNext.Net.Cluster/Net/Cluster/Consensus/Raft/RaftCluster.DefaultImpl.cs">View Source</a>
   </span>
   <a id="DotNext_Net_Cluster_Consensus_Raft_RaftCluster_Dispose_" data-uid="DotNext.Net.Cluster.Consensus.Raft.RaftCluster.Dispose*"></a>
   <h4 id="DotNext_Net_Cluster_Consensus_Raft_RaftCluster_Dispose_System_Boolean_" data-uid="DotNext.Net.Cluster.Consensus.Raft.RaftCluster.Dispose(System.Boolean)">Dispose(bool)</h4>
@@ -492,7 +743,7 @@
   <div><a class="xref" href="DotNext.Net.Cluster.Consensus.Raft.RaftCluster-1.html#DotNext_Net_Cluster_Consensus_Raft_RaftCluster_1_Dispose_System_Boolean_">RaftCluster&lt;RaftClusterMember&gt;.Dispose(bool)</a></div>
 
   <span class="small pull-right mobile-hide">
-    <a href="https://github.com/dotnet/dotNext/blob/d79f1d885071e4cf7c77c923eafc911e455e8855/src/cluster/DotNext.Net.Cluster/Net/Cluster/Consensus/Raft/RaftCluster.DefaultImpl.cs">View Source</a>
+    <a href="https://github.com/dotnet/dotNext/blob/68b3c0a643a9d3bae450d5af60c6aba3abcb8394/src/cluster/DotNext.Net.Cluster/Net/Cluster/Consensus/Raft/RaftCluster.DefaultImpl.cs">View Source</a>
   </span>
   <a id="DotNext_Net_Cluster_Consensus_Raft_RaftCluster_RemoveMemberAsync_" data-uid="DotNext.Net.Cluster.Consensus.Raft.RaftCluster.RemoveMemberAsync*"></a>
   <h4 id="DotNext_Net_Cluster_Consensus_Raft_RaftCluster_RemoveMemberAsync_System_Net_EndPoint_System_Threading_CancellationToken_" data-uid="DotNext.Net.Cluster.Consensus.Raft.RaftCluster.RemoveMemberAsync(System.Net.EndPoint,System.Threading.CancellationToken)">RemoveMemberAsync(EndPoint, CancellationToken)</h4>
@@ -567,7 +818,7 @@
   </table>
 
   <span class="small pull-right mobile-hide">
-    <a href="https://github.com/dotnet/dotNext/blob/d79f1d885071e4cf7c77c923eafc911e455e8855/src/cluster/DotNext.Net.Cluster/Net/Cluster/Consensus/Raft/RaftCluster.Configuration.cs">View Source</a>
+    <a href="https://github.com/dotnet/dotNext/blob/68b3c0a643a9d3bae450d5af60c6aba3abcb8394/src/cluster/DotNext.Net.Cluster/Net/Cluster/Consensus/Raft/RaftCluster.Configuration.cs">View Source</a>
   </span>
   <a id="DotNext_Net_Cluster_Consensus_Raft_RaftCluster_StartAsync_" data-uid="DotNext.Net.Cluster.Consensus.Raft.RaftCluster.StartAsync*"></a>
   <h4 id="DotNext_Net_Cluster_Consensus_Raft_RaftCluster_StartAsync_System_Threading_CancellationToken_" data-uid="DotNext.Net.Cluster.Consensus.Raft.RaftCluster.StartAsync(System.Threading.CancellationToken)">StartAsync(CancellationToken)</h4>
@@ -616,7 +867,7 @@
   <div><a class="xref" href="DotNext.Net.Cluster.Consensus.Raft.RaftCluster-1.html#DotNext_Net_Cluster_Consensus_Raft_RaftCluster_1_StartAsync_System_Threading_CancellationToken_">RaftCluster&lt;RaftClusterMember&gt;.StartAsync(CancellationToken)</a></div>
 
   <span class="small pull-right mobile-hide">
-    <a href="https://github.com/dotnet/dotNext/blob/d79f1d885071e4cf7c77c923eafc911e455e8855/src/cluster/DotNext.Net.Cluster/Net/Cluster/Consensus/Raft/RaftCluster.DefaultImpl.cs">View Source</a>
+    <a href="https://github.com/dotnet/dotNext/blob/68b3c0a643a9d3bae450d5af60c6aba3abcb8394/src/cluster/DotNext.Net.Cluster/Net/Cluster/Consensus/Raft/RaftCluster.DefaultImpl.cs">View Source</a>
   </span>
   <a id="DotNext_Net_Cluster_Consensus_Raft_RaftCluster_StopAsync_" data-uid="DotNext.Net.Cluster.Consensus.Raft.RaftCluster.StopAsync*"></a>
   <h4 id="DotNext_Net_Cluster_Consensus_Raft_RaftCluster_StopAsync_System_Threading_CancellationToken_" data-uid="DotNext.Net.Cluster.Consensus.Raft.RaftCluster.StopAsync(System.Threading.CancellationToken)">StopAsync(CancellationToken)</h4>
@@ -665,7 +916,7 @@
   <div><a class="xref" href="DotNext.Net.Cluster.Consensus.Raft.RaftCluster-1.html#DotNext_Net_Cluster_Consensus_Raft_RaftCluster_1_StopAsync_System_Threading_CancellationToken_">RaftCluster&lt;RaftClusterMember&gt;.StopAsync(CancellationToken)</a></div>
 
   <span class="small pull-right mobile-hide">
-    <a href="https://github.com/dotnet/dotNext/blob/d79f1d885071e4cf7c77c923eafc911e455e8855/src/cluster/DotNext.Net.Cluster/Net/Cluster/Consensus/Raft/RaftCluster.DefaultImpl.cs">View Source</a>
+    <a href="https://github.com/dotnet/dotNext/blob/68b3c0a643a9d3bae450d5af60c6aba3abcb8394/src/cluster/DotNext.Net.Cluster/Net/Cluster/Consensus/Raft/RaftCluster.DefaultImpl.cs">View Source</a>
   </span>
   <a id="DotNext_Net_Cluster_Consensus_Raft_RaftCluster_UnavailableMemberDetected_" data-uid="DotNext.Net.Cluster.Consensus.Raft.RaftCluster.UnavailableMemberDetected*"></a>
   <h4 id="DotNext_Net_Cluster_Consensus_Raft_RaftCluster_UnavailableMemberDetected_DotNext_Net_Cluster_Consensus_Raft_RaftClusterMember_System_Int64_System_Threading_CancellationToken_" data-uid="DotNext.Net.Cluster.Consensus.Raft.RaftCluster.UnavailableMemberDetected(DotNext.Net.Cluster.Consensus.Raft.RaftClusterMember,System.Int64,System.Threading.CancellationToken)">UnavailableMemberDetected(RaftClusterMember, long, CancellationToken)</h4>
@@ -701,7 +952,7 @@
       <tr>
         <td><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.threading.cancellationtoken">CancellationToken</a></td>
         <td><span class="parametername">token</span></td>
-        <td><p>The token associated with <a class="xref" href="DotNext.Net.Cluster.Consensus.Raft.RaftCluster-1.html#DotNext_Net_Cluster_Consensus_Raft_RaftCluster_1_LeadershipToken">LeadershipToken</a> that identifies the leader state at the time of detection.</p>
+        <td><p>The token associated with the current leadership.</p>
 </td>
       </tr>
     </tbody>
@@ -776,6 +1027,9 @@ at the leader side.</p>
       <a class="xref" href="DotNext.Net.Cluster.Consensus.Raft.RaftClusterExtensions.html#DotNext_Net_Cluster_Consensus_Raft_RaftClusterExtensions_ReplicateJsonAsync__1_DotNext_Net_Cluster_Consensus_Raft_IRaftCluster___0_System_Object_System_Threading_CancellationToken_">RaftClusterExtensions.ReplicateJsonAsync&lt;T&gt;(IRaftCluster, T, object?, CancellationToken)</a>
   </div>
   <div>
+      <a class="xref" href="DotNext.Net.Cluster.Consensus.Raft.RaftClusterExtensions.html#DotNext_Net_Cluster_Consensus_Raft_RaftClusterExtensions_TryGetLeaseToken_DotNext_Net_Cluster_Consensus_Raft_IRaftCluster_System_Threading_CancellationToken__">RaftClusterExtensions.TryGetLeaseToken(IRaftCluster, out CancellationToken)</a>
+  </div>
+  <div>
       <a class="xref" href="DotNext.BasicExtensions.html#DotNext_BasicExtensions_As__1___0_">BasicExtensions.As&lt;T&gt;(T)</a>
   </div>
   <div>
@@ -793,7 +1047,7 @@ at the leader side.</p>
               <div class="contribution">
                 <ul class="nav">
                   <li>
-                    <a href="https://github.com/dotnet/dotNext/blob/d79f1d885071e4cf7c77c923eafc911e455e8855/src/cluster/DotNext.Net.Cluster/Net/Cluster/Consensus/Raft/RaftCluster.Configuration.cs" class="contribution-link">View Source</a>
+                    <a href="https://github.com/dotnet/dotNext/blob/68b3c0a643a9d3bae450d5af60c6aba3abcb8394/src/cluster/DotNext.Net.Cluster/Net/Cluster/Consensus/Raft/RaftCluster.Configuration.cs" class="contribution-link">View Source</a>
                   </li>
                 </ul>
               </div>
