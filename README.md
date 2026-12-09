@@ -80,6 +80,7 @@ Release Date: 12-09-2026
 <a href="https://www.nuget.org/packages/dotnext.net.cluster/6.17.0">DotNext.Net.Cluster 6.17.0</a>
 * Fixed `ApplyReadBarrierAsync` behavior when `Weak` barrier type specified: now it waits for the write barrier to be applied to the state machine
 * Introduced overload of `ApplyReadBarrierAsync` which can be called on the leader node only
+* Most of the properties in `RaftCluster.NodeConfiguration` class are marked as obsolete. Their counterparts are exposed as **init**-only properties of the `RaftCluster` class itself
 
 <a href="https://www.nuget.org/packages/dotnext.aspnetcore.cluster/6.17.0">DotNext.AspNetCore.Cluster 6.17.0</a>
 * Updated dependency
