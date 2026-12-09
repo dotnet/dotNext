@@ -46,7 +46,7 @@ internal abstract partial class Client : RaftClusterMember
             },
         };
 
-        connectTimeout = TimeSpan.FromSeconds(1);
+        connectTimeout = localMember[TimeoutType.HeartbeatTimeout];
         
         // We do not expect a large amount of concurrent calls
         multiplexer = new() { MaximumRetained = 4 };

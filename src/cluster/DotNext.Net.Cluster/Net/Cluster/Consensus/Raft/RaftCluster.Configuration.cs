@@ -1,4 +1,4 @@
-using System.Buffers;
+using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using System.Net;
 using Microsoft.AspNetCore.Connections;
@@ -20,13 +20,21 @@ public partial class RaftCluster
     /// <summary>
     /// Represents transport-agnostic configuration of cluster member.
     /// </summary>
-    public abstract class NodeConfiguration : IClusterMemberConfiguration
+    public abstract class NodeConfiguration : INodeConfiguration,
+#pragma warning disable CS0618 // Type or member is obsolete
+        IClusterMemberConfiguration
+#pragma warning restore CS0618 // Type or member is obsolete
     {
         private readonly ElectionTimeout electionTimeout;
         private readonly TimeSpan? requestTimeout;
 
         private protected NodeConfiguration()
             => electionTimeout = Raft.ElectionTimeout.Recommended;
+
+        internal TagList MeasurementTags => new()
+        {
+            { IRaftCluster.LocalAddressMeterAttributeName, PublicEndPoint.ToString() },
+        };
 
         /// <summary>
         /// Gets the address used for hosting local member.
@@ -50,14 +58,17 @@ public partial class RaftCluster
         /// <see langword="null"/> value means in-memory configuration storage.
         /// </remarks>
         [AllowNull]
-        public required IClusterConfigurationStorage<EndPoint> ConfigurationStorage
+        [Obsolete("Use RaftCluster.ConfigurationStorage property directly.")]
+        public IClusterConfigurationStorage<EndPoint> ConfigurationStorage
         {
-            get;
-            init => field = value ?? new InMemoryClusterConfigurationStorage(this.As<IClusterMemberConfiguration>().EndPointComparer)
+            get => field ??= new InMemoryClusterConfigurationStorage(this.As<INodeConfiguration>().EndPointComparer)
             {
                 MemoryAllocator = MemoryAllocator,
             };
+            init;
         }
+
+        IEqualityComparer<EndPoint> INodeConfiguration.EndPointComparer => EqualityComparer<EndPoint>.Default;
 
         /// <summary>
         /// Gets or sets threshold of the heartbeat timeout.
@@ -67,6 +78,7 @@ public partial class RaftCluster
         /// <see cref="LowerElectionTimeout"/> timeout multiplied by threshold. The default is 0.5.
         /// </remarks>
         /// <exception cref="ArgumentOutOfRangeException">Attempts to set invalid value.</exception>
+        [Obsolete("Use RaftCluster.HeartbeatThreshold property directly.")]
         public double HeartbeatThreshold
         {
             get;
@@ -76,6 +88,7 @@ public partial class RaftCluster
         /// <summary>
         /// Gets lower possible value of leader election timeout, in milliseconds.
         /// </summary>
+        [Obsolete("Use RaftCluster.ElectionTimeoutBoundaries property directly.")]
         public int LowerElectionTimeout
         {
             get => electionTimeout.LowerValue;
@@ -86,6 +99,7 @@ public partial class RaftCluster
         /// Gets or sets memory allocator to be used for network I/O.
         /// </summary>
         [AllowNull]
+        [Obsolete("Use RaftCluster.MemoryAllocator property directly.")]
         public MemoryAllocator<byte> MemoryAllocator
         {
             get => field ?? MemoryAllocator<byte>.Default;
@@ -96,6 +110,7 @@ public partial class RaftCluster
         /// Gets or sets the delegate that can be used to announce the node to the cluster
         /// if <see cref="ColdStart"/> is <see langword="false"/>.
         /// </summary>
+        [Obsolete("Use RaftCluster.Announcer property directly.")]
         public ClusterMemberAnnouncer<EndPoint>? Announcer
         {
             get;
@@ -105,20 +120,23 @@ public partial class RaftCluster
         /// <summary>
         /// Gets or sets the numbers of rounds used to warm up a fresh node which wants to join the cluster.
         /// </summary>
+        [Obsolete("Use RaftCluster.WarmupRounds property directly.")]
         public int WarmupRounds
         {
             get;
-            init => field = value > 0 ? value : throw new ArgumentOutOfRangeException(nameof(warmupRounds));
+            init => field = value > 0 ? value : throw new ArgumentOutOfRangeException(nameof(value));
         } = 10;
 
         /// <summary>
         /// Gets or sets a value indicating that the initial node in the cluster is starting.
         /// </summary>
+        [Obsolete("Use RaftCluster.ColdStart property directly.")]
         public bool ColdStart { get; init; } = true;
 
         /// <summary>
         /// Gets or sets request processing timeout.
         /// </summary>
+        [Obsolete("Use RaftCluster.RequestTimeout property directly.")]
         public TimeSpan RequestTimeout
         {
             get => requestTimeout ?? TimeSpan.FromMilliseconds(LowerElectionTimeout);
@@ -128,6 +146,7 @@ public partial class RaftCluster
         /// <summary>
         /// Gets upper possible value of leader election timeout, in milliseconds.
         /// </summary>
+        [Obsolete("Use RaftCluster.ElectionTimeoutBoundaries property directly.")]
         public int UpperElectionTimeout
         {
             get => electionTimeout.UpperValue;
@@ -151,32 +170,32 @@ public partial class RaftCluster
         /// <summary>
         /// Gets metadata associated with local cluster member.
         /// </summary>
+        [Obsolete("Use RaftCluster.Metadata property directly.")]
         public IDictionary<string, string> Metadata { get; } = new Dictionary<string, string>();
 
-        /// <inheritdoc cref="IClusterMemberConfiguration.Standby"/>
+        /// <inheritdoc cref="RaftCluster{TMember}.Standby"/>
+        [Obsolete("Use RaftCluster.Standby property directly.")]
         public bool Standby { get; init; }
 
-        /// <inheritdoc cref="IClusterMemberConfiguration.AggressiveLeaderStickiness"/>
+        /// <inheritdoc cref="RaftCluster{TMember}.AggressiveLeaderStickiness"/>
+        [Obsolete("Use RaftCluster.AggressiveLeaderStickiness property directly.")]
         public bool AggressiveLeaderStickiness { get; init; }
 
-        /// <inheritdoc cref="IClusterMemberConfiguration.MaxReplicationLag"/>
+        /// <inheritdoc cref="RaftCluster{TMember}.MaxReplicationLag"/>
+        [Obsolete("Use RaftCluster.MaxReplicationLag property directly.")]
         public int MaxReplicationLag
         {
             get;
             init => field = value > 0 ? value : throw new ArgumentOutOfRangeException(nameof(value));
         } = 16;
 
-        /// <inheritdoc cref="IClusterMemberConfiguration.IsLeaderLeaseEnabled"/>
+        /// <inheritdoc cref="RaftCluster{TMember}.IsLeaderLeaseEnabled"/>
+        [Obsolete("Use RaftCluster.IsLeaderLeaseEnabled property directly.")]
         public bool IsLeaderLeaseEnabled { get; init; }
 
         internal abstract RaftClusterMember CreateClient(ILocalMember localMember, EndPoint endPoint);
 
         internal abstract IServer CreateServer(ILocalMember localMember);
-    }
-
-    private interface IConnectionOrientedTransportConfiguration : IClusterMemberConfiguration
-    {
-        TimeSpan ConnectTimeout { get; init; }
     }
 
     /// <summary>
@@ -196,7 +215,8 @@ public partial class RaftCluster
         /// <param name="serverConnFactory">The connection factory that is used to listen incoming connections.</param>
         /// <param name="clientConnFactory">The connection factory that is used to produce outbound connections.</param>
         /// <exception cref="ArgumentNullException"><paramref name="localNodeHostAddress"/> or <paramref name="serverConnFactory"/> or <paramref name="clientConnFactory"/> is <see langword="null"/>.</exception>
-        public CustomTransportConfiguration(EndPoint localNodeHostAddress, IConnectionListenerFactory serverConnFactory, IConnectionFactory clientConnFactory)
+        public CustomTransportConfiguration(EndPoint localNodeHostAddress, IConnectionListenerFactory serverConnFactory,
+            IConnectionFactory clientConnFactory)
         {
             ArgumentNullException.ThrowIfNull(localNodeHostAddress);
             ArgumentNullException.ThrowIfNull(serverConnFactory);
@@ -208,11 +228,13 @@ public partial class RaftCluster
         }
 
         /// <summary>
-        /// Gets or sets TCP connection timeout, in milliseconds.
+        /// Gets or sets the connection timeout, in milliseconds.
         /// </summary>
         public TimeSpan ConnectTimeout
         {
+#pragma warning disable CS0618 // Type or member is obsolete
             get => connectTimeout ?? TimeSpan.FromMilliseconds(LowerElectionTimeout * HeartbeatThreshold);
+#pragma warning restore CS0618 // Type or member is obsolete
             init => connectTimeout = value > TimeSpan.Zero ? value : throw new ArgumentOutOfRangeException(nameof(value));
         }
 
@@ -229,23 +251,20 @@ public partial class RaftCluster
             init;
         }
 
-        /// <inheritdoc />
-        IEqualityComparer<EndPoint> IClusterMemberConfiguration.EndPointComparer => EndPointComparer;
+        IEqualityComparer<EndPoint> INodeConfiguration.EndPointComparer => EndPointComparer;
 
         internal override GenericClient CreateClient(ILocalMember localMember, EndPoint endPoint) => new(localMember, endPoint)
         {
-            DefaultAllocator = MemoryAllocator,
-            ConnectTimeout = ConnectTimeout,
-            RequestTimeout = RequestTimeout,
+            RequestTimeout = localMember[TimeoutType.RequestTimeout],
+            ConnectTimeout = connectTimeout.GetValueOrDefault(localMember[TimeoutType.HeartbeatTimeout]),
             ConnectionFactory = clientFactory,
         };
 
         internal override GenericServer CreateServer(ILocalMember localMember)
             => new(HostEndPoint, localMember, LoggerFactory)
             {
-                MemoryAllocator = MemoryAllocator,
+                ReceiveTimeout = localMember[TimeoutType.RequestTimeout],
                 ListenerFactory = serverFactory,
-                ReceiveTimeout = RequestTimeout
             };
     }
 
@@ -314,7 +333,9 @@ public partial class RaftCluster
         /// </summary>
         public TimeSpan GracefulShutdownTimeout
         {
+#pragma warning disable CS0618 // Type or member is obsolete
             get => gracefulShutdown ?? RequestTimeout;
+#pragma warning restore CS0618 // Type or member is obsolete
             init => gracefulShutdown = value;
         }
 
@@ -350,32 +371,42 @@ public partial class RaftCluster
         /// </summary>
         public TimeSpan ConnectTimeout
         {
-            get => connectTimeout ?? RequestTimeout;
+#pragma warning disable CS0618 // Type or member is obsolete
+            get => connectTimeout ?? TimeSpan.FromMilliseconds(LowerElectionTimeout * HeartbeatThreshold);
+#pragma warning restore CS0618 // Type or member is obsolete
             init => connectTimeout = value > TimeSpan.Zero ? value : throw new ArgumentOutOfRangeException(nameof(value));
         }
 
         internal override TcpClient CreateClient(ILocalMember localMember, EndPoint endPoint)
             => new(localMember, endPoint)
             {
-                MemoryAllocator = MemoryAllocator,
+                RequestTimeout = localMember[TimeoutType.RequestTimeout],
                 TransmissionBlockSize = TransmissionBlockSize,
                 LingerOption = LingerOption,
                 Ttl = TimeToLive,
                 SslOptions = SslOptions?.CreateClientOptions(endPoint),
-                RequestTimeout = RequestTimeout,
-                ConnectTimeout = ConnectTimeout,
+                ConnectTimeout = connectTimeout.GetValueOrDefault(localMember[TimeoutType.HeartbeatTimeout]),
             };
 
         internal override TcpServer CreateServer(ILocalMember localMember)
             => new(HostEndPoint, ServerBacklog, localMember, LoggerFactory)
             {
-                MemoryAllocator = MemoryAllocator,
+                ReceiveTimeout = localMember[TimeoutType.RequestTimeout],
                 TransmissionBlockSize = TransmissionBlockSize,
                 LingerOption = LingerOption,
-                ReceiveTimeout = RequestTimeout,
-                GracefulShutdownTimeout = (int)GracefulShutdownTimeout.TotalMilliseconds,
+                GracefulShutdownTimeout = (int)gracefulShutdown.GetValueOrDefault(localMember[TimeoutType.RequestTimeout]).TotalMilliseconds,
                 Ttl = TimeToLive,
                 SslOptions = SslOptions?.ServerOptions,
             };
+    }
+
+    private interface IConnectionOrientedTransportConfiguration : INodeConfiguration
+    {
+        TimeSpan ConnectTimeout { get; init; }
+    }
+
+    private interface INodeConfiguration
+    {
+        IEqualityComparer<EndPoint> EndPointComparer { get; }
     }
 }

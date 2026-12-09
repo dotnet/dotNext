@@ -135,7 +135,7 @@ public static partial class AsyncBridge
         CancellationToken result;
         if (task.IsCompleted)
         {
-            result = new(canceled: true);
+            result = CancellationToken.Canceled;
         }
         else
         {
@@ -162,7 +162,7 @@ public static partial class AsyncBridge
         CancellationToken result;
         if (task.IsCompleted)
         {
-            result = new(canceled: true);
+            result = CancellationToken.Canceled;
             disposeTokenSource = Func<bool>.Constant(false);
         }
         else

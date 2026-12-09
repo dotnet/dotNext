@@ -14,7 +14,7 @@ public enum ReadBarrierType
     Strong = 0,
     
     /// <summary>
-    /// Ensures that the leader commits its write barrier only.
+    /// Ensures that the leader commits and applies its write barrier only.
     /// </summary>
     /// <remarks>
     /// This barrier doesn't force the replication to the followers.

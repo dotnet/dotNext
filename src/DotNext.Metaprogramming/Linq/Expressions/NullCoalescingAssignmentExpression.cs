@@ -5,7 +5,7 @@ namespace DotNext.Linq.Expressions;
 /// <summary>
 /// Represents null-coalescing assignment operator.
 /// </summary>
-/// <seealso href="https://docs.microsoft.com/en-us/dotnet/csharp/language-reference/proposals/csharp-8.0/null-coalescing-assignment">Null-coalescing assignment.</seealso>
+/// <seealso href="https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/operators/null-coalescing-operator">Null-coalescing assignment.</seealso>
 public sealed class NullCoalescingAssignmentExpression : CustomExpression
 {
     private NullCoalescingAssignmentExpression(Expression left, Expression right)

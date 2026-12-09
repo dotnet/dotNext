@@ -5,7 +5,5 @@ namespace DotNext.Net.Cluster.Consensus.Raft.NetworkTransport;
 /// </summary>
 internal interface IServer : INetworkTransport, IAsyncDisposable
 {
-    TimeSpan ReceiveTimeout { get; init; }
-
     ValueTask StartAsync(CancellationToken token);
 }

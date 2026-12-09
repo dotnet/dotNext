@@ -85,8 +85,6 @@ internal sealed class TcpClient : Client, ITcpTransport
         ttl = ITcpTransport.DefaultTtl;
         linger = ITcpTransport.CreateDefaultLingerOption();
     }
-    
-    public required MemoryAllocator<byte> MemoryAllocator { get; init; }
 
     public SslClientAuthenticationOptions? SslOptions
     {
@@ -140,7 +138,7 @@ internal sealed class TcpClient : Client, ITcpTransport
         TcpProtocolStream protocol;
         if (SslOptions is null)
         {
-            protocol = new(transport, MemoryAllocator, transmissionBlockSize);
+            protocol = new(transport, localMember.MemoryAllocator, transmissionBlockSize);
             await connectDurationTracker.DisposeAsync().ConfigureAwait(false);
         }
         else
@@ -162,10 +160,10 @@ internal sealed class TcpClient : Client, ITcpTransport
                 await connectDurationTracker.DisposeAsync().ConfigureAwait(false);
             }
 
-            protocol = new(ssl, MemoryAllocator, transmissionBlockSize);
+            protocol = new(ssl, localMember.MemoryAllocator, transmissionBlockSize);
         }
 
-        return new ConnectionContext(transport, protocol, transmissionBlockSize, MemoryAllocator)
+        return new ConnectionContext(transport, protocol, transmissionBlockSize, localMember.MemoryAllocator)
         {
             CloseTimeout = (int)RequestTimeout.TotalMilliseconds,
         };

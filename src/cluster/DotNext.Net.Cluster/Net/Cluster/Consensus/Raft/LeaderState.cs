@@ -15,7 +15,8 @@ internal sealed partial class LeaderState<TMember> : ConsensusState<TMember>
     where TMember : class, IRaftClusterMember
 {
     private readonly Dictionary<TMember, ReplicationProcess> runningReplications;
-    
+    private readonly bool noGcSuppression;
+
     [SuppressMessage("Usage", "CA2213", Justification = "False positive.")]
     private volatile CancellationTokenSource? timerCancellation;
 
@@ -32,6 +33,7 @@ internal sealed partial class LeaderState<TMember> : ConsensusState<TMember>
         replicationEvent = new(initialState: false) { MeasurementTags = stateMachine.MeasurementTags };
         replicationQueue = new() { MeasurementTags = stateMachine.MeasurementTags };
         barriers = new(replicationLag);
+        noGcSuppression = true;
     }
 
     public required bool IsLeaseEnabled
@@ -52,6 +54,11 @@ internal sealed partial class LeaderState<TMember> : ConsensusState<TMember>
     
     public required long WriteBarrier { get; init; }
 
+    public bool SuppressGcDuringReplication
+    {
+        init => noGcSuppression = !value;
+    }
+
     public override CancellationToken Token { get; } // cached to prevent ObjectDisposedException
 
     [AsyncMethodBuilder(typeof(SpawningAsyncTaskMethodBuilder))]
@@ -63,16 +70,16 @@ internal sealed partial class LeaderState<TMember> : ConsensusState<TMember>
         {
             // populates running replications on first iteration
             membersCopy = await HandleMembershipChangesAsync(membersCopy, Members).ConfigureAwait(false);
-            
+
             // do not resume suspended callers that came after the barrier, resume them in the next iteration.
             // Must be called before the requests are sent to the followers, so the ticket captured before this point
             // is confirmed by the responses to the requests sent after it
             replicationQueue.SwitchValve();
             var startTime = new Timestamp();
-            
+
             // in case of forced (initiated programmatically, not by timeout) replication
             // do not change GC latency. Otherwise, in case of high load GC is not able to collect garbage
-            using (forced ? default : GCLatencyMode.SustainedLowLatency.Enable())
+            using (forced | noGcSuppression ? default : GCLatencyMode.SustainedLowLatency.Enable())
             {
                 // process responses
                 var result = await ReplicateAsync(out var barrier).ConfigureAwait(false);

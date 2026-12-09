@@ -16,7 +16,7 @@ using Collections.Generic;
 public sealed class ValueTupleBuilder : IEnumerable<Type>, IResettable
 {
     // no more than 7 items because max number of generic arguments of tuple type
-    private const int MaxTupleSize = 7;
+    internal const int MaxTupleSize = 7;
     private InlineArray7<Type> items;
     private int count;
     private ValueTupleBuilder? rest;

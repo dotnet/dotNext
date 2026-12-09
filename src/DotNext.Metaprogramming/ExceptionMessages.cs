@@ -1,4 +1,4 @@
-﻿using System.Diagnostics.CodeAnalysis;
+using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
 using System.Resources;
 
@@ -73,4 +73,6 @@ internal static class ExceptionMessages
     internal static string RecordTypeExpected(Type type) => Resources.Get().Format(type);
 
     internal static string ReferenceTypeExpected(Type type) => Resources.Get().Format(type.FullName);
+
+    internal static string ValueTupleExpected(Type type) => Resources.Get().Format(type.FullName);
 }

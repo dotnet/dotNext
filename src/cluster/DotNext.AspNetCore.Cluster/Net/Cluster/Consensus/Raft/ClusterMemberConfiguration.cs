@@ -1,9 +1,14 @@
+using System.Runtime;
+
 namespace DotNext.Net.Cluster.Consensus.Raft;
 
 /// <summary>
 /// Represents configuration of cluster member.
 /// </summary>
-public class ClusterMemberConfiguration : IClusterMemberConfiguration
+public class ClusterMemberConfiguration :
+#pragma warning disable CS0618 // Type or member is obsolete
+    IClusterMemberConfiguration
+#pragma warning restore CS0618 // Type or member is obsolete
 {
     private ElectionTimeout electionTimeout = ElectionTimeout.Recommended;
     private TimeSpan? rpcTimeout;
@@ -31,7 +36,7 @@ public class ClusterMemberConfiguration : IClusterMemberConfiguration
     /// </summary>
     public TimeSpan RpcTimeout
     {
-        get => rpcTimeout ?? TimeSpan.FromMilliseconds(UpperElectionTimeout / 2D);
+        get => rpcTimeout ?? TimeSpan.FromMilliseconds(LowerElectionTimeout);
         set => rpcTimeout = value > TimeSpan.Zero ? value : throw new ArgumentOutOfRangeException(nameof(value));
     }
 
@@ -39,7 +44,7 @@ public class ClusterMemberConfiguration : IClusterMemberConfiguration
     public double HeartbeatThreshold
     {
         get;
-        set => field = double.IsFinite(value) && value > 0D ? value : throw new ArgumentOutOfRangeException(nameof(value));
+        set => field = value is > 0D and < 1D ? value : throw new ArgumentOutOfRangeException(nameof(value));
     } = 0.5D;
 
     /// <summary>
@@ -95,4 +100,14 @@ public class ClusterMemberConfiguration : IClusterMemberConfiguration
 
     /// <inheritdoc cref="IClusterMemberConfiguration.AggressiveLeaderStickiness"/>
     public bool AggressiveLeaderStickiness { get; set; }
+    
+    /// <summary>
+    /// Gets or sets a value indicating that the GC is turned into <see cref="GCLatencyMode.SustainedLowLatency"/> mode
+    /// during the replication caused by the heartbeat timeout.
+    /// </summary>
+    public bool SuppressGcDuringReplication
+    {
+        get;
+        set;
+    }
 }

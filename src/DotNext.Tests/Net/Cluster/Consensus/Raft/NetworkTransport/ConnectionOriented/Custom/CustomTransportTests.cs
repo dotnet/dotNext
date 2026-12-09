@@ -6,8 +6,6 @@ using System.Net;
 
 namespace DotNext.Net.Cluster.Consensus.Raft.NetworkTransport.ConnectionOriented.Custom;
 
-using Buffers;
-
 [Collection(TestCollections.Raft)]
 public sealed class CustomTransportTests : TransportTestSuite
 {
@@ -81,7 +79,6 @@ public sealed class CustomTransportTests : TransportTestSuite
     private static GenericClient CreateClient(EndPoint address, ILocalMember member, TimeSpan timeout) => new(member, address)
     {
         ConnectionFactory = CreateClientFactory(),
-        DefaultAllocator = MemoryAllocator<byte>.Default,
         ConnectTimeout = timeout
     };
 
@@ -90,7 +87,6 @@ public sealed class CustomTransportTests : TransportTestSuite
         {
             ListenerFactory = CreateServerFactory(),
             ReceiveTimeout = timeout,
-            MemoryAllocator = MemoryAllocator<byte>.Default
         };
 
     private static SocketTransportFactory CreateServerFactory()
@@ -115,14 +111,18 @@ public sealed class CustomTransportTests : TransportTestSuite
 
         static RaftCluster CreateCluster(int port, bool coldStart, IPersistentState wal)
         {
-            var config = new RaftCluster.CustomTransportConfiguration(new IPEndPoint(IPAddress.Loopback, port), CreateServerFactory(), CreateClientFactory())
+            var config = new RaftCluster.CustomTransportConfiguration(
+                new IPEndPoint(IPAddress.Loopback, port),
+                CreateServerFactory(),
+                CreateClientFactory());
+
+            return new(config)
             {
                 ColdStart = coldStart,
                 ConfigurationStorage = null,
                 IsLeaderLeaseEnabled = true,
+                AuditTrail = wal
             };
-
-            return new(config) { AuditTrail = wal };
         }
     }
 }
