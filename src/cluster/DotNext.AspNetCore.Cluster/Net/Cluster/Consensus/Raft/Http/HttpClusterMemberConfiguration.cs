@@ -1,6 +1,4 @@
 using System.Diagnostics.CodeAnalysis;
-using System.Net;
-using Microsoft.AspNetCore.Connections;
 
 namespace DotNext.Net.Cluster.Consensus.Raft.Http;
 
@@ -9,7 +7,7 @@ using HttpProtocolVersion = Net.Http.HttpProtocolVersion;
 /// <summary>
 /// Represents configuration of Raft HTTP cluster member.
 /// </summary>
-public class HttpClusterMemberConfiguration : ClusterMemberConfiguration, IClusterMemberConfiguration
+public class HttpClusterMemberConfiguration : ClusterMemberConfiguration
 {
     private const string DefaultClientHandlerName = "raftClient";
 
@@ -54,10 +52,10 @@ public class HttpClusterMemberConfiguration : ClusterMemberConfiguration, IClust
     /// <summary>
     /// Gets or sets request timeout used to communicate with cluster members.
     /// </summary>
-    /// <value>HTTP request timeout; default is <see cref="ClusterMemberConfiguration.UpperElectionTimeout"/>.</value>
+    /// <value>HTTP request timeout; default is <see cref="ClusterMemberConfiguration.LowerElectionTimeout"/>.</value>
     public TimeSpan RequestTimeout
     {
-        get => requestTimeout ?? TimeSpan.FromMilliseconds(UpperElectionTimeout);
+        get => requestTimeout ?? TimeSpan.FromMilliseconds(LowerElectionTimeout);
         set => requestTimeout = value > TimeSpan.Zero ? value : throw new ArgumentOutOfRangeException(nameof(value));
     }
 
@@ -69,7 +67,4 @@ public class HttpClusterMemberConfiguration : ClusterMemberConfiguration, IClust
         get => field is { Length: > 0 } ? field : DefaultClientHandlerName;
         set;
     }
-
-    /// <inheritdoc />
-    IEqualityComparer<EndPoint> IClusterMemberConfiguration.EndPointComparer => UriEndPoint.Comparer;
 }

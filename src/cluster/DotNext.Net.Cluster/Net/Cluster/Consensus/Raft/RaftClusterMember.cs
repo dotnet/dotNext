@@ -17,7 +17,6 @@ public abstract class RaftClusterMember : Disposable, IRaftClusterMember
     private protected static readonly Histogram<double> ResponseTimeMeter = Metrics.Instrumentation.ClientSide.CreateHistogram<double>("response-time", unit: "ms", description: "Response Time");
 
     private protected readonly ILocalMember localMember;
-    private readonly TimeSpan requestTimeout;
     private readonly ClusterMemberId id;
     private protected readonly KeyValuePair<string, object?> cachedRemoteAddressAttribute;
     private volatile IReadOnlyDictionary<string, string>? metadataCache;
@@ -30,18 +29,18 @@ public abstract class RaftClusterMember : Disposable, IRaftClusterMember
         Debug.Assert(localMember is not null);
         Debug.Assert(endPoint is not null);
 
+        RequestTimeout = localMember[TimeoutType.RequestTimeout];
         this.localMember = localMember;
         EndPoint = endPoint;
         id = ClusterMemberId.FromEndPoint(endPoint);
-        requestTimeout = TimeSpan.FromSeconds(30);
         cachedRemoteAddressAttribute = new(IRaftClusterMember.RemoteAddressMeterAttributeName, endPoint.ToString());
         IsRemote = localMember.Id != id;
     }
 
     internal TimeSpan RequestTimeout
     {
-        get => requestTimeout;
-        init => requestTimeout = value > TimeSpan.Zero ? value : throw new ArgumentOutOfRangeException(nameof(value));
+        get;
+        init => field = value > TimeSpan.Zero ? value : throw new ArgumentOutOfRangeException(nameof(value));
     }
 
     /// <inheritdoc />

@@ -57,7 +57,7 @@ public interface IPersistentState : IO.Log.IAuditTrail<IRaftLogEntry>
     /// <summary>
     /// Gets or sets the configuration storage.
     /// </summary>
-    IClusterConfigurationStorage? ConfigurationStorage { get; internal set; }
+    IClusterConfigurationStorage? ConfigurationStorage { get; protected internal set; }
 
     /// <summary>
     /// Gets the version of the replication protocol.

@@ -1,6 +1,7 @@
 using System.Buffers;
 using System.Diagnostics;
 using System.IO.MemoryMappedFiles;
+using System.Runtime.InteropServices;
 using Unsafe = System.Runtime.CompilerServices.Unsafe;
 
 namespace DotNext.IO.MemoryMappedFiles;
@@ -18,31 +19,22 @@ using IReadOnlySequenceSource = Buffers.IReadOnlySequenceSource<byte>;
 /// The class uses lazy initialization of memory-mapped file segment
 /// every time when <see cref="ReadOnlySequence{T}"/> switching between segments.
 /// </remarks>
-public sealed class ReadOnlySequenceAccessor : Disposable, IReadOnlySequenceSource, IMemorySegmentProvider
+public sealed class ReadOnlySequenceAccessor : Disposable, IReadOnlySequenceSource
 {
-    private sealed class MemoryManager : MemoryManager<byte>
+    private sealed class MemoryManager(ReadOnlySequenceAccessor cursor, in Segment segment) : MemoryManager<byte>
     {
-        internal readonly IMemorySegmentProvider Cursor;
-        internal readonly Segment Segment;
-
-        internal MemoryManager(IMemorySegmentProvider cursor, in Segment segment)
-        {
-            Cursor = cursor;
-            Segment = segment;
-        }
+        private readonly Segment segment = segment;
 
         public override Span<byte> GetSpan()
-            => Cursor.GetSpan(in Segment);
+            => cursor.GetSpan(in segment);
 
-        public override Memory<byte> Memory => CreateMemory(Segment.Length);
+        public override Memory<byte> Memory => CreateMemory(segment.Length);
 
-        public override MemoryHandle Pin(int index)
-            => Cursor.Pin(in Segment, index);
+        public override MemoryHandle Pin(int elementIndex = 0)
+            => cursor.Pin(in segment, elementIndex, this);
 
         public override void Unpin()
-        {
-            // nothing to do here
-        }
+            => cursor.Unpin(in segment);
 
         protected override void Dispose(bool disposing)
         {
@@ -50,71 +42,45 @@ public sealed class ReadOnlySequenceAccessor : Disposable, IReadOnlySequenceSour
         }
     }
 
-    private sealed class MappedSegment : ReadOnlySequenceSegment<byte>, IDisposable
+    private sealed class MappedSegment : ReadOnlySequenceSegment<byte>
     {
-        private readonly MemoryManager manager;
-
-        private MappedSegment(IMemorySegmentProvider cursor, in Segment segment)
+        internal MappedSegment(ReadOnlySequenceAccessor cursor, in Segment segment, long runningIndex)
         {
-            manager = new(cursor, segment);
-            Memory = manager.Memory;
+            Memory = new MemoryManager(cursor, in segment).Memory;
+            RunningIndex = runningIndex;
         }
 
-        private MappedSegment(ReadOnlySequenceAccessor cursor, int length)
-            : this(cursor, new Segment { Length = length })
+        internal MappedSegment Append(MappedSegment next)
         {
+            Next = next;
+            return next;
         }
+    }
 
-        private new MappedSegment Next(int length)
-        {
-            var index = RunningIndex;
-            var segment = new MappedSegment(manager.Cursor, manager.Segment >> length)
-            {
-                RunningIndex = index + manager.Segment.Length,
-            };
-            base.Next = segment;
-            return segment;
-        }
-
-        internal static void AddSegment(ReadOnlySequenceAccessor cursor, int length, ref MappedSegment? first, ref MappedSegment? last)
-        {
-            if (first is null || last is null)
-                first = last = new(cursor, length) { RunningIndex = 0L };
-            else
-                last = last.Next(length);
-        }
-
-        private void Dispose(bool disposing)
-        {
-            if (disposing)
-            {
-                ((IDisposable)manager).Dispose();
-            }
-        }
-
-        void IDisposable.Dispose()
-        {
-            Dispose(true);
-            GC.SuppressFinalize(this);
-        }
-
-        ~MappedSegment() => Dispose(false);
+    private sealed unsafe class PinnedSegment(MemoryMappedViewAccessor accessor, byte* ptr, int pinCount)
+    {
+        internal MemoryMappedViewAccessor Accessor => accessor;
+        internal byte* Pointer => ptr;
+        internal int PinCount = pinCount;
     }
 
     private readonly int segmentLength;
     private readonly long totalLength;
     private readonly MemoryMappedFile mappedFile;
     private readonly bool ownsFile;
+    private ReadOnlySequence<byte> sequence;
     private Segment current;
     private MemoryMappedViewAccessor? segment;
     private unsafe byte* ptr;
+    private int pinCount;
+    private Dictionary<long, PinnedSegment>? pinnedSegments;
 
     private ReadOnlySequenceAccessor(MemoryMappedFile file, int segmentSize, long size, bool leaveOpen)
     {
-        if (segmentSize <= 0 || segmentSize > size)
-            throw new ArgumentOutOfRangeException(nameof(segmentSize));
-
+        ArgumentNullException.ThrowIfNull(file);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(size);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(segmentSize);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(segmentSize, size);
 
         mappedFile = file;
         segmentLength = segmentSize;
@@ -132,7 +98,7 @@ public sealed class ReadOnlySequenceAccessor : Disposable, IReadOnlySequenceSour
     /// as contiguous block of memory. So this parameter defines actual amount of occupied virtual memory.
     /// </param>
     /// <param name="size">The observable length, in bytes, of memory-mapped file.</param>
-    /// <returns>The object providing access to memory-mapped file via <see cref="System.Buffers.ReadOnlySequence{T}"/>.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="file"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentOutOfRangeException">
     /// <paramref name="segmentSize"/> is less than or equal to zero;
     /// or <paramref name="size"/> is less than or equal to zero;
@@ -152,20 +118,35 @@ public sealed class ReadOnlySequenceAccessor : Disposable, IReadOnlySequenceSour
     /// The size of single segment, in bytes, that can be returned by <see cref="System.Buffers.ReadOnlySequence{T}"/>
     /// as contiguous block of memory. So this parameter defines actual amount of occupied virtual memory.
     /// </param>
+    /// <exception cref="ArgumentNullException"><paramref name="file"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="segmentSize"/> is less than or equal to zero; or it's greater than file size.</exception>
     public ReadOnlySequenceAccessor(FileStream file, int segmentSize)
-        : this(MemoryMappedFile.CreateFromFile(file, null, file.Length, MemoryMappedFileAccess.Read, HandleInheritability.None, true), segmentSize, file.Length, false)
+        : this(CreateMemoryMappedFile(file, segmentSize, out var length), segmentSize, length, false)
     {
+    }
+
+    private static MemoryMappedFile CreateMemoryMappedFile(FileStream file, int segmentSize, out long length)
+    {
+        ArgumentNullException.ThrowIfNull(file);
+        length = file.Length;
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(segmentSize);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(segmentSize, length);
+
+        return MemoryMappedFile.CreateFromFile(file, mapName: null, length, MemoryMappedFileAccess.Read, HandleInheritability.None, leaveOpen: true);
     }
 
     private (ReadOnlySequenceSegment<byte> Head, ReadOnlySequenceSegment<byte> Tail) BuildSegments()
     {
         MappedSegment? first = null, last = null;
-        for (var remainingLength = totalLength; remainingLength > 0;)
+        var segment = default(Segment);
+        for (long remainingLength = totalLength, runningIndex = 0L; remainingLength > 0;)
         {
-            var segmentLength = int.CreateTruncating(long.Min(this.segmentLength, remainingLength));
-            MappedSegment.AddSegment(this, segmentLength, ref first, ref last);
-            remainingLength -= segmentLength;
+            var length = int.CreateTruncating(long.Min(segmentLength, remainingLength));
+            segment >>= length;
+            var node = new MappedSegment(this, in segment, runningIndex);
+            last = first is null ? (first = node) : last!.Append(node);
+            runningIndex += length;
+            remainingLength -= length;
         }
 
         Debug.Assert(first is not null);
@@ -185,61 +166,163 @@ public sealed class ReadOnlySequenceAccessor : Disposable, IReadOnlySequenceSour
     {
         get
         {
-            ObjectDisposedException.ThrowIf(IsDisposed, this);
-            if (totalLength == 0)
-                return ReadOnlySequence<byte>.Empty;
+            ObjectDisposedException.ThrowIf(IsDisposingOrDisposed, this);
 
-            var (head, tail) = BuildSegments();
-            return new ReadOnlySequence<byte>(head, 0, tail, tail.Memory.Length);
+            if (sequence.IsEmpty)
+            {
+                var (head, tail) = BuildSegments();
+                sequence = new ReadOnlySequence<byte>(head, 0, tail, tail.Memory.Length);
+            }
+
+            return sequence;
         }
     }
 
     private unsafe Span<byte> GetSpan(in Segment window)
     {
-        ObjectDisposedException.ThrowIf(IsDisposed, this);
+        ObjectDisposedException.ThrowIf(IsDisposingOrDisposed, this);
 
-        if (current != window)
+        if (segment is not null && current == window)
+            return new(ptr + segment.PointerOffset, window.Length);
+
+        if (pinnedSegments is not null && pinnedSegments.TryGetValue(window.Offset, out var pinned))
+            return new(pinned.Pointer + pinned.Accessor.PointerOffset, window.Length);
+
+        var oldSegment = segment;
+        var oldPtr = ptr;
+        var oldOffset = current.Offset;
+        var oldPinCount = pinCount;
+
+        segment = null;
+        ptr = null;
+        current = default;
+        pinCount = 0;
+
+        if (oldSegment is not null)
         {
-            segment?.ReleasePointerAndDispose();
-            ptr = null;
-            current = window;
-            segment = mappedFile.CreateViewAccessor(window.Offset, window.Length, MemoryMappedFileAccess.Read);
-            segment.SafeMemoryMappedViewHandle.AcquirePointer(ref ptr);
+            if (oldPinCount > 0)
+                (pinnedSegments ??= new()).Add(oldOffset, new(oldSegment, oldPtr, oldPinCount));
+            else
+                oldSegment.ReleasePointerAndDispose();
         }
 
-        Debug.Assert(segment is not null);
-        return new(ptr + segment.PointerOffset, window.Length);
+        var newSegment = mappedFile.CreateViewAccessor(window.Offset, window.Length, MemoryMappedFileAccess.Read);
+        byte* newPtr = null;
+        try
+        {
+            newSegment.SafeMemoryMappedViewHandle.AcquirePointer(ref newPtr);
+        }
+        catch
+        {
+            newSegment.Dispose();
+            throw;
+        }
+
+        segment = newSegment;
+        ptr = newPtr;
+        current = window;
+        return new(newPtr + newSegment.PointerOffset, window.Length);
     }
 
-    /// <inheritdoc />
-    unsafe Span<byte> IMemorySegmentProvider.GetSpan(in Segment window) => GetSpan(in window);
+    private unsafe MemoryHandle Pin(in Segment window, int elementIndex, IPinnable pinnable)
+    {
+        ObjectDisposedException.ThrowIf(IsDisposingOrDisposed, this);
+        ArgumentOutOfRangeException.ThrowIfNegative(elementIndex);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(elementIndex, window.Length);
 
-    /// <inheritdoc />
-    unsafe MemoryHandle IMemorySegmentProvider.Pin(in Segment window, int elementIndex)
-        => new(Unsafe.AsPointer(ref GetSpan(in window)[elementIndex]));
+        var span = GetSpan(in window);
+        if (current == window)
+        {
+            checked { pinCount++; }
+        }
+        else
+        {
+            Debug.Assert(pinnedSegments is not null);
+            var pinned = pinnedSegments[window.Offset];
+            checked { pinned.PinCount++; }
+        }
+
+        return new(Unsafe.Add<byte>(Unsafe.AsPointer(ref MemoryMarshal.GetReference(span)), elementIndex), pinnable: pinnable);
+    }
+
+    private void Unpin(in Segment window)
+    {
+        if (IsDisposingOrDisposed)
+            return;
+
+        if (segment is not null && current == window)
+        {
+            if (pinCount > 0)
+                pinCount--;
+        }
+        else if (pinnedSegments is not null && pinnedSegments.TryGetValue(window.Offset, out var pinned) && --pinned.PinCount <= 0)
+        {
+            pinnedSegments.Remove(window.Offset);
+            pinned.Accessor.ReleasePointerAndDispose();
+        }
+    }
 
     /// <inheritdoc/>
     protected override unsafe void Dispose(bool disposing)
     {
         if (disposing)
         {
-            segment?.ReleasePointerAndDispose();
+            var activeSegment = segment;
             segment = null;
+            activeSegment?.ReleasePointerAndDispose();
+
+            if (pinnedSegments is { } pinnedMap)
+            {
+                pinnedSegments = null;
+                foreach (var pinned in pinnedMap.Values)
+                    pinned.Accessor.ReleasePointerAndDispose();
+
+                pinnedMap.Clear();
+            }
+
             if (ownsFile)
                 mappedFile.Dispose();
+
+            sequence = default;
             current = default;
+            pinCount = 0;
+        }
+        else
+        {
+            if (ptr is not null)
+                segment?.SafeMemoryMappedViewHandle.ReleasePointer();
+
+            if (pinnedSegments is not null)
+            {
+                foreach (var pinned in pinnedSegments.Values)
+                {
+                    if (pinned.Pointer is not null)
+                        pinned.Accessor.SafeMemoryMappedViewHandle.ReleasePointer();
+                }
+            }
         }
 
         ptr = null;
         base.Dispose(disposing);
     }
+
+    /// <summary>
+    /// Releases acquired unmanaged memory-mapped view pointers.
+    /// </summary>
+    ~ReadOnlySequenceAccessor() => Dispose(false);
 }
 
 file static class MemoryMappedViewAccessorExtensions
 {
     internal static void ReleasePointerAndDispose(this MemoryMappedViewAccessor accessor)
     {
-        accessor.SafeMemoryMappedViewHandle.ReleasePointer();
-        accessor.Dispose();
+        try
+        {
+            accessor.SafeMemoryMappedViewHandle.ReleasePointer();
+        }
+        finally
+        {
+            accessor.Dispose();
+        }
     }
 }

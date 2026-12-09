@@ -46,7 +46,7 @@ public abstract class ModernTextWriter : TextWriter, IFlushable
     }
 
     /// <inheritdoc/>
-    public override void Write(bool value) => Write(value ? bool.TrueString : bool.FalseString);
+    public sealed override void Write(bool value) => Write(value ? bool.TrueString : bool.FalseString);
 
     /// <inheritdoc/>
     public sealed override void Write(char value) => Write(new ReadOnlySpan<char>(in value));
@@ -196,7 +196,7 @@ public abstract class ModernTextWriter : TextWriter, IFlushable
 
     /// <inheritdoc/>
     [CLSCompliant(false)]
-    public override void WriteLine(uint value)
+    public sealed override void WriteLine(uint value)
     {
         Write(value);
         WriteLine();
@@ -204,7 +204,7 @@ public abstract class ModernTextWriter : TextWriter, IFlushable
 
     /// <inheritdoc/>
     [CLSCompliant(false)]
-    public override void WriteLine(ulong value)
+    public sealed override void WriteLine(ulong value)
     {
         Write(value);
         WriteLine();
@@ -273,7 +273,7 @@ public abstract class ModernTextWriter : TextWriter, IFlushable
 
     /// <inheritdoc/>
     [CLSCompliant(false)]
-    public override void Write(ulong value) => WriteValue(value);
+    public sealed override void Write(ulong value) => WriteValue(value);
 
     /// <inheritdoc/>
     public sealed override void Write(string format, object? arg0)
@@ -312,7 +312,7 @@ public abstract class ModernTextWriter : TextWriter, IFlushable
     public abstract override Task WriteAsync(ReadOnlyMemory<char> buffer, CancellationToken token = default);
 
     /// <inheritdoc/>
-    public override Task WriteAsync(string? value)
+    public sealed override Task WriteAsync(string? value)
         => WriteAsync(value.AsMemory(), CancellationToken.None);
 
     /// <inheritdoc/>

@@ -1,17 +1,7 @@
-using System.Runtime.CompilerServices;
-
 namespace DotNext.IO;
 
 internal abstract class TextBufferReader : ModernTextReader
 {
-    private protected const int InvalidChar = -1;
-
-    public sealed override int Read()
-    {
-        Unsafe.SkipInit(out char result);
-        return Read(new Span<char>(ref result)) > 0 ? result : InvalidChar;
-    }
-
     public sealed override int ReadBlock(Span<char> buffer)
     {
         int count, total = 0;
@@ -20,7 +10,7 @@ internal abstract class TextBufferReader : ModernTextReader
             count = Read(buffer.Slice(total));
             total += count;
         }
-        while (count > 0);
+        while (count > 0 && total < buffer.Length);
 
         return total;
     }

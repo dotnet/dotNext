@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.Diagnostics.CodeAnalysis;
 using System.Runtime.InteropServices;
 using Microsoft.Extensions.Logging;
 
@@ -62,8 +61,7 @@ internal abstract class RaftState<TMember> : Disposable, IAsyncDisposable
             }
         }
 
-        public bool IsValid([NotNullWhen(true)] object? state)
-            => Target is { } target && ReferenceEquals(target, state);
+        public bool IsValid(object state) => ReferenceEquals(Target, state);
 
         private void ClearCore()
         {

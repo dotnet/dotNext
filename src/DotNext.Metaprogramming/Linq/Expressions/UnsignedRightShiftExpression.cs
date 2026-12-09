@@ -88,25 +88,16 @@ public sealed class UnsignedRightShiftExpression : CustomExpression
     /// <inheritdoc/>
     public override Expression Reduce()
     {
-        if (Right.Type == typeof(int))
+        return (Right.Type == typeof(int) ? Type.GetTypeCode(Left.Type) : TypeCode.Object) switch
         {
-            switch (Type.GetTypeCode(Left.Type))
-            {
-                case TypeCode.Byte or TypeCode.UInt16 or TypeCode.UInt32 or TypeCode.UInt64:
-                    return RightShift(Left, Right);
-                case TypeCode.SByte:
-                    return ConvertAndShift<byte>(Left, Right);
-                case TypeCode.Int16:
-                    return ConvertAndShift<ushort>(Left, Right);
-                case TypeCode.Int32:
-                    return ConvertAndShift<uint>(Left, Right);
-                case TypeCode.Int64:
-                    return ConvertAndShift<ulong>(Left, Right);
-            }
-        }
-        
-        return Call(Method, Left, Right);
-        
+            TypeCode.Byte or TypeCode.UInt16 or TypeCode.UInt32 or TypeCode.UInt64 => RightShift(Left, Right),
+            TypeCode.SByte => ConvertAndShift<byte>(Left, Right),
+            TypeCode.Int16 => ConvertAndShift<ushort>(Left, Right),
+            TypeCode.Int32 => ConvertAndShift<uint>(Left, Right),
+            TypeCode.Int64 => ConvertAndShift<ulong>(Left, Right),
+            _ => Call(Method, Left, Right)
+        };
+
         static UnaryExpression ConvertAndShift<T>(Expression left, Expression right)
             where T : struct, IBinaryInteger<T>
             => Convert(RightShift(Convert(left, typeof(T)), right), left.Type);

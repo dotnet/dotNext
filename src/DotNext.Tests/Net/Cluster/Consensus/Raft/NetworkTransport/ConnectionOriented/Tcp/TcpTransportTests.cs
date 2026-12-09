@@ -6,7 +6,6 @@ using static System.Threading.Timeout;
 
 namespace DotNext.Net.Cluster.Consensus.Raft.NetworkTransport.ConnectionOriented.Tcp;
 
-using Buffers;
 using Membership;
 using NetworkTransport;
 using Replication;
@@ -53,7 +52,6 @@ public sealed partial class TcpTransportTests : TransportTestSuite
         TcpServer CreateServer(ILocalMember member, EndPoint address, TimeSpan timeout) => new(address, 2, member, NullLoggerFactory.Instance)
         {
             ReceiveTimeout = timeout,
-            MemoryAllocator = MemoryAllocator<byte>.Default,
             TransmissionBlockSize = 65535,
             GracefulShutdownTimeout = 2000,
             SslOptions = useSsl ? CreateServerSslOptions() : null
@@ -61,7 +59,6 @@ public sealed partial class TcpTransportTests : TransportTestSuite
 
         TcpClient CreateClient(EndPoint address, ILocalMember member, TimeSpan timeout) => new(member, address)
         {
-            MemoryAllocator = MemoryAllocator<byte>.Default,
             RequestTimeout = timeout,
             ConnectTimeout = timeout,
             TransmissionBlockSize = 65535,
@@ -79,7 +76,6 @@ public sealed partial class TcpTransportTests : TransportTestSuite
         await using var server = new TcpServer(serverAddr, 1, CreateLocalMember(), NullLoggerFactory.Instance)
         {
             ReceiveTimeout = TimeSpan.FromMilliseconds(300),
-            MemoryAllocator = MemoryAllocator<byte>.Default,
             TransmissionBlockSize = 65535,
             GracefulShutdownTimeout = 2000,
             SslOptions = CreateServerSslOptions()
@@ -106,7 +102,6 @@ public sealed partial class TcpTransportTests : TransportTestSuite
         // the server still answers
         using var client = new TcpClient(CreateLocalMember(), serverAddr)
         {
-            MemoryAllocator = MemoryAllocator<byte>.Default,
             RequestTimeout = DefaultTimeout,
             ConnectTimeout = DefaultTimeout,
             TransmissionBlockSize = 65535,
@@ -120,7 +115,6 @@ public sealed partial class TcpTransportTests : TransportTestSuite
     {
         static TcpServer CreateServer(ILocalMember member, EndPoint address, TimeSpan timeout) => new(address, 100, member, NullLoggerFactory.Instance)
         {
-            MemoryAllocator = MemoryAllocator<byte>.Default,
             ReceiveTimeout = timeout,
             TransmissionBlockSize = 65535,
             GracefulShutdownTimeout = 2000
@@ -128,7 +122,6 @@ public sealed partial class TcpTransportTests : TransportTestSuite
 
         static TcpClient CreateClient(EndPoint address, ILocalMember member, TimeSpan timeout) => new(member, address)
         {
-            MemoryAllocator = MemoryAllocator<byte>.Default,
             RequestTimeout = timeout,
             ConnectTimeout = timeout,
             TransmissionBlockSize = 65535,
@@ -142,7 +135,6 @@ public sealed partial class TcpTransportTests : TransportTestSuite
     {
         static TcpServer CreateServer(ILocalMember member, EndPoint address, TimeSpan timeout) => new(address, 2, member, NullLoggerFactory.Instance)
         {
-            MemoryAllocator = MemoryAllocator<byte>.Default,
             ReceiveTimeout = timeout,
             TransmissionBlockSize = 65535,
             GracefulShutdownTimeout = 2000
@@ -150,7 +142,6 @@ public sealed partial class TcpTransportTests : TransportTestSuite
 
         static TcpClient CreateClient(EndPoint address, ILocalMember member, TimeSpan timeout) => new(member, address)
         {
-            MemoryAllocator = MemoryAllocator<byte>.Default,
             RequestTimeout = timeout,
             ConnectTimeout = timeout,
             TransmissionBlockSize = 65535,
@@ -166,7 +157,6 @@ public sealed partial class TcpTransportTests : TransportTestSuite
     {
         static TcpServer CreateServer(ILocalMember member, EndPoint address, TimeSpan timeout) => new(address, 100, member, NullLoggerFactory.Instance)
         {
-            MemoryAllocator = MemoryAllocator<byte>.Default,
             ReceiveTimeout = timeout,
             TransmissionBlockSize = 300,
             GracefulShutdownTimeout = 2000
@@ -174,7 +164,6 @@ public sealed partial class TcpTransportTests : TransportTestSuite
 
         static TcpClient CreateClient(EndPoint address, ILocalMember member, TimeSpan timeout) => new(member, address)
         {
-            MemoryAllocator = MemoryAllocator<byte>.Default,
             RequestTimeout = timeout,
             ConnectTimeout = timeout,
             TransmissionBlockSize = 300,
@@ -212,7 +201,6 @@ public sealed partial class TcpTransportTests : TransportTestSuite
     {
         static TcpServer CreateServer(ILocalMember member, EndPoint address, TimeSpan timeout) => new(address, 100, member, NullLoggerFactory.Instance)
         {
-            MemoryAllocator = MemoryAllocator<byte>.Default,
             TransmissionBlockSize = 400,
             ReceiveTimeout = timeout,
             GracefulShutdownTimeout = 2000
@@ -220,7 +208,6 @@ public sealed partial class TcpTransportTests : TransportTestSuite
 
         static TcpClient CreateClient(EndPoint address, ILocalMember member, TimeSpan timeout) => new(member, address)
         {
-            MemoryAllocator = MemoryAllocator<byte>.Default,
             TransmissionBlockSize = 400,
             RequestTimeout = timeout,
             ConnectTimeout = timeout,
@@ -234,7 +221,6 @@ public sealed partial class TcpTransportTests : TransportTestSuite
     {
         static TcpServer CreateServer(ILocalMember member, EndPoint address, TimeSpan timeout) => new(address, 100, member, NullLoggerFactory.Instance)
         {
-            MemoryAllocator = MemoryAllocator<byte>.Default,
             TransmissionBlockSize = 400,
             ReceiveTimeout = timeout,
             GracefulShutdownTimeout = 2000
@@ -242,7 +228,6 @@ public sealed partial class TcpTransportTests : TransportTestSuite
 
         static TcpClient CreateClient(EndPoint address, ILocalMember member, TimeSpan timeout) => new(member, address)
         {
-            MemoryAllocator = MemoryAllocator<byte>.Default,
             TransmissionBlockSize = 400,
             RequestTimeout = timeout,
             ConnectTimeout = timeout,
@@ -268,14 +253,12 @@ public sealed partial class TcpTransportTests : TransportTestSuite
     {
         static TcpServer CreateServer(ILocalMember member, EndPoint address, TimeSpan timeout) => new(address, 100, member, NullLoggerFactory.Instance)
         {
-            MemoryAllocator = MemoryAllocator<byte>.Default,
             ReceiveTimeout = timeout,
             GracefulShutdownTimeout = 2000
         };
 
         static TcpClient CreateClient(EndPoint address, ILocalMember member, TimeSpan timeout) => new(member, address)
         {
-            MemoryAllocator = MemoryAllocator<byte>.Default,
             RequestTimeout = timeout,
             ConnectTimeout = timeout,
         };
@@ -291,7 +274,6 @@ public sealed partial class TcpTransportTests : TransportTestSuite
     {
         static TcpServer CreateServer(ILocalMember member, EndPoint address, TimeSpan timeout) => new(address, 100, member, NullLoggerFactory.Instance)
         {
-            MemoryAllocator = MemoryAllocator<byte>.Default,
             TransmissionBlockSize = 350,
             ReceiveTimeout = timeout,
             GracefulShutdownTimeout = 2000
@@ -299,7 +281,6 @@ public sealed partial class TcpTransportTests : TransportTestSuite
 
         static TcpClient CreateClient(EndPoint address, ILocalMember member, TimeSpan timeout) => new(member, address)
         {
-            MemoryAllocator = MemoryAllocator<byte>.Default,
             RequestTimeout = timeout,
             ConnectTimeout = timeout,
             TransmissionBlockSize = 350,
@@ -315,15 +296,13 @@ public sealed partial class TcpTransportTests : TransportTestSuite
 
         static RaftCluster CreateCluster(int port, bool coldStart,  IPersistentState wal)
         {
-            var config = new RaftCluster.TcpConfiguration(new IPEndPoint(IPAddress.Loopback, port))
+            var config = new RaftCluster.TcpConfiguration(new IPEndPoint(IPAddress.Loopback, port));
+
+            return new(config)
             {
                 ColdStart = coldStart,
                 ConfigurationStorage = null,
                 IsLeaderLeaseEnabled = true,
-            };
-
-            return new(config)
-            {
                 AuditTrail = wal,
             };
         }
@@ -338,14 +317,12 @@ public sealed partial class TcpTransportTests : TransportTestSuite
 
         static RaftCluster CreateCluster(int port, bool coldStart, IPersistentState wal)
         {
-            var config = new RaftCluster.TcpConfiguration(new IPEndPoint(IPAddress.Loopback, port))
-            {
-                ColdStart = coldStart,
-                ConfigurationStorage = null,
-            };
+            var config = new RaftCluster.TcpConfiguration(new IPEndPoint(IPAddress.Loopback, port));
 
             return new(config)
             {
+                ColdStart = coldStart,
+                ConfigurationStorage = null,
                 AuditTrail = wal,
             };
         }
@@ -358,13 +335,12 @@ public sealed partial class TcpTransportTests : TransportTestSuite
 
         static RaftCluster CreateCluster(int port, bool coldStart, IPersistentState log)
         {
-            var config = new RaftCluster.TcpConfiguration(new IPEndPoint(IPAddress.Loopback, port))
+            var config = new RaftCluster.TcpConfiguration(new IPEndPoint(IPAddress.Loopback, port));
+
+            return new(config)
             {
                 ColdStart = coldStart,
                 ConfigurationStorage = null,
-            };
-            return new(config)
-            {
                 AuditTrail = log,
             };
         }
@@ -375,7 +351,6 @@ public sealed partial class TcpTransportTests : TransportTestSuite
     {
         static TcpServer CreateServer(ILocalMember member, EndPoint address, TimeSpan timeout) => new(address, 100, member, NullLoggerFactory.Instance)
         {
-            MemoryAllocator = MemoryAllocator<byte>.Default,
             TransmissionBlockSize = 350,
             ReceiveTimeout = timeout,
             GracefulShutdownTimeout = 2000
@@ -383,7 +358,6 @@ public sealed partial class TcpTransportTests : TransportTestSuite
 
         static TcpClient CreateClient(EndPoint address, ILocalMember member, TimeSpan timeout) => new(member, address)
         {
-            MemoryAllocator = MemoryAllocator<byte>.Default,
             RequestTimeout = timeout,
             ConnectTimeout = timeout,
             TransmissionBlockSize = 350,
@@ -393,11 +367,27 @@ public sealed partial class TcpTransportTests : TransportTestSuite
     }
 
     [Fact]
-    public static async Task ConcurrentElection()   // https://github.com/dotnet/dotNext/issues/168
+    public static async Task ConcurrentElection() // https://github.com/dotnet/dotNext/issues/168
     {
-        await using var host1 = new RaftCluster(CreateConfiguration(Host1Port)) { AuditTrail = new ConsensusOnlyState() };
-        await using var host2 = new RaftCluster(CreateConfiguration(Host2Port)) { AuditTrail = new ConsensusOnlyState() };
-        await using var host3 = new RaftCluster(CreateConfiguration(Host3Port)) { AuditTrail = new ConsensusOnlyState() };
+        await using var host1 = new RaftCluster(CreateConfiguration(Host1Port))
+        {
+            ColdStart = false,
+            AuditTrail = new ConsensusOnlyState()
+        };
+        AddTestNodes(host1);
+
+        await using var host2 = new RaftCluster(CreateConfiguration(Host2Port))
+        {
+            ColdStart = false,
+            AuditTrail = new ConsensusOnlyState()
+        };
+        AddTestNodes(host2);
+        await using var host3 = new RaftCluster(CreateConfiguration(Host3Port))
+        {
+            ColdStart = false,
+            AuditTrail = new ConsensusOnlyState()
+        };
+        AddTestNodes(host3);
 
         // start in parallel
         await Task.WhenAll(
@@ -428,20 +418,35 @@ public sealed partial class TcpTransportTests : TransportTestSuite
         await host2.StopAsync(TestToken);
         await host3.StopAsync(TestToken);
     }
-    
+
     [Fact]
     public static async Task ReplicateLogEntry()
     {
         await using var wal1 = CreateWal();
-        await using var host1 = new RaftCluster(CreateConfiguration(Host1Port)) { AuditTrail = wal1 };
+        await using var host1 = new RaftCluster(CreateConfiguration(Host1Port))
+        {
+            ColdStart = false,
+            AuditTrail = wal1
+        };
+        AddTestNodes(host1);
         await host1.StartAsync(TestToken);
-        
+
         await using var wal2 = CreateWal();
-        await using var host2 = new RaftCluster(CreateConfiguration(Host2Port)) { AuditTrail = wal2 };
+        await using var host2 = new RaftCluster(CreateConfiguration(Host2Port))
+        {
+            ColdStart = false,
+            AuditTrail = wal2
+        };
+        AddTestNodes(host2);
         await host2.StartAsync(TestToken);
-        
+
         await using var wal3 = CreateWal();
-        await using var host3 = new RaftCluster(CreateConfiguration(Host3Port)) { AuditTrail = wal3 };
+        await using var host3 = new RaftCluster(CreateConfiguration(Host3Port))
+        {
+            ColdStart = false,
+            AuditTrail = wal3
+        };
+        AddTestNodes(host3);
         await host3.StartAsync(TestToken);
 
         await AssertLeadershipAsync(EqualityComparer<EndPoint>.Default, host1, host2, host3);
@@ -462,7 +467,11 @@ public sealed partial class TcpTransportTests : TransportTestSuite
     public static async Task SingleNodeDeployment()
     {
         await using var wal1 = CreateWal();
-        await using var host1 = new RaftCluster(CreateConfiguration(Host1Port, coldStart: true)) { AuditTrail = wal1 };
+        await using var host1 = new RaftCluster(CreateConfiguration(Host1Port))
+        {
+            ColdStart = true,
+            AuditTrail = wal1
+        };
         await host1.StartAsync(TestToken);
 
         var leadershipToken = await host1.WaitForLeadershipAsync(TestToken);
@@ -478,7 +487,11 @@ public sealed partial class TcpTransportTests : TransportTestSuite
     public static async Task RejectEntryWithMismatchedTerm()
     {
         await using var wal1 = CreateWal();
-        await using var host1 = new RaftCluster(CreateConfiguration(Host1Port, coldStart: true)) { AuditTrail = wal1 };
+        await using var host1 = new RaftCluster(CreateConfiguration(Host1Port))
+        {
+            ColdStart = true,
+            AuditTrail = wal1
+        };
         await host1.StartAsync(TestToken);
 
         await host1.WaitForLeadershipAsync(TestToken);
@@ -489,12 +502,12 @@ public sealed partial class TcpTransportTests : TransportTestSuite
         Equal(0L, wal1.LastEntryIndex);
 
         // Simulate AuditTrail.Term advancing while LeaderState is still on the previous term
-        await ((IPersistentState)wal1).UpdateTermAsync(currentTerm + 1L, resetLastVote: false, TestToken);
+        await wal1.As<IPersistentState>().UpdateTermAsync(currentTerm + 1L, resetLastVote: false, TestToken);
         await ThrowsAsync<NotLeaderException>(host1.ReplicateAsync(ReadOnlyMemory<byte>.Empty, token: TestToken).AsTask);
         Equal(0L, wal1.LastEntryIndex);
 
         // Simulate a higher-term entry present in AuditTrail while LeaderState is still on the previous term
-        await ((IPersistentState)wal1).AppendAsync(new EmptyLogEntry { Term = currentTerm + 1L }, TestToken);
+        await wal1.As<IPersistentState>().AppendAsync(new EmptyLogEntry { Term = currentTerm + 1L }, TestToken);
         var ex = await ThrowsAsync<NotLeaderException>(host1.ReplicateAsync(new EmptyLogEntry { Term = currentTerm }, TestToken).AsTask);
         IsType<TermViolationException>(ex.InnerException);
         Equal(1L, wal1.LastEntryIndex);
@@ -506,41 +519,146 @@ public sealed partial class TcpTransportTests : TransportTestSuite
     public static async Task WalVersioning()
     {
         await using var wal1 = CreateWal(version: 1);
-        await using var host1 = new RaftCluster(CreateConfiguration(Host1Port)) { AuditTrail = wal1 };
+        await using var host1 = new RaftCluster(CreateConfiguration(Host1Port))
+        {
+            ColdStart = false,
+            AuditTrail = wal1
+        };
+        AddTestNodes(host1);
         await host1.StartAsync(TestToken);
 
         await using var wal2 = CreateWal();
-        await using var host2 = new RaftCluster(CreateConfiguration(Host2Port)) { AuditTrail = wal2 };
+        await using var host2 = new RaftCluster(CreateConfiguration(Host2Port))
+        {
+            ColdStart = false,
+            AuditTrail = wal2
+        };
+        AddTestNodes(host2);
         await host2.StartAsync(TestToken);
 
         // host1 has higher version, so it cannot be a leader
         await host2.WaitForLeadershipAsync(TestToken);
     }
-    
-    private static RaftCluster.TcpConfiguration CreateConfiguration(int port, bool coldStart = false)
+
+    private static RaftCluster.TcpConfiguration CreateConfiguration(int port) => new(new IPEndPoint(IPAddress.Loopback, port))
     {
-        var result = new RaftCluster.TcpConfiguration(new IPEndPoint(IPAddress.Loopback, port))
+        // LowerElectionTimeout = 1000,
+        // UpperElectionTimeout = 2000,
+        LoggerFactory = CreateDebugLoggerFactory(port),
+    };
+
+    private static void AddTestNodes(RaftCluster cluster)
+    {
+        False(cluster.ColdStart);
+        var configuration = cluster.ConfigurationStorage as InMemoryClusterConfigurationStorage<EndPoint>;
+        NotNull(configuration);
+        var builder = configuration.CreateInitialConfigurationBuilder();
+
+        builder.Add(new IPEndPoint(IPAddress.Loopback, Host1Port));
+        builder.Add(new IPEndPoint(IPAddress.Loopback, Host2Port));
+        builder.Add(new IPEndPoint(IPAddress.Loopback, Host3Port));
+
+        builder.Build();
+    }
+
+    [Fact]
+    public static async Task WeakReadBarrierWaitsForApply()
+    {
+        using var inner = new ConsensusOnlyState();
+        IPersistentState persistentState = inner;
+        await persistentState.UpdateTermAsync(1L, resetLastVote: false, TestToken);
+        var index = await persistentState.AppendAsync(new EmptyLogEntry { Term = 1L }, TestToken);
+        await inner.CommitAsync(index, TestToken);
+
+        var applyGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var auditTrail = new DelayedApplyPersistentState(inner, applyGate);
+
+        await using var host = new RaftCluster(CreateConfiguration(Host1Port))
         {
-            // LowerElectionTimeout = 1000,
-            // UpperElectionTimeout = 2000,
-            ColdStart = coldStart,
-            LoggerFactory = CreateDebugLoggerFactory(port),
-            ConfigurationStorage = null,
+            ColdStart = true,
+            AuditTrail = auditTrail
         };
+        await host.StartAsync(TestToken);
+        var ticket = NotNull(host.GetLeadershipTicket(out var expectedToken));
 
-        if (!coldStart)
-        {
-            var configuration = result.ConfigurationStorage as InMemoryClusterConfigurationStorage<EndPoint>;
-            NotNull(configuration);
-            var builder = configuration.CreateInitialConfigurationBuilder();
+        var barrierTask = NotCompletedSynchronously(host.ApplyReadBarrierAsync(ReadBarrierType.Weak, TestToken));
+        var barrierTask2 = NotCompletedSynchronously(host.ApplyReadBarrierAsync(ticket, ReadBarrierType.Weak, TestToken));
 
-            builder.Add(new IPEndPoint(IPAddress.Loopback, Host1Port));
-            builder.Add(new IPEndPoint(IPAddress.Loopback, Host2Port));
-            builder.Add(new IPEndPoint(IPAddress.Loopback, Host3Port));
+        applyGate.SetResult();
+        await barrierTask;
+        await barrierTask2;
+        Equal(expectedToken, await host.WaitForLeadershipAsync(TestToken));
 
-            builder.Build();
-        }
+        // Subsequent weak barrier completes immediately once applied
+        await CompletedSynchronously(host.ApplyReadBarrierAsync(ReadBarrierType.Weak, TestToken));
+        await CompletedSynchronously(host.ApplyReadBarrierAsync(ticket, ReadBarrierType.Weak, TestToken));
 
-        return result;
+        await ThrowsAsync<NotLeaderException>(host.ApplyReadBarrierAsync(default, ReadBarrierType.Weak, TestToken).AsTask);
+
+        await host.StopAsync(TestToken);
     }
 }
+
+file sealed class DelayedApplyPersistentState(IPersistentState inner, TaskCompletionSource applyGate) : IPersistentState
+{
+    public bool IsVotedFor(in ClusterMemberId id) => inner.IsVotedFor(in id);
+
+    public long Term => inner.Term;
+
+    public ValueTask<long> IncrementTermAsync(ClusterMemberId member, CancellationToken token)
+        => inner.IncrementTermAsync(member, token);
+
+    public ValueTask UpdateTermAsync(long term, bool resetLastVote, CancellationToken token)
+        => inner.UpdateTermAsync(term, resetLastVote, token);
+
+    public ValueTask UpdateVotedForAsync(ClusterMemberId member, CancellationToken token)
+        => inner.UpdateVotedForAsync(member, token);
+
+    public IClusterConfigurationStorage ConfigurationStorage
+    {
+        get => inner.ConfigurationStorage;
+        set => inner.ConfigurationStorage = value;
+    }
+
+    public long LastCommittedEntryIndex => inner.LastCommittedEntryIndex;
+
+    public long LastEntryIndex => inner.LastEntryIndex;
+
+    public ValueTask WaitForApplyAsync(long index, CancellationToken token)
+        => applyGate.Task.IsCompletedSuccessfully
+            ? inner.WaitForApplyAsync(index, token)
+            : new(WaitCoreAsync(index, token));
+
+    private async Task WaitCoreAsync(long index, CancellationToken token)
+    {
+        await applyGate.Task.WaitAsync(token).ConfigureAwait(false);
+        await inner.WaitForApplyAsync(index, token).ConfigureAwait(false);
+    }
+
+    public ValueTask WaitForApplyAsync(CancellationToken token)
+        => applyGate.Task.IsCompletedSuccessfully
+            ? inner.WaitForApplyAsync(token)
+            : new(applyGate.Task.WaitAsync(token));
+
+    public ValueTask<long> CommitAsync(long endIndex, CancellationToken token)
+        => inner.CommitAsync(endIndex, token);
+
+    public Task InitializeAsync(CancellationToken token)
+        => inner.InitializeAsync(token);
+
+    public ValueTask<TResult> ReadAsync<TResult>(IO.Log.ILogEntryConsumer<IRaftLogEntry, TResult> reader, long startIndex, long endIndex, CancellationToken token)
+        => inner.ReadAsync(reader, startIndex, endIndex, token);
+
+    public ValueTask AppendAsync<TEntryImpl>(IO.Log.ILogEntryProducer<TEntryImpl> entries, long startIndex, bool skipCommitted, CancellationToken token)
+        where TEntryImpl : IRaftLogEntry
+        => inner.AppendAsync(entries, startIndex, skipCommitted, token);
+
+    public ValueTask AppendAsync<TEntryImpl>(TEntryImpl entry, long startIndex, CancellationToken token)
+        where TEntryImpl : IRaftLogEntry
+        => inner.AppendAsync(entry, startIndex, token);
+
+    public ValueTask<long> AppendAsync<TEntryImpl>(TEntryImpl entry, CancellationToken token)
+        where TEntryImpl : IRaftLogEntry
+        => inner.AppendAsync(entry, token);
+}
+

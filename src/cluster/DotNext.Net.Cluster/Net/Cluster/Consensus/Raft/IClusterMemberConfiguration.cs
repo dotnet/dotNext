@@ -1,10 +1,9 @@
-using System.Net;
-
 namespace DotNext.Net.Cluster.Consensus.Raft;
 
 /// <summary>
 /// Represents configuration of cluster member.
 /// </summary>
+[Obsolete("Use configuration properties of RaftCluster<TMember> instead.")]
 public interface IClusterMemberConfiguration
 {
     /// <summary>
@@ -50,9 +49,4 @@ public interface IClusterMemberConfiguration
     /// Gets a value indicating that the lease-based linearizable read is enabled on the leader node.
     /// </summary>
     bool IsLeaderLeaseEnabled { get; }
-
-    /// <summary>
-    /// Gets comparer for endpoint address.
-    /// </summary>
-    IEqualityComparer<EndPoint> EndPointComparer => EqualityComparer<EndPoint>.Default;
 }

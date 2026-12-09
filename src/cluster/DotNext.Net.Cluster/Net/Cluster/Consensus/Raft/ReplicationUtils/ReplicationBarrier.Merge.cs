@@ -5,9 +5,9 @@ using Buffers;
 partial class ReplicationBarrier
 {
     public MemberResult Merge(ReplicationResult result)
-        => Merge(result.Quorum, result.HasConsensus);
+        => Merge(result.Quorum);
 
-    private MemberResult Merge(int quorum, bool hasConsensus)
+    private MemberResult Merge(int quorum)
     {
         using var indexBuffer = (uint)quorum <= (uint)SpanOwner<long>.StackallocThreshold
             ? stackalloc long[quorum]
@@ -22,9 +22,7 @@ partial class ReplicationBarrier
             indexBuffer[i] = result.ReplicatedIndex;
         }
 
-        return hasConsensus
-            ? MemberResult.Replicated(GetCommitIndex(indexBuffer.Span, counters.Majority))
-            : MemberResult.Touched;
+        return MemberResult.Replicated(GetCommitIndex(indexBuffer.Span, counters.Majority));
 
         static long GetCommitIndex(Span<long> indices, int majority)
         {

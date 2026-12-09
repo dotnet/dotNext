@@ -1,28 +1,13 @@
 using System.Buffers;
-using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
 namespace DotNext.Buffers;
 
-/// <summary>
-/// Represents buffer writer with limited capacity.
-/// </summary>
-/// <typeparam name="T">The type of the elements in the buffer.</typeparam>
-internal sealed class BoundedBufferWriter<T> : IBufferWriter<T>
+internal sealed class BoundedBufferWriter<T>(IBufferWriter<T> writer, long maxCapacity) : IBufferWriter<T>
 {
-    private readonly ulong maxCapacity;
-    private readonly IBufferWriter<T> writer;
+    private readonly ulong maxCapacity = (ulong)maxCapacity;
     private ulong currentCount;
-
-    public BoundedBufferWriter(IBufferWriter<T> writer, long maxCapacity)
-    {
-        Debug.Assert(writer is not null);
-        Debug.Assert(maxCapacity >= 0L);
-
-        this.maxCapacity = (ulong)maxCapacity;
-        this.writer = writer;
-    }
 
     public void Advance(int count)
     {

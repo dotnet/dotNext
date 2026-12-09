@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Net;
+using System.Runtime;
 using System.Runtime.CompilerServices;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -22,15 +23,13 @@ using Threading.Tasks;
 public abstract partial class RaftCluster<TMember> : Disposable, IUnresponsiveClusterMemberRemovalSupport, IStandbyModeSupport, IRaftStateMachine<TMember>, IAsyncDisposable
     where TMember : class, IRaftClusterMember, IDisposable
 {
-    private readonly bool aggressiveStickiness, standbyNode, leaseEnabled;
+    private readonly bool standbyNode;
     private readonly ElectionTimeout electionTimeoutProvider;
     private readonly CancellationTokenSource transitionCancellation;
-    private readonly double heartbeatThreshold, clockDriftBound;
     private readonly Random random;
     private readonly AsyncExclusiveLock transitionLock; // used to synchronize state transitions
     private readonly TagList measurementTags;
     private readonly CancellationTokenMultiplexer cancellationTokens;
-    private readonly int replicationLag;
 
     private TaskCompletionSource readinessProbe;
     private RaftState<TMember> state;
@@ -45,6 +44,7 @@ public abstract partial class RaftCluster<TMember> : Disposable, IUnresponsiveCl
     /// Initializes a new cluster manager for the local node.
     /// </summary>
     /// <param name="config">The configuration of the local node.</param>
+    [Obsolete("Use init-only properties directly.")]
     protected RaftCluster(IClusterMemberConfiguration config)
         : this(config, default)
     {
@@ -55,33 +55,123 @@ public abstract partial class RaftCluster<TMember> : Disposable, IUnresponsiveCl
     /// </summary>
     /// <param name="config">The configuration of the local node.</param>
     /// <param name="measurementTags">A tags to be attached to each performance measurement.</param>
-    [CLSCompliant(false)]
+    [Obsolete("Use init-only properties directly.")]
     protected RaftCluster(IClusterMemberConfiguration config, in TagList measurementTags)
+        : this(measurementTags)
     {
         ArgumentNullException.ThrowIfNull(config);
+        
+        ElectionTimeoutBoundaries = config.ElectionTimeout;
+        MaxReplicationLag = config.MaxReplicationLag;
+        IsLeaderLeaseEnabled = config.IsLeaderLeaseEnabled;
+        AggressiveLeaderStickiness = config.AggressiveLeaderStickiness;
+        ClockDriftBound = config.ClockDriftBound;
+        Standby = config.Standby;
+        HeartbeatThreshold = config.HeartbeatThreshold;
+    }
 
-        electionTimeoutProvider = config.ElectionTimeout;
-        replicationLag = config.MaxReplicationLag;
-        leaseEnabled = config.IsLeaderLeaseEnabled;
+    /// <summary>
+    /// Initializes a new cluster manager for the local node.
+    /// </summary>
+    /// <param name="measurementTags">A tags to be attached to each performance measurement.</param>
+    [CLSCompliant(false)]
+    protected RaftCluster(in TagList measurementTags)
+    {
         random = new();
-        electionTimeout = electionTimeoutProvider.RandomTimeout(random);
+        ElectionTimeoutBoundaries = Raft.ElectionTimeout.Recommended;
         members = IMemberList.Empty;
         transitionLock = new LockTypes.TransitionLock { MeasurementTags = measurementTags };
         membershipLock = new LockTypes.MembershipLock { MeasurementTags = measurementTags };
         transitionCancellation = new();
         LifecycleToken = transitionCancellation.Token;
-        heartbeatThreshold = config.HeartbeatThreshold;
-        standbyNode = config.Standby;
-        clockDriftBound = config.ClockDriftBound;
         readinessProbe = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        aggressiveStickiness = config.AggressiveLeaderStickiness;
         electionEvent = new(TaskCreationOptions.RunContinuationsAsynchronously);
         leadershipEvent = new(TaskCreationOptions.RunContinuationsAsynchronously);
         state = new UnstartedState(this);
-        EndPointComparer = config.EndPointComparer;
         this.measurementTags = measurementTags;
         cancellationTokens = new() { MaximumRetained = Environment.ProcessorCount * 2 };
     }
+
+    /// <summary>
+    /// Initializes a new cluster manager for the local node.
+    /// </summary>
+    protected RaftCluster()
+        : this(default(TagList))
+    {
+    }
+
+    /// <summary>
+    /// Gets a value representing the maximum number of replication steps allowed for the follower to be behind the leader.
+    /// </summary>
+    public int MaxReplicationLag
+    {
+        get;
+        init => field = value > 0 ? value : throw new ArgumentOutOfRangeException(nameof(value));
+    } = 16;
+
+    /// <summary>
+    /// Gets or sets a value indicating that the lease-based linearizable read is enabled on the leader node.
+    /// </summary>
+    public bool IsLeaderLeaseEnabled { get; init; }
+
+    /// <summary>
+    /// Gets or sets a value indicating that the GC is turned into <see cref="GCLatencyMode.SustainedLowLatency"/> mode
+    /// during the replication caused by the heartbeat timeout.
+    /// </summary>
+    public bool SuppressGcDuringReplication
+    {
+        get;
+        init;
+    }
+
+    /// <summary>
+    /// Gets or sets a value indicating that the follower node should not try to upgrade
+    /// to the candidate state if the leader is reachable via the network.
+    /// </summary>
+    public bool AggressiveLeaderStickiness
+    {
+        get;
+        init;
+    }
+
+    /// <summary>
+    /// Gets or sets threshold of the heartbeat timeout.
+    /// </summary>
+    /// <remarks>
+    /// The threshold should be in range (0, 1). The heartbeat timeout is computed as
+    /// <see cref="Raft.ElectionTimeout.LowerValue"/> timeout multiplied by threshold. The default is 0.5.
+    /// </remarks>
+    /// <exception cref="ArgumentOutOfRangeException">Attempts to set invalid value.</exception>
+    public double HeartbeatThreshold
+    {
+        get;
+        init => field = value is > 0D and < 1D ? value : throw new ArgumentOutOfRangeException(nameof(value));
+    } = 0.5D;
+
+    /// <summary>
+    /// Gets or sets lower/upper election timeout.
+    /// </summary>
+    public ElectionTimeout ElectionTimeoutBoundaries
+    {
+        get => electionTimeoutProvider;
+        init
+        {
+            electionTimeoutProvider = value;
+            electionTimeout = value.RandomTimeout(random);
+        }
+    }
+
+    /// <summary>
+    /// A bound on clock drift across servers.
+    /// </summary>
+    /// <remarks>
+    /// Over a given time period, no server’s clock increases more than this bound times any other.
+    /// </remarks>
+    public double ClockDriftBound
+    {
+        get;
+        init => field = double.IsFinite(value) && value >= 1D ? value : throw new ArgumentOutOfRangeException(nameof(value));
+    } = 1D;
 
     /// <summary>
     /// Combines multiple cancellation tokens.
@@ -109,7 +199,7 @@ public abstract partial class RaftCluster<TMember> : Disposable, IUnresponsiveCl
     /// <summary>
     /// Gets the comparer for <see cref="EndPoint"/> type.
     /// </summary>
-    protected IEqualityComparer<EndPoint> EndPointComparer { get; }
+    protected virtual IEqualityComparer<EndPoint> EndPointComparer => EqualityComparer<EndPoint>.Default;
 
     /// <summary>
     /// Gets logger used by this object.
@@ -137,29 +227,41 @@ public abstract partial class RaftCluster<TMember> : Disposable, IUnresponsiveCl
     /// </summary>
     public Task Readiness => Volatile.Read(in readinessProbe).Task;
 
-    private TimeSpan HeartbeatTimeout => TimeSpan.FromMilliseconds(electionTimeoutProvider.LowerValue * heartbeatThreshold);
+    /// <summary>
+    /// Gets heartbeat timeout.
+    /// </summary>
+    protected TimeSpan HeartbeatTimeout => TimeSpan.FromMilliseconds(electionTimeoutProvider.LowerValue * HeartbeatThreshold);
 
-    private TimeSpan LeaderLeaseDuration => TimeSpan.FromMilliseconds(electionTimeoutProvider.LowerValue / clockDriftBound);
+    private TimeSpan LeaderLeaseDuration => TimeSpan.FromMilliseconds(electionTimeoutProvider.LowerValue / ClockDriftBound);
 
-    /// <inheritdoc cref="IRaftCluster.TryGetLeaseToken(out CancellationToken)"/>
-    public bool TryGetLeaseToken(out CancellationToken token)
+    /// <inheritdoc cref="IRaftCluster.TryGetLeaseToken(in LeadershipTicket, out CancellationToken)"/>
+    public bool TryGetLeaseToken(in LeadershipTicket ticket, out CancellationToken token)
     {
-        if (ConfirmedLeaderState?.TryGetLeaseToken(out token) is not { } result)
-        {
-            token = new(canceled: true);
-            result = false;
-        }
+        if (ConfirmedLeaderState is { } leaderState
+            && IsValid(leaderState, in ticket))
+            return leaderState.TryGetLeaseToken(out token);
 
-        return result;
+        token = new(canceled: true);
+        return false;
     }
 
-    /// <inheritdoc cref="IRaftCluster.LeadershipToken"/>
-    public CancellationToken LeadershipToken
-        => ConfirmedLeaderState?.Token ?? new(canceled: true);
+    /// <inheritdoc/>
+    public LeadershipTicket? GetLeadershipTicket(out CancellationToken token)
+    {
+        LeadershipTicket? ticket;
+        if (ConfirmedLeaderState is { } leaderState)
+        {
+            token = leaderState.Token;
+            ticket = new(leaderState.Term, leaderState.Stamp);
+        }
+        else
+        {
+            token = new(canceled: true);
+            ticket = null;
+        }
 
-    /// <inheritdoc cref="IRaftCluster.LeadershipTicket"/>
-    public LeadershipTicket? LeadershipTicket
-        => ConfirmedLeaderState is { } leaderState ? new(leaderState.Term, leaderState.Stamp) : null;
+        return ticket;
+    }
 
     /// <inheritdoc cref="IRaftCluster.ConsensusToken"/>
     public CancellationToken ConsensusToken => Volatile.Read(in state) switch
@@ -303,8 +405,8 @@ public abstract partial class RaftCluster<TMember> : Disposable, IUnresponsiveCl
         return leaderState.Token;
     }
 
-    /// <inheritdoc cref="IRaftCluster.ConfirmLeadershipAsync"/>
-    public ValueTask ConfirmLeadershipAsync(LeadershipTicket ticket, CancellationToken token = default)
+    /// <inheritdoc cref="IRaftCluster.EnsureLeadershipAsync"/>
+    public ValueTask EnsureLeadershipAsync(LeadershipTicket ticket, CancellationToken token = default)
         => Volatile.Read(in state) is LeaderState<TMember> leaderState && leaderState.Term == ticket.Term
             ? leaderState.WaitForRoundAsync(ticket.Stamp, token) // the leader is elected once per term, so it's the same state
             : ValueTask.FromException(new NotLeaderException());
@@ -381,20 +483,12 @@ public abstract partial class RaftCluster<TMember> : Disposable, IUnresponsiveCl
         else if (members.Count is 1)
         {
             // Local member is the only member in the membership list. Start it as a leader
-            var newState = new LeaderState<TMember>(this, replicationLag)
-            {
-                IsLeaseEnabled = leaseEnabled,
-                MaxLease = LeaderLeaseDuration,
-                Term = AuditTrail.Term,
-                FailureDetectorFactory = FailureDetectorFactory,
-                WriteBarrier = AuditTrail.LastEntryIndex
-            };
-
+            var newState = NewLeaderState(AuditTrail.Term, AuditTrail.LastEntryIndex);
             Logger.TransitionToLeaderStateStarted(newState.Term);
             Leader = member;
             leadershipEvent.TrySetResult(newState);
             state = newState;
-            
+
             readinessProbe.TrySetResult();
             Logger.TransitionToLeaderStateCompleted(newState.Term);
         }
@@ -406,6 +500,16 @@ public abstract partial class RaftCluster<TMember> : Disposable, IUnresponsiveCl
             Logger.StartedAsFollower(member.EndPoint);
         }
     }
+
+    private LeaderState<TMember> NewLeaderState(long leaderTerm, long writeBarrier) => new(this, MaxReplicationLag)
+    {
+        MaxLease = LeaderLeaseDuration,
+        Term = leaderTerm,
+        FailureDetectorFactory = FailureDetectorFactory,
+        WriteBarrier = writeBarrier,
+        IsLeaseEnabled = IsLeaderLeaseEnabled,
+        SuppressGcDuringReplication = SuppressGcDuringReplication,
+    };
 
     /// <summary>
     /// Starts Follower timer.
@@ -504,7 +608,11 @@ public abstract partial class RaftCluster<TMember> : Disposable, IUnresponsiveCl
     }
 
     /// <inheritdoc cref="IStandbyModeSupport.Standby"/>
-    public bool Standby => Volatile.Read(in state) is StandbyState<TMember>;
+    public bool Standby
+    {
+        get => Volatile.Read(in state) is StandbyState<TMember>;
+        init => standbyNode = value;
+    }
 
     private ValueTask UpdateStateAsync(RaftState<TMember> newState)
     {
@@ -785,7 +893,7 @@ public abstract partial class RaftCluster<TMember> : Disposable, IUnresponsiveCl
             {
                 // reject
             }
-            else if (aggressiveStickiness && Volatile.Read(in state) is LeaderState<TMember>)
+            else if (AggressiveLeaderStickiness && Volatile.Read(in state) is LeaderState<TMember>)
             {
                 // provide leader stickiness
                 result = result with { Value = PreVoteResult.RejectedByLeader };
@@ -1006,7 +1114,7 @@ public abstract partial class RaftCluster<TMember> : Disposable, IUnresponsiveCl
         return new(result);
     }
 
-    /// <inheritdoc cref="IRaftCluster.ApplyReadBarrierAsync"/>
+    /// <inheritdoc cref="IRaftCluster.ApplyReadBarrierAsync(ReadBarrierType, CancellationToken)"/>
     [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder))]
     public async ValueTask ApplyReadBarrierAsync(ReadBarrierType barrierType, CancellationToken token = default)
     {
@@ -1018,11 +1126,6 @@ public abstract partial class RaftCluster<TMember> : Disposable, IUnresponsiveCl
                 {
                     case ReadBarrierType.Weak:
                         commitIndex = leaderState.WriteBarrier;
-
-                        // fast path
-                        if (commitIndex <= AuditTrail.LastCommittedEntryIndex)
-                            return;
-                        
                         break;
                     case ReadBarrierType.Strong:
                         commitIndex = AuditTrail.LastEntryIndex;
@@ -1079,6 +1182,52 @@ public abstract partial class RaftCluster<TMember> : Disposable, IUnresponsiveCl
             }
 
             break;
+        }
+    }
+
+    /// <inheritdoc cref="IRaftCluster.ApplyReadBarrierAsync(LeadershipTicket, ReadBarrierType, CancellationToken)"/>
+    public ValueTask ApplyReadBarrierAsync(LeadershipTicket ticket, ReadBarrierType barrierType, CancellationToken token = default)
+        => Volatile.Read(in state) is LeaderState<TMember> leaderState && IsValid(leaderState, in ticket)
+            ? ApplyReadBarrierAsync(leaderState, barrierType, token)
+            : ValueTask.FromException(new NotLeaderException());
+
+    [AsyncMethodBuilder(typeof(PoolingAsyncValueTaskMethodBuilder))]
+    private async ValueTask ApplyReadBarrierAsync(LeaderState<TMember> leaderState, ReadBarrierType barrierType, CancellationToken token)
+    {
+        long commitIndex;
+        switch (barrierType)
+        {
+            case ReadBarrierType.Weak:
+                commitIndex = leaderState.WriteBarrier;
+                break;
+            case ReadBarrierType.Strong:
+                commitIndex = AuditTrail.LastEntryIndex;
+                await leaderState.ForceReplicationAsync(token).ConfigureAwait(false);
+                break;
+            default:
+                throw new ArgumentOutOfRangeException(nameof(barrierType));
+        }
+
+        var tokenSource = CombineTokens(token, LifecycleToken, leaderState.Token);
+        try
+        {
+            await AuditTrail.WaitForApplyAsync(commitIndex, tokenSource.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException e) when (e.CausedBy(tokenSource, leaderState.Token))
+        {
+            throw new NotLeaderException(e);
+        }
+        catch (OperationCanceledException e) when (e.CausedBy(tokenSource, LifecycleToken))
+        {
+            throw CreateException();
+        }
+        catch (OperationCanceledException e) when (e.CancellationToken == tokenSource.Token)
+        {
+            throw new OperationCanceledException(e.Message, e, tokenSource.CancellationOrigin);
+        }
+        finally
+        {
+            await tokenSource.DisposeAsync().ConfigureAwait(false);
         }
     }
 
@@ -1289,15 +1438,7 @@ public abstract partial class RaftCluster<TMember> : Disposable, IUnresponsiveCl
             if (state is CandidateState<TMember> candidateState && callerState.IsValid(candidateState) && candidateState.Term == (currentTerm = AuditTrail.Term))
             {
                 Logger.TransitionToLeaderStateStarted(currentTerm);
-                var newState = new LeaderState<TMember>(this, replicationLag)
-                {
-                    MaxLease = LeaderLeaseDuration,
-                    Term = currentTerm,
-                    FailureDetectorFactory = FailureDetectorFactory,
-                    WriteBarrier = writeBarrier,
-                    IsLeaseEnabled = leaseEnabled,
-                };
-
+                var newState = NewLeaderState(currentTerm, writeBarrier);
                 await UpdateStateAsync(newState).ConfigureAwait(false);
 
                 // ensure that the leader is visible to the consumers after no-op entry is added to the log (which acts as a write barrier)
@@ -1432,6 +1573,9 @@ public abstract partial class RaftCluster<TMember> : Disposable, IUnresponsiveCl
 
         return null;
     }
+
+    private static bool IsValid(LeaderState<TMember> leaderState, in LeadershipTicket ticket)
+        => leaderState.Term == ticket.Term && leaderState.Stamp >= ticket.Stamp;
 
     /// <inheritdoc />
     IRaftClusterMember? IPeerMesh<IRaftClusterMember>.TryGetPeer(EndPoint peer) => TryGetPeer(peer);

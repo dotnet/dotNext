@@ -3,6 +3,7 @@ using System.Net;
 
 namespace DotNext.Net.Cluster.Consensus.Raft.NetworkTransport;
 
+using Buffers;
 using Diagnostics;
 using IO;
 using IO.Log;
@@ -167,6 +168,10 @@ public abstract class TransportTestSuite : RaftTest
         public IReadOnlyDictionary<string, string> Metadata { get; }
 
         int ILocalMember.Version => 0;
+
+        MemoryAllocator<byte> ILocalMember.MemoryAllocator => MemoryAllocator<byte>.ArrayPool;
+
+        TimeSpan ILocalMember.this[TimeoutType timeout] => DefaultTimeout;
     }
 
     private protected static ILocalMember CreateLocalMember() => new LocalMember();
@@ -277,7 +282,7 @@ public abstract class TransportTestSuite : RaftTest
     private protected async Task SendingLogEntriesTest(ServerFactory serverFactory, ClientFactory clientFactory, int payloadSize, ReceiveEntriesBehavior behavior, bool useEmptyEntry)
     {
         var timeout = DefaultTimeout;
-        var member = new LocalMember(false) { Behavior = behavior };
+        var member = new LocalMember { Behavior = behavior };
 
         //prepare server
         var serverAddr = new IPEndPoint(IPAddress.Loopback, 3789);
@@ -328,7 +333,7 @@ public abstract class TransportTestSuite : RaftTest
     private protected async Task SendingLogEntriesAcrossFramesTest(ServerFactory serverFactory, ClientFactory clientFactory, int maxPayloadSize)
     {
         var timeout = DefaultTimeout;
-        var member = new LocalMember(false);
+        var member = new LocalMember();
 
         //prepare server
         var serverAddr = new IPEndPoint(IPAddress.Loopback, 3789);
@@ -356,7 +361,7 @@ public abstract class TransportTestSuite : RaftTest
     private protected async Task SendingSnapshotTest(ServerFactory serverFactory, ClientFactory clientFactory, int payloadSize)
     {
         var timeout = DefaultTimeout;
-        var member = new LocalMember(false);
+        var member = new LocalMember();
 
         //prepare server
         var serverAddr = new IPEndPoint(IPAddress.Loopback, 3789);
@@ -385,7 +390,7 @@ public abstract class TransportTestSuite : RaftTest
     private protected async Task SendingSnapshotAndEntriesAndConfiguration(ServerFactory serverFactory, ClientFactory clientFactory, int payloadSize, ReceiveEntriesBehavior behavior)
     {
         var timeout = DefaultTimeout;
-        var member = new LocalMember(false) { Behavior = behavior };
+        var member = new LocalMember { Behavior = behavior };
 
         //prepare server
         var serverAddr = new IPEndPoint(IPAddress.Loopback, 3789);
@@ -452,7 +457,7 @@ public abstract class TransportTestSuite : RaftTest
     private protected async Task SendingSynchronizationRequestTest(ServerFactory serverFactory, ClientFactory clientFactory)
     {
         var timeout = DefaultTimeout;
-        var member = new LocalMember(false);
+        var member = new LocalMember();
 
         //prepare server
         var serverAddr = new IPEndPoint(IPAddress.Loopback, 3789);

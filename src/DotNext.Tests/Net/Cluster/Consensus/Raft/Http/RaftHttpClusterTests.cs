@@ -642,7 +642,7 @@ public sealed class RaftHttpClusterTests : RaftTest
 
         var token = GetLocalClusterView(host2).ConsensusToken;
         False(token.IsCancellationRequested);
-        await GetLocalClusterView(host1).ConfirmLeadershipAsync(ticket, TestToken);
+        await GetLocalClusterView(host1).EnsureLeadershipAsync(ticket, TestToken);
 
         await host1.StopAsync(TestToken);
 

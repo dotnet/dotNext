@@ -32,27 +32,17 @@ public interface IRaftCluster : IReplicationCluster<IRaftLogEntry>, IPeerMesh<IR
     /// <summary>
     /// Tries to get the lease that can be used to perform the read with linearizability guarantees.
     /// </summary>
+    /// <param name="ticket">The expected leadership ticket obtained from <see cref="GetLeadershipTicket"/> method.</param>
     /// <param name="token">The token representing lease.</param>
     /// <returns><see langword="true"/> if the current node is leader; otherwise, <see langword="false"/>.</returns>
-    bool TryGetLeaseToken(out CancellationToken token);
+    bool TryGetLeaseToken(in LeadershipTicket ticket, out CancellationToken token);
 
     /// <summary>
-    /// Gets the token that can be used to track leader state.
+    /// Gets a leadership ticket and the cancellation token associated with it.
     /// </summary>
-    /// <remarks>
-    /// The token moves to canceled state if the current node downgrades to the follower state.
-    /// </remarks>
-    CancellationToken LeadershipToken { get; }
-
-    /// <summary>
-    /// Gets the ticket that can be passed to <see cref="ConfirmLeadershipAsync(LeadershipTicket, CancellationToken)"/>
-    /// to confirm later that the local node is still the leader.
-    /// </summary>
-    /// <value>
-    /// The ticket of the current leadership if the local node is the leader and its write barrier is committed;
-    /// otherwise, <see langword="null"/>.
-    /// </value>
-    LeadershipTicket? LeadershipTicket { get; }
+    /// <param name="token">The token that can be used to track leader state.</param>
+    /// <returns>The ticket that represents the current leadership; or <see langword="null"/> if the local node is not leader.</returns>
+    LeadershipTicket? GetLeadershipTicket(out CancellationToken token);
 
     /// <summary>
     /// Gets a token that remains non-canceled while the local node is a part of the majority of the cluster and
@@ -83,6 +73,22 @@ public interface IRaftCluster : IReplicationCluster<IRaftLogEntry>, IPeerMesh<IR
     ValueTask ApplyReadBarrierAsync(ReadBarrierType barrierType, CancellationToken token = default);
 
     /// <summary>
+    /// Ensures linearizable read from underlying state machine if the local node is leader.
+    /// </summary>
+    /// <remarks>
+    /// In contrast to <see cref="ApplyReadBarrierAsync(ReadBarrierType, CancellationToken)"/>,
+    /// this method is allowed on leader only.
+    /// </remarks>
+    /// <param name="ticket">The ticket obtained from <see cref="GetLeadershipTicket"/> to ensure leadership of the local node.</param>
+    /// <param name="barrierType">Read barrier type.</param>
+    /// <param name="token">The token that can be used to cancel the operation.</param>
+    /// <returns>The task representing asynchronous result.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="barrierType"/> is invalid.</exception>
+    /// <exception cref="OperationCanceledException">The operation has been canceled.</exception>
+    /// <exception cref="NotLeaderException">The local node leadership doesn't match to <paramref name="ticket"/>.</exception>
+    ValueTask ApplyReadBarrierAsync(LeadershipTicket ticket, ReadBarrierType barrierType, CancellationToken token = default);
+
+    /// <summary>
     /// Waits until the local node is elected as the leader.
     /// </summary>
     /// <param name="token">The token that can be used to cancel the operation.</param>
@@ -90,7 +96,7 @@ public interface IRaftCluster : IReplicationCluster<IRaftLogEntry>, IPeerMesh<IR
     /// <exception cref="OperationCanceledException">The operation has been canceled.</exception>
     /// <exception cref="ObjectDisposedException">The local node is disposed.</exception>
     /// <exception cref="QuorumUnreachableException">The local node is stopped and never can be elected as leader.</exception>
-    /// <seealso cref="LeadershipToken"/>
+    /// <seealso cref="GetLeadershipTicket"/>
     Task<CancellationToken> WaitForLeadershipAsync(CancellationToken token = default);
 
     /// <summary>
@@ -124,7 +130,7 @@ public interface IRaftCluster : IReplicationCluster<IRaftLogEntry>, IPeerMesh<IR
     /// <exception cref="OperationCanceledException">The operation has been canceled.</exception>
     /// <exception cref="ObjectDisposedException">The local node is disposed.</exception>
     /// <seealso cref="LeadershipTicket"/>
-    ValueTask ConfirmLeadershipAsync(LeadershipTicket ticket, CancellationToken token = default);
+    ValueTask EnsureLeadershipAsync(LeadershipTicket ticket, CancellationToken token = default);
 
     /// <summary>
     /// Associates the configuration storage with the WAL.
