@@ -306,8 +306,7 @@ file readonly ref struct TypedReferenceAlias
         else
         {
             const string message = "Unexpected TypedReference memory layout";
-            var e = new UnreachableException(message);
-            ExceptionDispatchInfo.SetCurrentStackTrace(e);
+            var e = ExceptionDispatchInfo.SetCurrentStackTrace(new UnreachableException(message));
             Environment.FailFast(message, e);
         }
     }
