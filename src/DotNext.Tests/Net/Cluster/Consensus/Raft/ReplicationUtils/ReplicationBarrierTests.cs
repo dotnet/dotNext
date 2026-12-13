@@ -142,7 +142,7 @@ public class ReplicationBarrierTests : Test
         var result = await task.WaitAsync(TestToken);
         False(result.HasConsensus);
         Equal(clusterSize / 2, result.Quorum);
-        Equal(MemberResult.Touched, barrier.Merge(result));
+        Equal(MemberResult.Unavailable, barrier.Merge(result));
     }
 
     [Fact]
@@ -195,7 +195,7 @@ public class ReplicationBarrierTests : Test
         var result = await task.WaitAsync(TestToken);
         True(result.HasConsensus);
         Equal(indices.Length, result.Quorum);
-        Equal(expected, barrier.Merge(result).ReplicatedIndex);
+        Equal(expected, barrier.Merge(result)?.ReplicatedIndex);
     }
 
     [Fact]
@@ -215,7 +215,7 @@ public class ReplicationBarrierTests : Test
         Equal(3, result.Quorum);
 
         // only 2 of 5 members hold 14
-        Equal(10L, barrier.Merge(result).ReplicatedIndex);
+        Equal(10L, barrier.Merge(result)?.ReplicatedIndex);
     }
 
     [Fact]
@@ -229,7 +229,7 @@ public class ReplicationBarrierTests : Test
 
         var result = await task.WaitAsync(TestToken);
         False(result.HasConsensus);
-        Equal(42L, barrier.Merge(result).Term);
+        Equal(42L, barrier.Merge(result)?.Term);
     }
 
     [Fact]
@@ -243,7 +243,7 @@ public class ReplicationBarrierTests : Test
 
         var result = await task.WaitAsync(TestToken);
         False(result.HasConsensus);
-        True(barrier.Merge(result).IsCanceled);
+        True(barrier.Merge(result)?.IsCanceled);
     }
 
     [Fact]
@@ -258,7 +258,7 @@ public class ReplicationBarrierTests : Test
 
         var result = await task.WaitAsync(TestToken);
         False(result.HasConsensus);
-        Equal(MemberResult.Touched, barrier.Merge(result));
+        Equal(MemberResult.Unavailable, barrier.Merge(result));
     }
 
     [Fact]
@@ -271,7 +271,7 @@ public class ReplicationBarrierTests : Test
         True(barrier.SetResult(MemberResult.Unavailable));
         var result = await task.WaitAsync(TestToken);
         False(result.HasConsensus);
-        Equal(MemberResult.Touched, barrier.Merge(result));
+        Equal(MemberResult.Unavailable, barrier.Merge(result));
         barrier.Reuse();
 
         // Touched
@@ -287,7 +287,7 @@ public class ReplicationBarrierTests : Test
         True(barrier.SetResult(MemberResult.HigherTermDetected(10L)));
         result = await task.WaitAsync(TestToken);
         False(result.HasConsensus);
-        Equal(10L, barrier.Merge(result).Term);
+        Equal(10L, barrier.Merge(result)?.Term);
         barrier.Reuse();
 
         // Canceled
@@ -295,6 +295,6 @@ public class ReplicationBarrierTests : Test
         True(barrier.SetResult(MemberResult.Canceled));
         result = await task.WaitAsync(TestToken);
         False(result.HasConsensus);
-        True(barrier.Merge(result).IsCanceled);
+        True(barrier.Merge(result)?.IsCanceled);
     }
 }

@@ -91,7 +91,7 @@ internal sealed partial class LeaderState<TMember> : ConsensusState<TMember>
                     case { Term: { } higherTerm }:
                         MoveToFollowerState(randomizeTimeout: false, higherTerm);
                         return;
-                    case { ReplicatedIndex: var commitIdx } when result.HasConsensus:
+                    case { ReplicatedIndex: var commitIdx }:
                         commitIndex = commitIdx;
                         break;
                     default:
