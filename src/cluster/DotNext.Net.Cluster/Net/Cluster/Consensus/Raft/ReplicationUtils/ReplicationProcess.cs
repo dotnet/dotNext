@@ -262,16 +262,14 @@ internal sealed class ReplicationProcess<TMember> : ReplicationProcess, ILogEntr
 
         for (var barrier = new ReplicationBarrier(); rounds > 0; rounds--, barrier.Reuse())
         {
-            var result = await ReplicateSingleAsync(barrier).ConfigureAwait(false);
-
-            switch (barrier[0])
+            switch (await ReplicateSingleAsync(barrier).ConfigureAwait(false))
             {
                 case { IsCanceled: true }:
                     throw new OperationCanceledException(token);
-                case { Term: not null }:
+                case { HigherTerm: not null }:
                     rounds = 0;
                     break;
-                case var memberResult when result.HasConsensus && memberResult.ReplicatedIndex >= watermarkIndex:
+                case { ReplicatedIndex: { } replicatedIndex } when replicatedIndex >= watermarkIndex:
                     writer.Complete();
                     return true;
             }

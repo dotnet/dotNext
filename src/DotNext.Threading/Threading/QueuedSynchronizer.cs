@@ -75,20 +75,14 @@ public abstract partial class QueuedSynchronizer : Disposable
 
         ObjectDisposedException.ThrowIf(IsDisposed, this);
 
-        var exception = new OperationCanceledException(token);
-        ExceptionDispatchInfo.SetCurrentStackTrace(exception);
-
+        var exception = ExceptionDispatchInfo.SetCurrentStackTrace(new OperationCanceledException(token));
         using var queue = CaptureWaitQueue();
         queue.SignalAll(exception);
     }
 
     private void NotifyObjectDisposed(Exception? reason = null)
     {
-        if (reason is null)
-        {
-            ExceptionDispatchInfo.SetCurrentStackTrace(reason = CreateException());
-        }
-
+        reason ??= ExceptionDispatchInfo.SetCurrentStackTrace(CreateException());
         using var queue = CaptureWaitQueue();
         queue.SignalAll(reason);
         pool.Reset();

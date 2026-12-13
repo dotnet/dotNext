@@ -1052,10 +1052,12 @@ public abstract partial class RaftCluster<TMember> : Disposable, IUnresponsiveCl
 
                 if (ReferenceEquals(state, leaderState))
                 {
+                    Logger.DowngradingToFollowerState(AuditTrail.Term);
                     var newState = new FollowerState<TMember>(this);
                     await UpdateStateAsync(newState).ConfigureAwait(false);
                     Leader = null;
                     newState.StartServing(ElectionTimeout);
+                    Logger.DowngradedToFollowerState(AuditTrail.Term);
                     return true;
                 }
             }

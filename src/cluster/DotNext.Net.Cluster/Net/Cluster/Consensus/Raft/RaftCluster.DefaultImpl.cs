@@ -43,7 +43,9 @@ public partial class RaftCluster : RaftCluster<RaftClusterMember>, ILocalMember
         WarmupRounds = configuration.WarmupRounds;
         ColdStart = configuration.ColdStart;
         ConfigurationStorage = configuration.ConfigurationStorage;
-        RequestTimeout = configuration.RequestTimeout;
+        requestTimeout = configuration.HasRequestTimeout
+            ? configuration.RequestTimeout
+            : null;
 #pragma warning restore CS0618 // Type or member is obsolete
 
         clientFactory = configuration.CreateClient;

@@ -91,11 +91,7 @@ internal sealed partial class MultiplexedStream : IDuplexPipe, IApplicationSideS
 
     public async ValueTask AbortAppSideAsync(Exception? e = null)
     {
-        if (e is null)
-        {
-            ExceptionDispatchInfo.SetCurrentStackTrace(e = new ConnectionAbortedException());
-        }
-
+        e ??= ExceptionDispatchInfo.SetCurrentStackTrace(new ConnectionAbortedException());
         await appWriter.CompleteAsync(e).ConfigureAwait(false);
         await appReader.CompleteAsync(e).ConfigureAwait(false);
     }

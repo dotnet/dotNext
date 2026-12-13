@@ -43,8 +43,7 @@ partial class MultiplexedClient
 
     private void ReportDisposed()
     {
-        var e = new ObjectDisposedException(GetType().Name);
-        ExceptionDispatchInfo.SetCurrentStackTrace(e);
+        var e = ExceptionDispatchInfo.SetCurrentStackTrace(new ObjectDisposedException(GetType().Name));
         if (readiness?.TrySetException(e) is null)
         {
             var source = new TaskCompletionSource();

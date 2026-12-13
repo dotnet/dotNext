@@ -143,6 +143,8 @@ public partial class RaftCluster
             init => requestTimeout = value > TimeSpan.Zero ? value : throw new ArgumentOutOfRangeException(nameof(value));
         }
 
+        internal bool HasRequestTimeout => requestTimeout.HasValue;
+
         /// <summary>
         /// Gets upper possible value of leader election timeout, in milliseconds.
         /// </summary>
