@@ -1,6 +1,8 @@
+using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Security;
 using System.Security.Cryptography.X509Certificates;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using static System.Threading.Timeout;
 
@@ -597,6 +599,59 @@ public sealed partial class TcpTransportTests : TransportTestSuite
 
         await host.StopAsync(TestToken);
     }
+
+    [Fact]
+    public static async Task ResignLogsFollowerStateTransition()
+    {
+        using var loggerFactory = new RecordingLoggerFactory();
+        var config = new RaftCluster.TcpConfiguration(new IPEndPoint(IPAddress.Loopback, Host1Port))
+        {
+            LoggerFactory = loggerFactory,
+        };
+
+        using var wal = new ConsensusOnlyState();
+        await using var host = new RaftCluster(config)
+        {
+            ColdStart = true,
+            AuditTrail = wal,
+        };
+        await host.StartAsync(TestToken);
+        await host.WaitForLeadershipAsync(TestToken);
+
+        loggerFactory.Events.Clear();
+        True(await host.As<ICluster>().ResignAsync(TestToken));
+
+        var events = loggerFactory.Events.ToArray();
+        var downgradingIndex = Array.FindIndex(events, static e => e.Name is "DotNext.Net.Cluster.DowngradingToFollowerState");
+        var downgradedIndex = Array.FindIndex(events, static e => e.Name is "DotNext.Net.Cluster.DowngradedToFollowerState");
+
+        True(downgradingIndex >= 0);
+        True(downgradedIndex > downgradingIndex);
+
+        await host.StopAsync(TestToken);
+    }
+}
+
+file sealed class RecordingLoggerFactory : ILoggerFactory, ILogger
+{
+    internal ConcurrentQueue<EventId> Events { get; } = new();
+
+    void ILoggerFactory.AddProvider(ILoggerProvider provider)
+    {
+    }
+
+    ILogger ILoggerFactory.CreateLogger(string categoryName) => this;
+
+    void IDisposable.Dispose()
+    {
+    }
+
+    IDisposable ILogger.BeginScope<TState>(TState state) => null;
+
+    bool ILogger.IsEnabled(LogLevel logLevel) => true;
+
+    void ILogger.Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception exception, Func<TState, Exception, string> formatter)
+        => Events.Enqueue(eventId);
 }
 
 file sealed class DelayedApplyPersistentState(IPersistentState inner, TaskCompletionSource applyGate) : IPersistentState
