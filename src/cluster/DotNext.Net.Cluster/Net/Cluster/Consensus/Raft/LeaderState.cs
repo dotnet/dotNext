@@ -82,17 +82,18 @@ internal sealed partial class LeaderState<TMember> : ConsensusState<TMember>
             using (forced | noGcSuppression ? default : GCLatencyMode.SustainedLowLatency.Enable())
             {
                 // process responses
-                var result = await ReplicateAsync(out var barrier).ConfigureAwait(false);
+                int quorum;
                 long commitIndex;
-                switch (barrier.Merge(result))
+                switch (await ReplicateAsync(out var barrier).ConfigureAwait(false))
                 {
                     case { IsCanceled: true }:
                         throw new OperationCanceledException(Token);
-                    case { Term: { } higherTerm }:
+                    case { HigherTerm: { } higherTerm }:
                         MoveToFollowerState(randomizeTimeout: false, higherTerm);
                         return;
-                    case { ReplicatedIndex: var commitIdx }:
+                    case { ReplicatedIndex: { } commitIdx, Quorum: var quorumValue }:
                         commitIndex = commitIdx;
+                        quorum = quorumValue;
                         break;
                     default:
                         // lost quorum responsiveness; randomize so nodes recovering from a correlated stall
@@ -112,7 +113,7 @@ internal sealed partial class LeaderState<TMember> : ConsensusState<TMember>
                 }
                 else
                 {
-                    Logger.CommitFailed(result.Quorum, commitIndex);
+                    Logger.CommitFailed(quorum, commitIndex);
                 }
 
                 barrier.Reuse();

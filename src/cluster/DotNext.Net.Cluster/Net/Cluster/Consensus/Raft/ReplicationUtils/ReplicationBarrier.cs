@@ -93,7 +93,7 @@ internal partial class ReplicationBarrier
             }
         }
 
-        completion.SetResult(new(writtenCount, consensusReached));
+        SetResult(writtenCount, consensusReached);
         return true;
 
         reused:

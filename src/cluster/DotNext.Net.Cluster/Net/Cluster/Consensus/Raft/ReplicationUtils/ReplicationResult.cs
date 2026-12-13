@@ -1,5 +1,3 @@
-using System.Diagnostics;
-using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
 namespace DotNext.Net.Cluster.Consensus.Raft.ReplicationUtils;
@@ -7,16 +5,20 @@ namespace DotNext.Net.Cluster.Consensus.Raft.ReplicationUtils;
 [StructLayout(LayoutKind.Auto)]
 internal readonly record struct ReplicationResult
 {
-    private readonly int replicatedCount;
+    public readonly int Quorum;
+    private readonly bool hasConsensus;
+    private readonly MemberResult result;
 
-    public ReplicationResult(int count, bool hasConsensus)
+    public ReplicationResult(int quorum, bool hasConsensus, MemberResult result)
     {
-        Debug.Assert(count >= 0);
-
-        replicatedCount = count | Unsafe.BitCast<bool, byte>(hasConsensus) << 31;
+        Quorum = quorum;
+        this.hasConsensus = hasConsensus;
+        this.result = result;
     }
 
-    public int Quorum => replicatedCount & int.MaxValue;
+    public bool IsCanceled => result.IsCanceled;
 
-    public bool HasConsensus => replicatedCount < 0;
+    public long? HigherTerm => result.Term;
+
+    public long? ReplicatedIndex => hasConsensus ? result.ReplicatedIndex : null;
 }

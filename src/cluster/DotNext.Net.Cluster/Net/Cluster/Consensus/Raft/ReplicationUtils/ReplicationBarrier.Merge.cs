@@ -6,9 +6,9 @@ using Buffers;
 
 partial class ReplicationBarrier
 {
-    public MemberResult? Merge(ReplicationResult result)
-        => result.HasConsensus ? MergeConsensus(result.Quorum) : MergeNoConsensus(result.Quorum);
-
+    private ReplicationResult Merge(int quorum, bool hasConsensus)
+        => new(quorum, hasConsensus, hasConsensus ? MergeConsensus(quorum) : MergeNoConsensus(quorum));
+    
     private MemberResult MergeConsensus(int quorum)
     {
         Debug.Assert((uint)quorum <= (uint)ClusterSize);
@@ -35,7 +35,7 @@ partial class ReplicationBarrier
         }
     }
 
-    private MemberResult? MergeNoConsensus(int quorum)
+    private MemberResult MergeNoConsensus(int quorum)
     {
         Debug.Assert((uint)quorum <= (uint)ClusterSize);
 
@@ -46,6 +46,6 @@ partial class ReplicationBarrier
                 return result;
         }
 
-        return MemberResult.Unavailable;
+        return MemberResult.Touched;
     }
 }
