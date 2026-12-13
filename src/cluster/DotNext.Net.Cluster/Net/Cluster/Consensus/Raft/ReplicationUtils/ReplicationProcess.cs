@@ -264,7 +264,7 @@ internal sealed class ReplicationProcess<TMember> : ReplicationProcess, ILogEntr
         {
             var result = await ReplicateSingleAsync(barrier).ConfigureAwait(false);
 
-            switch (barrier[0])
+            switch (barrier.Merge(result))
             {
                 case { IsCanceled: true }:
                     throw new OperationCanceledException(token);

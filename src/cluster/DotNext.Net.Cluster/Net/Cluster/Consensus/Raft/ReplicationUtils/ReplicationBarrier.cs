@@ -68,7 +68,7 @@ internal partial class ReplicationBarrier
         int writtenCount;
         lock (syncRoot)
         {
-            GetResultSlot(writePos++) = result ?? MemberResult.Touched;
+            this[writePos++] = result ?? MemberResult.Touched;
 
             switch (status)
             {
@@ -149,25 +149,26 @@ internal partial class ReplicationBarrier
             ReuseCore();
     }
 
-    private ref MemberResult GetResultSlot(int index)
+    private ref MemberResult this[int index]
     {
-        Debug.Assert((uint)index < (uint)ClusterSize);
-
-        Span<MemberResult> results;
-        if (index < InlineBufferSize)
+        get
         {
-            results = inlineResults;
-        }
-        else
-        {
-            index -= InlineBufferSize;
-            results = extraResults;
-        }
+            Debug.Assert((uint)index < (uint)ClusterSize);
 
-        return ref results[index];
+            Span<MemberResult> results;
+            if (index < InlineBufferSize)
+            {
+                results = inlineResults;
+            }
+            else
+            {
+                index -= InlineBufferSize;
+                results = extraResults;
+            }
+
+            return ref results[index];
+        }
     }
-
-    public ref readonly MemberResult this[int index] => ref GetResultSlot(index);
 
     private enum Status : byte
     {

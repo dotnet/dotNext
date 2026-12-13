@@ -123,16 +123,26 @@ public class ReplicationBarrierTests : Test
         False(result.HasConsensus);
     }
 
-    [Fact]
-    public static async Task EarlyNoConsensusFor2()
+    [Theory]
+    [InlineData(2)]
+    [InlineData(4)]
+    [InlineData(6)]
+    public static async Task EarlyNoConsensusForEvenCluster(int clusterSize)
     {
         var barrier = new ReplicationBarrier();
-        var task = barrier.WaitAsync(clusterSize: 2, 0L).AsTask();
-        True(barrier.SetResult(MemberResult.Unavailable));
+        var task = barrier.WaitAsync(clusterSize, 0L).AsTask();
+        for (var i = 0; i < clusterSize / 2; i++)
+        {
+            False(barrier.IsCompleted);
+            True(barrier.SetResult(MemberResult.Unavailable));
+        }
+
         True(barrier.IsCompleted);
 
         var result = await task.WaitAsync(TestToken);
         False(result.HasConsensus);
+        Equal(clusterSize / 2, result.Quorum);
+        Equal(MemberResult.Touched, barrier.Merge(result));
     }
 
     [Fact]
@@ -249,5 +259,42 @@ public class ReplicationBarrierTests : Test
         var result = await task.WaitAsync(TestToken);
         False(result.HasConsensus);
         Equal(MemberResult.Touched, barrier.Merge(result));
+    }
+
+    [Fact]
+    public static async Task MergeSingleMember()
+    {
+        var barrier = new ReplicationBarrier();
+
+        // Unavailable
+        var task = barrier.WaitAsync(clusterSize: 1, 0L).AsTask();
+        True(barrier.SetResult(MemberResult.Unavailable));
+        var result = await task.WaitAsync(TestToken);
+        False(result.HasConsensus);
+        Equal(MemberResult.Touched, barrier.Merge(result));
+        barrier.Reuse();
+
+        // Touched
+        task = barrier.WaitAsync(clusterSize: 1, 0L).AsTask();
+        True(barrier.SetResult(MemberResult.Touched));
+        result = await task.WaitAsync(TestToken);
+        True(result.HasConsensus);
+        Equal(MemberResult.Touched, barrier.Merge(result));
+        barrier.Reuse();
+
+        // Higher term
+        task = barrier.WaitAsync(clusterSize: 1, 0L).AsTask();
+        True(barrier.SetResult(MemberResult.HigherTermDetected(10L)));
+        result = await task.WaitAsync(TestToken);
+        False(result.HasConsensus);
+        Equal(10L, barrier.Merge(result).Term);
+        barrier.Reuse();
+
+        // Canceled
+        task = barrier.WaitAsync(clusterSize: 1, 0L).AsTask();
+        True(barrier.SetResult(MemberResult.Canceled));
+        result = await task.WaitAsync(TestToken);
+        False(result.HasConsensus);
+        True(barrier.Merge(result).IsCanceled);
     }
 }
