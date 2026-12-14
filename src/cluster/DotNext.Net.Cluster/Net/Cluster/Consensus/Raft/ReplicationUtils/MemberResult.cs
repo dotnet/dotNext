@@ -34,8 +34,6 @@ internal readonly record struct MemberResult
         return new(index, Kind.Replicated);
     }
 
-    public static MemberResult Touched => Replicated(index: 0L);
-
     public static MemberResult Unavailable => default;
 
     internal bool Apply(ref ReplicationState state)

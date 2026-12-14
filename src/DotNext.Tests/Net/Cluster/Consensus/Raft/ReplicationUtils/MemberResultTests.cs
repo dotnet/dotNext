@@ -35,16 +35,6 @@ public sealed class MemberResultTests : Test
     }
 
     [Fact]
-    public static void TouchedResult()
-    {
-        var result = MemberResult.Touched;
-        Null(result.Term);
-        Equal(0L, result.ReplicatedIndex);
-        False(result.IsCanceled);
-        Equal(result, MemberResult.Replicated(0L));
-    }
-
-    [Fact]
     public static void UnavailableResult()
     {
         var result = MemberResult.Unavailable;
