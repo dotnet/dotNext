@@ -7,7 +7,6 @@ namespace DotNext.Net.Cluster.Consensus.Raft;
 using IO.Log;
 using Membership;
 using Threading;
-using BoxedClusterMemberId = Runtime.BoxedValue<ClusterMemberId>;
 
 /// <summary>
 /// Represents lightweight Raft node state that is suitable for distributed consensus only.
@@ -34,7 +33,7 @@ public sealed class ConsensusOnlyState : Disposable, IPersistentState
             this.snapshotTerm = snapshotTerm;
         }
 
-        public EmptyLogEntry this[long index]
+        private EmptyLogEntry this[long index]
         {
             get
             {
@@ -85,8 +84,7 @@ public sealed class ConsensusOnlyState : Disposable, IPersistentState
     private readonly AsyncTrigger commitEvent = new();
     private long term, commitIndex, snapshotTerm, lastTerm, index;
 
-    // boxed ClusterMemberId or null if there is no last vote stored
-    private volatile BoxedClusterMemberId? lastVote;
+    private Atomic<Optional<ClusterMemberId>> lastVote;
     private volatile long[] log = [];    // log of uncommitted entries
 
     /// <inheritdoc cref="IPersistentState.Term"/>
@@ -287,7 +285,7 @@ public sealed class ConsensusOnlyState : Disposable, IPersistentState
     /// <inheritdoc/>
     ValueTask<long> IPersistentState.IncrementTermAsync(ClusterMemberId member, CancellationToken token)
     {
-        lastVote = BoxedClusterMemberId.Box(member);
+        lastVote.Value = member;
         return token.IsCancellationRequested
             ? ValueTask.FromCanceled<long>(token)
             : ValueTask.FromResult(Interlocked.Increment(ref term));
@@ -298,7 +296,7 @@ public sealed class ConsensusOnlyState : Disposable, IPersistentState
         => token.IsCancellationRequested ? Task.FromCanceled(token) : Task.CompletedTask;
 
     /// <inheritdoc/>
-    bool IPersistentState.IsVotedFor(in ClusterMemberId id) => IPersistentState.IsVotedFor(lastVote, in id);
+    bool IPersistentState.IsVotedFor(in ClusterMemberId id) => lastVote.IsVotedFor(in id);
 
     private ValueTask<TResult> ReadCoreAsync<TResult>(ILogEntryConsumer<IRaftLogEntry, TResult> reader, long startIndex, long endIndex, CancellationToken token)
     {
@@ -366,7 +364,7 @@ public sealed class ConsensusOnlyState : Disposable, IPersistentState
     {
         Term = value;
         if (resetLastVote)
-            lastVote = null;
+            lastVote.Clear();
 
         return token.IsCancellationRequested ? ValueTask.FromCanceled(token) : ValueTask.CompletedTask;
     }
@@ -374,7 +372,7 @@ public sealed class ConsensusOnlyState : Disposable, IPersistentState
     /// <inheritdoc/>
     ValueTask IPersistentState.UpdateVotedForAsync(ClusterMemberId id, CancellationToken token)
     {
-        lastVote = BoxedClusterMemberId.Box(id);
+        lastVote.Value = id;
         return token.IsCancellationRequested ? ValueTask.FromCanceled(token) : ValueTask.CompletedTask;
     }
     

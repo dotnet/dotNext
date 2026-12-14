@@ -8,14 +8,13 @@ namespace DotNext.Net.Cluster.Consensus.Raft.StateMachine;
 
 using IO;
 using Threading;
-using BoxedClusterMemberId = Runtime.BoxedValue<ClusterMemberId>;
 
 partial class WriteAheadLog
 {
     [SuppressMessage("Usage", "CA2213", Justification = "False positive")]
     private readonly AsyncExclusiveLock stateLock;
     private NodeState state;
-    
+
     [StructLayout(LayoutKind.Auto)]
     private struct NodeState : IDisposable
     {
@@ -25,10 +24,10 @@ partial class WriteAheadLog
         private const int LastVoteOffset = LastVotePresenceOffset + sizeof(byte);
         private static readonly int TermOffset = LastVoteOffset + ClusterMemberId.Size;
         private static readonly int Size = TermOffset + sizeof(long);
-        
+
         private readonly SafeFileHandle handle;
         private readonly byte[] buffer;
-        private volatile BoxedClusterMemberId? votedFor;
+        private Atomic<Optional<ClusterMemberId>> votedFor;
         private long term; // volatile
 
         public NodeState(DirectoryInfo location)
@@ -63,26 +62,26 @@ partial class WriteAheadLog
             }
 
             if (Unsafe.BitCast<byte, bool>(buffer[LastVotePresenceOffset]))
-                votedFor = BoxedClusterMemberId.Box(new ClusterMemberId(buffer.AsSpan(LastVoteOffset)));
+                votedFor.Value = new ClusterMemberId(buffer.AsSpan(LastVoteOffset));
             term = ReadInt64LittleEndian(buffer.AsSpan(TermOffset));
         }
 
         public readonly long Term => Volatile.Read(in term);
-        
-        public readonly bool IsVotedFor(in ClusterMemberId expected) => IPersistentState.IsVotedFor(votedFor, expected);
-        
+
+        public readonly bool IsVotedFor(in ClusterMemberId expected) => votedFor.IsVotedFor(in expected);
+
         public void UpdateTerm(long value, bool resetLastVote)
         {
             WriteInt64LittleEndian(buffer.AsSpan(TermOffset), value);
             if (resetLastVote)
             {
-                votedFor = null;
+                votedFor.Clear();
                 buffer[LastVotePresenceOffset] = Unsafe.BitCast<bool, byte>(false);
             }
 
             Volatile.Write(ref term, value);
         }
-        
+
         public long IncrementTerm(ClusterMemberId id)
         {
             var result = Interlocked.Increment(ref term);
@@ -90,10 +89,10 @@ partial class WriteAheadLog
             UpdateVotedFor(id);
             return result;
         }
-        
+
         public void UpdateVotedFor(ClusterMemberId id)
         {
-            votedFor = BoxedClusterMemberId.Box(id);
+            votedFor.Value = id;
             buffer[LastVotePresenceOffset] = Unsafe.BitCast<bool, byte>(true);
             id.Format(buffer.AsSpan(LastVoteOffset));
         }
