@@ -6,69 +6,65 @@ namespace DotNext.Net.Cluster.Consensus.Raft.ReplicationUtils;
 [StructLayout(LayoutKind.Auto)]
 internal readonly record struct MemberResult
 {
-    // 0 - touched
-    // > 0 - replicated with the current term
-    // long.MinValue - canceled
     private readonly long indexOrTerm;
+    private readonly Kind kind;
 
-    private MemberResult(long indexOrTerm) => this.indexOrTerm = indexOrTerm;
-
-    public long? Term
+    private MemberResult(long indexOrTerm, Kind kind)
     {
-        get
-        {
-            var term = indexOrTerm & long.MaxValue;
-            return indexOrTerm == term || term is 0L ? null : term;
-        }
+        this.indexOrTerm = indexOrTerm;
+        this.kind = kind;
     }
 
-    public long ReplicatedIndex => indexOrTerm > 0L ? indexOrTerm : 0L;
+    public int OpaqueValue { get; init; }
 
-    public bool IsCanceled => indexOrTerm is long.MinValue;
+    public long? Term => kind is Kind.HigherTerm ? indexOrTerm : null;
 
-    public static MemberResult Canceled => new(long.MinValue);
+    public long? ReplicatedIndex => kind is Kind.Replicated ? indexOrTerm : null;
 
-    public static MemberResult HigherTermDetected(long term)
-    {
-        Debug.Assert(term > 0L);
+    public bool IsCanceled => kind is Kind.Canceled;
 
-        return new(term | long.MinValue);
-    }
+    public static MemberResult Canceled => new(0L, Kind.Canceled);
+
+    public static MemberResult HigherTermDetected(long term) => new(term, Kind.HigherTerm);
 
     public static MemberResult Replicated(long index)
     {
         Debug.Assert(index >= 0L);
 
-        return new(index);
+        return new(index, Kind.Replicated);
     }
 
-    public static MemberResult Touched => default;
+    public static MemberResult Touched => Replicated(index: 0L);
 
-    public static MemberResult? Unavailable => null;
+    public static MemberResult Unavailable => default;
 
     internal bool Apply(ref ReplicationState state)
     {
-        // canceled
-        if (indexOrTerm is long.MinValue)
+        if (kind is Kind.Unavailable)
+        {
+            state.Unavailable();
+        }
+        else if (kind is not Kind.Replicated)
+        {
             return false;
-            
-        var term = indexOrTerm & long.MaxValue;
-            
-        // touched
-        if (term is 0L)
+        }
+        else if (indexOrTerm is 0L)
         {
             state.OnReplicated();
         }
-        else if (indexOrTerm == term)
+        else
         {
             state.OnCommitted();
         }
-        else
-        {
-            // higher term detected
-            return false;
-        }
 
         return true;
+    }
+
+    private enum Kind : byte
+    {
+        Unavailable = 0,
+        Replicated,
+        HigherTerm,
+        Canceled,
     }
 }

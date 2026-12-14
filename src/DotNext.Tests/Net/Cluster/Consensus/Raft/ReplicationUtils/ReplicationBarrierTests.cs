@@ -19,7 +19,7 @@ public class ReplicationBarrierTests : Test
         True(barrier.SetResult(MemberResult.Touched));
         True(barrier.IsCompleted);
 
-        Equal(new(7, true, MemberResult.Touched), await task.WaitAsync(TestToken));
+        Equal(new(MemberResult.Touched, 7), await task.WaitAsync(TestToken));
     }
 
     [Fact]
@@ -36,7 +36,7 @@ public class ReplicationBarrierTests : Test
 
         False(barrier.SetResult(MemberResult.Touched));
 
-        Equal(new(4, true, MemberResult.Touched), await task.WaitAsync(TestToken));
+        Equal(new(MemberResult.Touched, 4), await task.WaitAsync(TestToken));
     }
 
     [Fact]
@@ -52,7 +52,7 @@ public class ReplicationBarrierTests : Test
         False(barrier.SetResult(MemberResult.Unavailable));
         True(barrier.IsCompleted);
 
-        Equal(new(4, false, MemberResult.Touched), await task.WaitAsync(TestToken));
+        Equal(new(MemberResult.Unavailable, 4), await task.WaitAsync(TestToken));
     }
 
     [Theory]

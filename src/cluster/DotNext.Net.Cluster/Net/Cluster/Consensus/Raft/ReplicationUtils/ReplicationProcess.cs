@@ -113,7 +113,7 @@ internal sealed class ReplicationProcess<TMember> : ReplicationProcess, ILogEntr
         // even in case of cancellation
         while (await reader.WaitToReadAsync(CancellationToken.None).ConfigureAwait(false))
         {
-            for (MemberResult? result; reader.TryRead(out var barrier); SetResult(barrier, in result))
+            for (MemberResult result; reader.TryRead(out var barrier); SetResult(barrier, in result))
             {
                 replicationIndex = member.State.PrecedingIndex;
                 try
@@ -160,7 +160,7 @@ internal sealed class ReplicationProcess<TMember> : ReplicationProcess, ILogEntr
             .ReadAsync(this, startIndex, endIndex, token);
     }
 
-    private void SetResult(ReplicationBarrier barrier, in MemberResult? result)
+    private void SetResult(ReplicationBarrier barrier, in MemberResult result)
     {
         if (!barrier.SetResult(in result))
             LateResponsesMeter.Add(1, measurementTags);
@@ -180,7 +180,7 @@ internal sealed class ReplicationProcess<TMember> : ReplicationProcess, ILogEntr
         }
     }
 
-    private MemberResult? ConvertToResult(in Result<ReplicationStatus> result)
+    private MemberResult ConvertToResult(in Result<ReplicationStatus> result)
     {
         var status = result.Value;
         switch (status.Result)
