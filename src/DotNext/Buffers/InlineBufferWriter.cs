@@ -45,25 +45,27 @@ internal struct InlineBufferWriter<T>(MemoryAllocator<T>? allocator) : IGrowable
     {
         using var enumerator = enumerable.GetEnumerator();
         if (sizeHint > 0)
+            Copy(enumerator, GetSpan(sizeHint), ref position);
+
+        while (enumerator.MoveNext())
         {
-            var freeBuf = GetSpan(sizeHint);
+            Add() = enumerator.Current;
+        }
+
+        static void Copy(IEnumerator<T> source, Span<T> destination, ref int position)
+        {
             var count = 0;
             try
             {
-                for (; (uint)count < (uint)freeBuf.Length && enumerator.MoveNext(); count++)
+                while ((uint)count < (uint)destination.Length && source.MoveNext())
                 {
-                    freeBuf[count] = enumerator.Current;
+                    destination[count++] = source.Current;
                 }
             }
             finally
             {
                 position += count;
             }
-        }
-
-        while (enumerator.MoveNext())
-        {
-            Add() = enumerator.Current;
         }
     }
 

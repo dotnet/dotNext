@@ -68,7 +68,6 @@ public static partial class Collection
                 else
                 {
                     owner.Dispose();
-                    owner = default;
                 }
             }
 
