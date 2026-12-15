@@ -14,6 +14,10 @@ internal struct InlineBufferWriter<T>(MemoryAllocator<T>? allocator) : IGrowable
     private MemoryOwner<T>.Ownership buffer;
     private int position;
 
+    public InlineBufferWriter(in MemoryOwner<T> buffer, MemoryAllocator<T>? allocator)
+        : this(allocator)
+        => this.buffer = buffer.TakeOwnership();
+
     readonly long IGrowableBuffer<T>.WrittenCount => position;
 
     public int Capacity
@@ -29,6 +33,39 @@ internal struct InlineBufferWriter<T>(MemoryAllocator<T>? allocator) : IGrowable
 
     public void Write(ReadOnlySpan<T> input)
         => Memory.Write<T, Ref>(new(ref this), input);
+
+    private ref T Add()
+    {
+        ref T result = ref MemoryMarshal.GetReference(GetSpan(1));
+        position += 1;
+        return ref result;
+    }
+
+    public void AddAll(IEnumerable<T> enumerable, int sizeHint)
+    {
+        using var enumerator = enumerable.GetEnumerator();
+        if (sizeHint > 0)
+        {
+            var freeBuf = GetSpan(sizeHint);
+            var count = 0;
+            try
+            {
+                for (; (uint)count < (uint)freeBuf.Length && enumerator.MoveNext(); count++)
+                {
+                    freeBuf[count] = enumerator.Current;
+                }
+            }
+            finally
+            {
+                position += count;
+            }
+        }
+
+        while (enumerator.MoveNext())
+        {
+            Add() = enumerator.Current;
+        }
+    }
 
     readonly void IGrowableBuffer<T>.CopyTo<TConsumer>(TConsumer consumer)
         => consumer.Invoke(WrittenMemory.Span);
