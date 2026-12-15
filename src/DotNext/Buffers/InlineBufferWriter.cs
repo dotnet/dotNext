@@ -106,7 +106,7 @@ internal struct InlineBufferWriter<T>(MemoryAllocator<T>? allocator) : IGrowable
     public Memory<T> GetMemory(int sizeHint) => GetBuffer(sizeHint).Memory.Slice(position);
 
     public Span<T> GetSpan(int sizeHint) => GetBuffer(sizeHint).Span.Slice(position);
-    
+
     [UnscopedRef]
     private ref readonly MemoryOwner<T>.Ownership GetBuffer(int sizeHint)
     {
@@ -114,10 +114,10 @@ internal struct InlineBufferWriter<T>(MemoryAllocator<T>? allocator) : IGrowable
 
         if (IGrowableBuffer<T>.GetBufferSize(sizeHint, buffer.Length, position, out sizeHint))
             buffer.Reallocate(position, sizeHint, allocator);
-        
+
         return ref buffer;
     }
-    
+
     public MemoryOwner<T> DetachBuffer()
     {
         MemoryOwner<T> result;
