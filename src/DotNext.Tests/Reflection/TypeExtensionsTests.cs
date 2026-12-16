@@ -98,10 +98,13 @@ public sealed class TypeExtensionsTests : Test
     public static void DynamicCast()
     {
         Equal(43, typeof(int).Cast(43));
+        Equal(43, typeof(int?).Cast(43));
+        Null(typeof(int?).Cast(null));
         Null(typeof(string).Cast(null));
         Equal("abc", typeof(string).Cast("abc"));
         Throws<InvalidCastException>(() => typeof(int).Cast(null));
         Throws<InvalidCastException>(() => typeof(int).Cast("abc"));
+        Throws<InvalidCastException>(() => typeof(int?).Cast("abc"));
     }
 
     [Fact]
