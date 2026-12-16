@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Numerics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
@@ -29,45 +30,32 @@ public static partial class AdvancedHelpers
         ref var start = ref Unsafe.AsRef(in address);
 
         // The first and last blocks may overlap without affecting the OR.
-        if (length <= 16)
+        return length switch
         {
-            return length switch
-            {
-                0 => true,
-                1 => start is 0,
-                2 => Unsafe.ReadUnaligned<ushort>(in start) is 0,
-                3 => (Unsafe.ReadUnaligned<ushort>(in start) | Unsafe.Add(ref start, 2)) is 0,
-                4 => Unsafe.ReadUnaligned<uint>(in start) is 0U,
-                < 8 => (Unsafe.ReadUnaligned<uint>(in start) | Read<uint>(ref start, length - 4)) is 0U,
-                8 => Unsafe.ReadUnaligned<ulong>(in start) is 0UL,
-                _ => (Unsafe.ReadUnaligned<ulong>(in start) | Read<ulong>(ref start, length - 8)) is 0UL,
-            };
-        }
+            0 => true,
+            sizeof(byte) => start is 0,
+            sizeof(ushort) => Unsafe.ReadUnaligned<ushort>(in start) is 0,
+            sizeof(ushort) + sizeof(byte) => (Unsafe.ReadUnaligned<ushort>(in start) | Unsafe.Add(ref start, 2)) is 0,
+            sizeof(uint) => Unsafe.ReadUnaligned<uint>(in start) is 0U,
+            5 or 6 or 7 => (Unsafe.ReadUnaligned<uint>(in start) | Read<uint>(ref start, length - 4)) is 0U,
+            sizeof(ulong) => Unsafe.ReadUnaligned<ulong>(in start) is 0UL,
+            <= sizeof(ulong) * 2 => (Unsafe.ReadUnaligned<ulong>(in start) | Read<ulong>(ref start, length - 8)) is 0UL,
+            <= 32 when Vector128.IsHardwareAccelerated
+                => (Vector128.LoadUnsafe(in start) | Vector128.LoadUnsafe(in start, length - 16)) == Vector128<byte>.Zero,
+            > 32 and <= 64 when Vector256.IsHardwareAccelerated
+                => (Vector256.LoadUnsafe(in start) | Vector256.LoadUnsafe(in start, length - 32)) == Vector256<byte>.Zero,
+            _ => Vector.IsHardwareAccelerated && length >= (nuint)(2 * Vector<byte>.Count)
+                ? Vectorized(in start, length)
+                : SoftwareFallback(ref start, length)
+        };
 
-        if (Vector128.IsHardwareAccelerated && length <= 32)
+        static bool Vectorized(ref readonly byte start, nuint length)
         {
-            var first = Vector128.LoadUnsafe(in start);
-            var last = Vector128.LoadUnsafe(in start, length - 16);
-            return (first | last) == Vector128<byte>.Zero;
-        }
+            Debug.Assert(length >= (nuint)(2 * Vector<byte>.Count));
 
-        if (Vector256.IsHardwareAccelerated && length is > 32 and <= 64)
-        {
-            var first = Vector256.LoadUnsafe(in start);
-            var last = Vector256.LoadUnsafe(in start, length - 32);
-            return (first | last) == Vector256<byte>.Zero;
-        }
-
-        return IsZeroBlock(ref start, length);
-    }
-
-    private static unsafe bool IsZeroBlock(ref byte start, nuint length)
-    {
-        if (Vector.IsHardwareAccelerated && length >= (nuint)(2 * Vector<byte>.Count))
-        {
-            var width = (nuint)Vector<byte>.Count;
+            nuint width = (uint)Vector<byte>.Count;
             var last = length - 2 * width;
-            for (nuint offset = 0; offset < last; offset += 2 * width)
+            for (nuint offset = 0U; offset < last; offset += 2 * width)
             {
                 var first = Vector.LoadUnsafe(in start, offset);
                 var second = Vector.LoadUnsafe(in start, offset + width);
@@ -79,42 +67,47 @@ public static partial class AdvancedHelpers
             return tail == Vector<byte>.Zero;
         }
 
-        nuint wordSize = (uint)sizeof(nuint);
-        if (length <= 4 * wordSize)
+        static bool SoftwareFallback(ref byte start, nuint length)
         {
-            var first = Read<nuint>(ref start, 0) | Read<nuint>(ref start, wordSize);
-            var last = Read<nuint>(ref start, length - wordSize);
-            if (length > 3 * wordSize)
-                last |= Read<nuint>(ref start, length - 2 * wordSize);
+            nuint wordSize = (uint)nuint.Size;
+            if (length <= 4 * wordSize)
+            {
+                var first = Read<nuint>(ref start, 0) | Read<nuint>(ref start, wordSize);
+                var last = Read<nuint>(ref start, length - wordSize);
+                if (length > 3 * wordSize)
+                    last |= Read<nuint>(ref start, length - 2 * wordSize);
 
-            return (first | last) is 0;
+                return (first | last) is 0;
+            }
+
+            var blockSize = 4U * wordSize;
+            while (length > 2 * blockSize)
+            {
+                if (OrFourWords(ref start) is not 0)
+                    return false;
+
+                start = ref Unsafe.Add(ref start, blockSize);
+                length -= blockSize;
+            }
+
+            ref var end = ref Unsafe.Add(ref start, length - blockSize);
+            return (OrFourWords(ref start) | OrFourWords(ref end)) is 0;
         }
 
-        var blockSize = 4 * wordSize;
-        while (length > 2 * blockSize)
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        static nuint OrFourWords(ref byte start)
         {
-            if (OrFourWords(ref start) != 0)
-                return false;
-
-            start = ref Unsafe.Add(ref start, blockSize);
-            length -= blockSize;
+            var size = (uint)nuint.Size;
+            return Unsafe.ReadUnaligned<nuint>(in start)
+                   | Read<nuint>(ref start, size)
+                   | Read<nuint>(ref start, 2 * size)
+                   | Read<nuint>(ref start, 3 * size);
         }
 
-        ref var end = ref Unsafe.Add(ref start, length - blockSize);
-        return (OrFourWords(ref start) | OrFourWords(ref end)) is 0;
-    }
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static T Read<T>(ref byte start, nuint offset)
-        where T : unmanaged
-        => Unsafe.ReadUnaligned<T>(in Unsafe.Add(ref start, offset));
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static unsafe nuint OrFourWords(ref byte start)
-    {
-        nuint size = (uint)sizeof(nuint);
-        return Read<nuint>(ref start, 0) | Read<nuint>(ref start, size)
-            | Read<nuint>(ref start, 2 * size) | Read<nuint>(ref start, 3 * size);
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        static T Read<T>(ref byte start, nuint offset)
+            where T : unmanaged, IBinaryInteger<T>
+            => Unsafe.ReadUnaligned<T>(in Unsafe.Add(ref start, offset));
     }
 
     internal static int CompareUnaligned(ref readonly byte first, ref readonly byte second, nuint length)
