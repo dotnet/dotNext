@@ -62,18 +62,18 @@ internal partial class ReplicationBarrier
     /// <see langword="true"/> if a response is a contribution to the quorum;
     /// <see langword="false"/> if the response is discarded.
     /// </returns>
-    public bool SetResult(in MemberResult? result)
+    public bool SetResult(in MemberResult result)
     {
         bool consensusReached;
         int writtenCount;
         lock (syncRoot)
         {
-            GetResultSlot(writePos++) = result ?? MemberResult.Touched;
+            this[writePos++] = result;
 
             switch (status)
             {
                 case Status.Active:
-                    if (!result.Analyze(ref counters))
+                    if (!result.Apply(ref counters))
                     {
                         consensusReached = false;
                     }
@@ -93,7 +93,7 @@ internal partial class ReplicationBarrier
             }
         }
 
-        completion.SetResult(new(writtenCount, consensusReached));
+        SetResult(writtenCount, consensusReached);
         return true;
 
         reused:
@@ -149,42 +149,31 @@ internal partial class ReplicationBarrier
             ReuseCore();
     }
 
-    private ref MemberResult GetResultSlot(int index)
+    private ref MemberResult this[int index]
     {
-        Debug.Assert((uint)index < (uint)ClusterSize);
-
-        Span<MemberResult> results;
-        if (index < InlineBufferSize)
+        get
         {
-            results = inlineResults;
-        }
-        else
-        {
-            index -= InlineBufferSize;
-            results = extraResults;
-        }
+            Debug.Assert((uint)index < (uint)ClusterSize);
 
-        return ref results[index];
+            Span<MemberResult> results;
+            if (index < InlineBufferSize)
+            {
+                results = inlineResults;
+            }
+            else
+            {
+                index -= InlineBufferSize;
+                results = extraResults;
+            }
+
+            return ref results[index];
+        }
     }
-
-    public ref readonly MemberResult this[int index] => ref GetResultSlot(index);
 
     private enum Status : byte
     {
         Active = 0,
         Completed = 1,
         CompletedAndConsumed = 2,
-    }
-}
-
-file static class MemberResultExtensions
-{
-    public static bool Analyze(this in MemberResult? result, ref ReplicationState state)
-    {
-        if (result.HasValue)
-            return Nullable.GetValueRefOrDefaultRef(in result).Apply(ref state);
-
-        state.Unavailable();
-        return true;
     }
 }

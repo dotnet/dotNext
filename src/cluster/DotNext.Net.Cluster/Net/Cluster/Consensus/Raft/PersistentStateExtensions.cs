@@ -4,6 +4,7 @@ using Buffers.Binary;
 using IO.Log;
 using Patterns;
 using Text.Json;
+using Threading;
 
 /// <summary>
 /// Provides various extension methods for <see cref="IPersistentState"/> interface.
@@ -24,6 +25,12 @@ public static class PersistentStateExtensions
 
     internal static async ValueTask<bool> ContainsAsync(this IAuditTrail<IRaftLogEntry> auditTrail, long index, long term, CancellationToken token)
         => index <= auditTrail.LastEntryIndex && term == await auditTrail.GetTermAsync(index, token).ConfigureAwait(false);
+
+    internal static bool IsVotedFor(this ref readonly Atomic<Optional<ClusterMemberId>> lastVote, in ClusterMemberId expected)
+    {
+        var actual = lastVote.Value;
+        return actual.IsUndefined || expected.Equals(actual.ValueOrDefault);
+    }
 
     /// <summary>
     /// Appends a block of bytes to the log tail.

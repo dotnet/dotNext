@@ -108,6 +108,58 @@ public sealed class LeaseTests : Test
     }
 
     [Fact]
+    public static async Task ReleaseSpecificVersion()
+    {
+        using var provider = new TestLeaseProvider(DefaultTimeout);
+        var owner = Guid.NewGuid();
+
+        var version = NotNull(await provider.TryAcquireAsync(owner, TestToken)).State.Version;
+        Null(await provider.ReleaseAsync(owner, version + 1L, TestToken));
+        Equal(version + 1L, await provider.ReleaseAsync(owner, version, TestToken));
+
+        // the repeated request cannot release the lease acquired again by the same owner
+        var reacquired = NotNull(await provider.TryAcquireAsync(owner, TestToken)).State.Version;
+        Null(await provider.ReleaseAsync(owner, version, TestToken));
+        Equal(owner, provider.Storage.State.OwnerId);
+        Equal(reacquired + 1L, await provider.ReleaseAsync(owner, reacquired, TestToken));
+
+        // the version doesn't relax the ownership check
+        version = NotNull(await provider.TryAcquireAsync(owner, TestToken)).State.Version;
+        Null(await provider.ReleaseAsync(Guid.NewGuid(), version, TestToken));
+        await ThrowsAsync<ArgumentException>(provider.ReleaseAsync(Guid.Empty, version, TestToken).AsTask);
+    }
+
+    [Fact]
+    public static async Task ReleaseSpecificVersionWithMetadata()
+    {
+        using var provider = new TestLeaseProvider(DefaultTimeout);
+        var owner = Guid.NewGuid();
+
+        var version = NotNull(await provider.TryAcquireAsync(owner, TestToken)).State.Version;
+        Null(await provider.ReleaseAsync(owner, version - 1L, 42, Update, TestToken));
+        NotEqual(42, provider.Storage.State.Metadata);
+        NotNull(await provider.ReleaseAsync(owner, version, 42, Update, TestToken));
+        Equal(42, provider.Storage.State.Metadata);
+
+        static ValueTask<int> Update(int arg, int metadata, CancellationToken token) => ValueTask.FromResult(arg);
+    }
+
+    [Fact]
+    public static async Task KeyedReleaseSpecificVersion()
+    {
+        using var provider = new TestKeyedLeaseProvider(DefaultTimeout);
+        var owner = Guid.NewGuid();
+
+        var version = NotNull(await provider.TryAcquireAsync("a", owner, TestToken)).State.Version;
+        NotNull(await provider.ReleaseAsync("a", owner, version, TestToken));
+
+        NotNull(await provider.TryAcquireAsync("a", owner, TestToken));
+        Null(await provider.ReleaseAsync("a", owner, version, TestToken));
+        NotNull(await provider.TryRenewAsync("a", owner, reacquire: false, TestToken));
+        await ThrowsAsync<ArgumentNullException>(provider.ReleaseAsync(null, owner, version, TestToken).AsTask);
+    }
+
+    [Fact]
     public static async Task VersionContinuesFromStorageSequence()
     {
         using var provider = new TestLeaseProvider(DefaultTimeout);
@@ -1026,7 +1078,7 @@ file sealed class TestLeaseConsumer(TestLeaseProvider provider, TimeProvider tim
     }
 
     protected override ValueTask<long?> ReleaseCoreAsync(CancellationToken token)
-        => provider.ReleaseAsync(owner, token);
+        => provider.ReleaseAsync(owner, Version, token);
 
     protected override ValueTask DisposeAsyncCore()
     {

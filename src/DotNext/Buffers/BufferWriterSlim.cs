@@ -612,7 +612,7 @@ public ref partial struct BufferWriterSlim<T> : IGrowableBuffer<T>
         }
         else
         {
-            WriteSlow(collection);
+            WriteSlow(collection, buffer.Slice(position));
         }
     }
 
@@ -632,15 +632,17 @@ public ref partial struct BufferWriterSlim<T> : IGrowableBuffer<T>
     public void operator += (IEnumerable<T> collection) => AddAll(collection);
 
     private void WriteSlow(IEnumerable<T> collection)
+        => WriteSlow(collection, collection.TryGetNonEnumeratedCount(out var count) && count > 0 ? InternalGetSpan(count) : Span<T>.Empty);
+
+    private void WriteSlow(IEnumerable<T> collection, scoped Span<T> freeBuf)
     {
         using var enumerator = collection.GetEnumerator();
-        if (collection.TryGetNonEnumeratedCount(out var count) && count > 0)
+        if (!freeBuf.IsEmpty)
         {
-            var freeBuf = InternalGetSpan(count);
-            count = 0;
+            var count = 0;
             try
             {
-                for (; count < freeBuf.Length && enumerator.MoveNext(); count++)
+                for (; (uint)count < (uint)freeBuf.Length && enumerator.MoveNext(); count++)
                 {
                     freeBuf[count] = enumerator.Current;
                 }

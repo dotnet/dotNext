@@ -35,17 +35,10 @@ partial class AdvancedHelpers
         /// <typeparam name="T">The type of the value to check.</typeparam>
         /// <param name="value">Value to check.</param>
         /// <returns><see langword="true"/>, if value is default value; otherwise, <see langword="false"/>.</returns>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static bool IsDefault<T>(in T value)
             where T : allows ref struct
-            => Unsafe.SizeOf<T>() switch
-            {
-                0 => true,
-                sizeof(byte) => Unsafe.InToRef<T, byte>(in value) is 0,
-                sizeof(ushort) => Unsafe.ReadUnaligned<ushort>(in InToRef<T, byte>(in value)) is 0,
-                sizeof(uint) => Unsafe.ReadUnaligned<uint>(in InToRef<T, byte>(in value)) is 0U,
-                sizeof(ulong) => Unsafe.ReadUnaligned<ulong>(in InToRef<T, byte>(in value)) is 0UL,
-                _ => IsZero(in Unsafe.InToRef<T, byte>(in value), (nuint)Unsafe.SizeOf<T>()),
-            };
+            => IsZero(in Unsafe.InToRef<T, byte>(in value), (nuint)Unsafe.SizeOf<T>());
         
         /// <summary>
         /// Copies one value into another.

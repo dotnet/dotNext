@@ -1,4 +1,3 @@
-using System.Buffers;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using Debug = System.Diagnostics.Debug;
@@ -30,32 +29,65 @@ public static partial class Collection
             T[] array => array.Copy(allocator),
             string str => Unsafe.BitCast<MemoryOwner<char>, MemoryOwner<T>>(str.AsSpan().Copy(Unsafe.As<MemoryAllocator<char>>(allocator))),
             ArraySegment<T> segment => segment.AsSpan().Copy(allocator),
-            ICollection<T> collection => collection.Count is 0 ? default : allocator.IsNullOrDefault ? CopyCollection(collection) : CopySlow(collection, collection.Count, allocator),
-            IReadOnlyCollection<T> collection => collection.Count is 0 ? default : CopySlow(enumerable, collection.Count, allocator),
-            _ => CopySlow(enumerable, sizeHint, allocator),
+            ICollection<T> collection => CopyCollection(collection, allocator.DefaultIfNull),
+            IReadOnlyCollection<T> collection => collection.Count <= 0 ? default : CopySlow(collection, collection.Count, allocator),
+            _ => CopySlow(enumerable, enumerable.TryGetNonEnumeratedCount(out var count) ? int.Max(0, count) : sizeHint, allocator),
         };
 
         [MethodImpl(MethodImplOptions.NoInlining)]
-        static MemoryOwner<T> CopyCollection(ICollection<T> collection)
+        static MemoryOwner<T> CopyCollection(ICollection<T> collection, MemoryAllocator<T> allocator)
         {
-            Debug.Assert(collection is { Count: > 0 });
+            var count = collection.Count;
+            MemoryOwner<T> owner;
+            if (count <= 0)
+            {
+                owner = default;
+            }
+            else
+            {
+                owner = allocator.AllocateExactly(count);
+                bool copied;
+                try
+                {
+                    copied = collection.TryCopyTo(owner.Memory, out count);
+                }
+                catch
+                {
+                    owner.Dispose();
+                    throw;
+                }
 
-            var array = ArrayPool<T>.Shared.Rent(collection.Count);
-            collection.CopyTo(array, 0);
-            return new(ArrayPool<T>.Shared, array, collection.Count);
+                if (!copied)
+                {
+                    CopyEnumerated(collection, ref owner, allocator);
+                }
+                else if (count > 0)
+                {
+                    owner.Truncate(count);
+                }
+                else
+                {
+                    owner.Dispose();
+                }
+            }
+
+            return owner;
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        static void CopyEnumerated(IEnumerable<T> enumerable, ref MemoryOwner<T> owner, MemoryAllocator<T> allocator)
+        {
+            using var writer = new InlineBufferWriter<T>(in owner, allocator);
+            writer.AddAll(enumerable, writer.Capacity);
+            owner = writer.DetachBuffer();
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
         static MemoryOwner<T> CopySlow(IEnumerable<T> enumerable, int sizeHint, MemoryAllocator<T>? allocator)
         {
-            using var writer = new BufferWriterSlim<T>(
-                enumerable.TryGetNonEnumeratedCount(out var count) ? count : sizeHint,
-                allocator);
-            
-            foreach (var item in enumerable)
-                writer.Add(item);
-
-            return writer.DetachOrCopyBuffer();
+            using var writer = new InlineBufferWriter<T>(allocator) { Capacity = sizeHint };
+            writer.AddAll(enumerable, sizeHint);
+            return writer.DetachBuffer();
         }
     }
 
@@ -73,15 +105,12 @@ public static partial class Collection
     /// <exception cref="ArgumentNullException"><paramref name="enumerable"/> is <see langword="null"/>.</exception>
     public static SpanOwner<T> Copy<T>(this IEnumerable<T> enumerable, Span<T> buffer, bool usePooledMemory = true)
     {
-        var writer = new BufferWriterSlim<T>(buffer, usePooledMemory ? MemoryAllocator<T>.ArrayPool : MemoryAllocator<T>.Array);
-        writer += enumerable;
+        ArgumentNullException.ThrowIfNull(enumerable);
+
+        using var writer = new BufferWriterSlim<T>(buffer, usePooledMemory ? MemoryAllocator<T>.ArrayPool : MemoryAllocator<T>.Array);
+        writer.AddAll(enumerable);
         var detached = writer.TryDetachBuffer(out SpanOwner<T> owner);
         Debug.Assert(detached);
         return owner;
-    }
-
-    extension<T>(MemoryAllocator<T>? allocator)
-    {
-        private bool IsNullOrDefault => allocator is null or { IsDefault: true };
     }
 }

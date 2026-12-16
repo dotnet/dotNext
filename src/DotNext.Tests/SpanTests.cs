@@ -718,6 +718,27 @@ public sealed class SpanTests : Test
     }
 
     [Fact]
+    public static void IsZeroedChecksEveryByte()
+    {
+        var buffer = new byte[259];
+        buffer[0] = 1;
+        for (var length = 0; length <= 257; length++)
+        {
+            var span = buffer.AsSpan(1, length);
+            buffer[length + 1] = 1;
+            True(span.IsZeroed);
+            foreach (ref var b in span)
+            {
+                b = 0x80;
+                False(span.IsZeroed);
+                b = 0;
+            }
+
+            buffer[length + 1] = 0;
+        }
+    }
+
+    [Fact]
     public static void IsMemZero()
     {
         Span<int> span = [10, 20, 30, 40];

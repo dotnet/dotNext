@@ -113,7 +113,7 @@ internal sealed class ReplicationProcess<TMember> : ReplicationProcess, ILogEntr
         // even in case of cancellation
         while (await reader.WaitToReadAsync(CancellationToken.None).ConfigureAwait(false))
         {
-            for (MemberResult? result; reader.TryRead(out var barrier); SetResult(barrier, in result))
+            for (MemberResult result; reader.TryRead(out var barrier); SetResult(barrier, in result))
             {
                 replicationIndex = member.State.PrecedingIndex;
                 try
@@ -160,7 +160,7 @@ internal sealed class ReplicationProcess<TMember> : ReplicationProcess, ILogEntr
             .ReadAsync(this, startIndex, endIndex, token);
     }
 
-    private void SetResult(ReplicationBarrier barrier, in MemberResult? result)
+    private void SetResult(ReplicationBarrier barrier, in MemberResult result)
     {
         if (!barrier.SetResult(in result))
             LateResponsesMeter.Add(1, measurementTags);
@@ -180,29 +180,36 @@ internal sealed class ReplicationProcess<TMember> : ReplicationProcess, ILogEntr
         }
     }
 
-    private MemberResult? ConvertToResult(in Result<ReplicationStatus> result)
+    private MemberResult ConvertToResult(in Result<ReplicationStatus> result)
     {
         var status = result.Value;
+        long index;
         switch (status.Result)
         {
             case HeartbeatResult.ReplicatedWithLeaderTerm:
                 OnReplicated();
-                return MemberResult.Replicated(replicationIndex);
+                index = replicationIndex;
+                break;
             case HeartbeatResult.Replicated:
                 OnReplicated();
-                return MemberResult.Touched;
+                index = 0L;
+                break;
             case HeartbeatResult.Rejected when result.Term > Term:
                 return MemberResult.HigherTermDetected(result.Term);
             case HeartbeatResult.UnsupportedVersion:
                 // Do not decrement NextIndex
                 Logger.UnsupportedVersion(member.EndPoint);
-                return MemberResult.Touched;
+                index = 0L;
+                break;
             default:
                 ref var currentState = ref member.State;
                 Logger.ReplicationFailed(member.EndPoint,
                     currentState.NextIndex = long.Min(currentState.PrecedingIndex, status.LastIndex + 1L));
-                return MemberResult.Touched;
+                index = 0L;
+                break;
         }
+
+        return MemberResult.Replicated(index);
     }
 
     private void OnReplicated()
@@ -262,16 +269,14 @@ internal sealed class ReplicationProcess<TMember> : ReplicationProcess, ILogEntr
 
         for (var barrier = new ReplicationBarrier(); rounds > 0; rounds--, barrier.Reuse())
         {
-            var result = await ReplicateSingleAsync(barrier).ConfigureAwait(false);
-
-            switch (barrier[0])
+            switch (await ReplicateSingleAsync(barrier).ConfigureAwait(false))
             {
                 case { IsCanceled: true }:
                     throw new OperationCanceledException(token);
-                case { Term: not null }:
+                case { HigherTerm: not null }:
                     rounds = 0;
                     break;
-                case var memberResult when result.HasConsensus && memberResult.ReplicatedIndex >= watermarkIndex:
+                case { ReplicatedIndex: { } replicatedIndex } when replicatedIndex >= watermarkIndex:
                     writer.Complete();
                     return true;
             }

@@ -174,17 +174,20 @@ internal sealed partial class LeaseEngine<TMetadata> : IDisposable
         }
     }
 
-    public ValueTask<long?> TryReleaseAsync<TStorage, TArg>(TStorage storage, Guid ownerId, TArg arg,
+    public ValueTask<long?> TryReleaseAsync<TStorage, TArg>(TStorage storage, Guid ownerId, long? expectedVersion, TArg arg,
         Func<TArg, TMetadata, CancellationToken, ValueTask<TMetadata>> updater, CancellationToken token)
         where TStorage : ILeaseStorage
-        => TryReleaseAsync<TStorage, Updater<TArg>>(storage, ownerId, new(arg, updater), token);
+        => TryReleaseAsync<TStorage, Updater<TArg>>(storage, ownerId, expectedVersion, new(arg, updater), token);
 
-    public ValueTask<long?> TryReleaseAsync<TStorage>(TStorage storage, Guid ownerId, CancellationToken token)
+    public ValueTask<long?> TryReleaseAsync<TStorage>(TStorage storage, Guid ownerId, long? expectedVersion, CancellationToken token)
         where TStorage : ILeaseStorage
-        => TryReleaseAsync(storage, ownerId, NoOpUpdater.Instance, token);
+        => TryReleaseAsync(storage, ownerId, expectedVersion, NoOpUpdater.Instance, token);
 
-    // Guid.Empty owner means unsafe release
-    private async ValueTask<long?> TryReleaseAsync<TStorage, TUpdater>(TStorage storage, Guid ownerId, TUpdater updater, CancellationToken token)
+    // Guid.Empty owner means unsafe release.
+    // The expected version restricts the release to the specific ownership epoch, so the repeated request
+    // cannot release the lease acquired again by the same owner after the original request has been completed
+    private async ValueTask<long?> TryReleaseAsync<TStorage, TUpdater>(TStorage storage, Guid ownerId, long? expectedVersion,
+        TUpdater updater, CancellationToken token)
         where TStorage : ILeaseStorage
         where TUpdater : ISupplier<TMetadata, CancellationToken, ValueTask<TMetadata>>
     {
@@ -195,6 +198,9 @@ internal sealed partial class LeaseEngine<TMetadata> : IDisposable
 
             // the expired lease can be released, because it's not taken by another owner
             if (ownerId != Guid.Empty && !currentState.IsOwnedBy(ownerId))
+                return null;
+
+            if (expectedVersion.HasValue && currentState.Version != expectedVersion.GetValueOrDefault())
                 return null;
 
             var newState = currentState with

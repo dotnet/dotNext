@@ -73,8 +73,9 @@ static async Task UseAspNetCoreHost(int port, string? persistentStorage, Cancell
     builder.JoinCluster();
 
     await using var app = builder.Build();
-    await app.RestoreStateAsync<StateMachine>(token);
-    
+    if (persistentStorage is { Length: > 0 })
+        await app.RestoreStateAsync<StateMachine>(token);
+
     const string leaderResource = "/leader";
     const string valueResource = "/value";
     app.UseConsensusProtocolHandler()
