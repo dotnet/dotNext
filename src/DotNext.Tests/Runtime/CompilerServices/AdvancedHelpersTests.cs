@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 
 namespace DotNext.Runtime.CompilerServices;
 
@@ -81,6 +82,36 @@ public class AdvancedHelpersTests : Test
         True(RuntimeHelpers.IsDefault(value));
         value = Guid.NewGuid();
         False(RuntimeHelpers.IsDefault(value));
+    }
+
+    [Fact]
+    public static void IsDefaultChecksEveryByte()
+    {
+        Check<Triple<byte>>();
+        Check<Triple<ushort>>();
+        Check<Triple<uint>>();
+        Check<Triple<ulong>>();
+        Check<Triple<Guid>>();
+        Check<Triple<Triple<Guid>>>();
+
+        static void Check<T>() where T : unmanaged
+        {
+            T value = default;
+            True(RuntimeHelpers.IsDefault(in value));
+
+            foreach (ref var b in MemoryMarshal.AsBytes(new Span<T>(ref value)))
+            {
+                b = 0x80;
+                False(RuntimeHelpers.IsDefault(in value));
+                b = 0;
+            }
+        }
+    }
+
+    [InlineArray(3)]
+    private struct Triple<T> where T : unmanaged
+    {
+        private T element;
     }
 
     [Fact]
