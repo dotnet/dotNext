@@ -154,14 +154,18 @@ public static class TypeExtensions
         /// <returns>The object after casting, or <see langword="null"/> if <paramref name="obj"/> is <see langword="null"/>.</returns>
         /// <exception cref="InvalidCastException">
         /// If the object is not <see langword="null"/> and is not assignable to the expected type;
-        /// or if object is <see langword="null"/> and the type is value type.
+        /// or if object is <see langword="null"/> and the type is non-nullable value type.
         /// </exception>
         [return: NotNullIfNotNull(nameof(obj))]
         public object? Cast(object? obj)
         {
             if (obj is null)
-                return type.IsValueType ? throw new InvalidCastException(ExceptionMessages.CastNullToValueType) : null;
-            
+            {
+                return type.IsValueType && Nullable.GetUnderlyingType(type) is null
+                    ? throw new InvalidCastException(ExceptionMessages.CastNullToValueType)
+                    : null;
+            }
+
             return type.IsInstanceOfType(obj) ? obj : throw new InvalidCastException();
         }
         
