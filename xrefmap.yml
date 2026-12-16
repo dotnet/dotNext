@@ -46687,6 +46687,27 @@ references:
   fullName.vb: DotNext.Runtime.InteropServices.CancellationTokenHandle.<>
   nameWithType: CancellationTokenHandle.operator !=
   nameWithType.vb: CancellationTokenHandle.<>
+- uid: DotNext.Runtime.InteropServices.CollectionsMarshalExtensions
+  name: CollectionsMarshalExtensions
+  href: api/DotNext.Runtime.InteropServices.CollectionsMarshalExtensions.html
+  commentId: T:DotNext.Runtime.InteropServices.CollectionsMarshalExtensions
+  fullName: DotNext.Runtime.InteropServices.CollectionsMarshalExtensions
+  nameWithType: CollectionsMarshalExtensions
+- uid: DotNext.Runtime.InteropServices.CollectionsMarshalExtensions.AsMemory*
+  name: AsMemory
+  href: api/DotNext.Runtime.InteropServices.CollectionsMarshalExtensions.html#DotNext_Runtime_InteropServices_CollectionsMarshalExtensions_AsMemory_
+  commentId: Overload:DotNext.Runtime.InteropServices.CollectionsMarshalExtensions.AsMemory
+  fullName: DotNext.Runtime.InteropServices.CollectionsMarshalExtensions.AsMemory
+  nameWithType: CollectionsMarshalExtensions.AsMemory
+- uid: DotNext.Runtime.InteropServices.CollectionsMarshalExtensions.AsMemory``1(System.Collections.Generic.List{``0})
+  name: AsMemory<T>(List<T>?)
+  href: api/DotNext.Runtime.InteropServices.CollectionsMarshalExtensions.html#DotNext_Runtime_InteropServices_CollectionsMarshalExtensions_AsMemory__1_System_Collections_Generic_List___0__
+  commentId: M:DotNext.Runtime.InteropServices.CollectionsMarshalExtensions.AsMemory``1(System.Collections.Generic.List{``0})
+  name.vb: AsMemory(Of T)(List(Of T))
+  fullName: DotNext.Runtime.InteropServices.CollectionsMarshalExtensions.AsMemory<T>(System.Collections.Generic.List<T>?)
+  fullName.vb: DotNext.Runtime.InteropServices.CollectionsMarshalExtensions.AsMemory(Of T)(System.Collections.Generic.List(Of T))
+  nameWithType: CollectionsMarshalExtensions.AsMemory<T>(List<T>?)
+  nameWithType.vb: CollectionsMarshalExtensions.AsMemory(Of T)(List(Of T))
 - uid: DotNext.Runtime.InteropServices.IUnmanagedMemory
   name: IUnmanagedMemory
   href: api/DotNext.Runtime.InteropServices.IUnmanagedMemory.html
@@ -57780,6 +57801,15 @@ references:
   fullName.vb: DotNext.Threading.Leases.LeaseProvider(Of TMetadata).ObserveAsync
   nameWithType: LeaseProvider<TMetadata>.ObserveAsync
   nameWithType.vb: LeaseProvider(Of TMetadata).ObserveAsync
+- uid: DotNext.Threading.Leases.LeaseProvider`1.ReleaseAsync(System.Guid,System.Int64,System.Threading.CancellationToken)
+  name: ReleaseAsync(Guid, long, CancellationToken)
+  href: api/DotNext.Threading.Leases.LeaseProvider-1.html#DotNext_Threading_Leases_LeaseProvider_1_ReleaseAsync_System_Guid_System_Int64_System_Threading_CancellationToken_
+  commentId: M:DotNext.Threading.Leases.LeaseProvider`1.ReleaseAsync(System.Guid,System.Int64,System.Threading.CancellationToken)
+  name.vb: ReleaseAsync(Guid, Long, CancellationToken)
+  fullName: DotNext.Threading.Leases.LeaseProvider<TMetadata>.ReleaseAsync(System.Guid, long, System.Threading.CancellationToken)
+  fullName.vb: DotNext.Threading.Leases.LeaseProvider(Of TMetadata).ReleaseAsync(System.Guid, Long, System.Threading.CancellationToken)
+  nameWithType: LeaseProvider<TMetadata>.ReleaseAsync(Guid, long, CancellationToken)
+  nameWithType.vb: LeaseProvider(Of TMetadata).ReleaseAsync(Guid, Long, CancellationToken)
 - uid: DotNext.Threading.Leases.LeaseProvider`1.ReleaseAsync(System.Guid,System.Threading.CancellationToken)
   name: ReleaseAsync(Guid, CancellationToken)
   href: api/DotNext.Threading.Leases.LeaseProvider-1.html#DotNext_Threading_Leases_LeaseProvider_1_ReleaseAsync_System_Guid_System_Threading_CancellationToken_
@@ -57796,6 +57826,15 @@ references:
   fullName.vb: DotNext.Threading.Leases.LeaseProvider(Of TMetadata).ReleaseAsync
   nameWithType: LeaseProvider<TMetadata>.ReleaseAsync
   nameWithType.vb: LeaseProvider(Of TMetadata).ReleaseAsync
+- uid: DotNext.Threading.Leases.LeaseProvider`1.ReleaseAsync``1(System.Guid,System.Int64,``0,System.Func{``0,`0,System.Threading.CancellationToken,System.Threading.Tasks.ValueTask{`0}},System.Threading.CancellationToken)
+  name: ReleaseAsync<TArg>(Guid, long, TArg, Func<TArg, TMetadata, CancellationToken, ValueTask<TMetadata>>, CancellationToken)
+  href: api/DotNext.Threading.Leases.LeaseProvider-1.html#DotNext_Threading_Leases_LeaseProvider_1_ReleaseAsync__1_System_Guid_System_Int64___0_System_Func___0__0_System_Threading_CancellationToken_System_Threading_Tasks_ValueTask__0___System_Threading_CancellationToken_
+  commentId: M:DotNext.Threading.Leases.LeaseProvider`1.ReleaseAsync``1(System.Guid,System.Int64,``0,System.Func{``0,`0,System.Threading.CancellationToken,System.Threading.Tasks.ValueTask{`0}},System.Threading.CancellationToken)
+  name.vb: ReleaseAsync(Of TArg)(Guid, Long, TArg, Func(Of TArg, TMetadata, CancellationToken, ValueTask(Of TMetadata)), CancellationToken)
+  fullName: DotNext.Threading.Leases.LeaseProvider<TMetadata>.ReleaseAsync<TArg>(System.Guid, long, TArg, System.Func<TArg, TMetadata, System.Threading.CancellationToken, System.Threading.Tasks.ValueTask<TMetadata>>, System.Threading.CancellationToken)
+  fullName.vb: DotNext.Threading.Leases.LeaseProvider(Of TMetadata).ReleaseAsync(Of TArg)(System.Guid, Long, TArg, System.Func(Of TArg, TMetadata, System.Threading.CancellationToken, System.Threading.Tasks.ValueTask(Of TMetadata)), System.Threading.CancellationToken)
+  nameWithType: LeaseProvider<TMetadata>.ReleaseAsync<TArg>(Guid, long, TArg, Func<TArg, TMetadata, CancellationToken, ValueTask<TMetadata>>, CancellationToken)
+  nameWithType.vb: LeaseProvider(Of TMetadata).ReleaseAsync(Of TArg)(Guid, Long, TArg, Func(Of TArg, TMetadata, CancellationToken, ValueTask(Of TMetadata)), CancellationToken)
 - uid: DotNext.Threading.Leases.LeaseProvider`1.ReleaseAsync``1(System.Guid,``0,System.Func{``0,`0,System.Threading.CancellationToken,System.Threading.Tasks.ValueTask{`0}},System.Threading.CancellationToken)
   name: ReleaseAsync<TArg>(Guid, TArg, Func<TArg, TMetadata, CancellationToken, ValueTask<TMetadata>>, CancellationToken)
   href: api/DotNext.Threading.Leases.LeaseProvider-1.html#DotNext_Threading_Leases_LeaseProvider_1_ReleaseAsync__1_System_Guid___0_System_Func___0__0_System_Threading_CancellationToken_System_Threading_Tasks_ValueTask__0___System_Threading_CancellationToken_
@@ -58056,6 +58095,15 @@ references:
   fullName.vb: DotNext.Threading.Leases.LeaseProvider(Of TKey, TMetadata).ObserveAsync
   nameWithType: LeaseProvider<TKey, TMetadata>.ObserveAsync
   nameWithType.vb: LeaseProvider(Of TKey, TMetadata).ObserveAsync
+- uid: DotNext.Threading.Leases.LeaseProvider`2.ReleaseAsync(`0,System.Guid,System.Int64,System.Threading.CancellationToken)
+  name: ReleaseAsync(TKey, Guid, long, CancellationToken)
+  href: api/DotNext.Threading.Leases.LeaseProvider-2.html#DotNext_Threading_Leases_LeaseProvider_2_ReleaseAsync__0_System_Guid_System_Int64_System_Threading_CancellationToken_
+  commentId: M:DotNext.Threading.Leases.LeaseProvider`2.ReleaseAsync(`0,System.Guid,System.Int64,System.Threading.CancellationToken)
+  name.vb: ReleaseAsync(TKey, Guid, Long, CancellationToken)
+  fullName: DotNext.Threading.Leases.LeaseProvider<TKey, TMetadata>.ReleaseAsync(TKey, System.Guid, long, System.Threading.CancellationToken)
+  fullName.vb: DotNext.Threading.Leases.LeaseProvider(Of TKey, TMetadata).ReleaseAsync(TKey, System.Guid, Long, System.Threading.CancellationToken)
+  nameWithType: LeaseProvider<TKey, TMetadata>.ReleaseAsync(TKey, Guid, long, CancellationToken)
+  nameWithType.vb: LeaseProvider(Of TKey, TMetadata).ReleaseAsync(TKey, Guid, Long, CancellationToken)
 - uid: DotNext.Threading.Leases.LeaseProvider`2.ReleaseAsync(`0,System.Guid,System.Threading.CancellationToken)
   name: ReleaseAsync(TKey, Guid, CancellationToken)
   href: api/DotNext.Threading.Leases.LeaseProvider-2.html#DotNext_Threading_Leases_LeaseProvider_2_ReleaseAsync__0_System_Guid_System_Threading_CancellationToken_
@@ -58072,6 +58120,15 @@ references:
   fullName.vb: DotNext.Threading.Leases.LeaseProvider(Of TKey, TMetadata).ReleaseAsync
   nameWithType: LeaseProvider<TKey, TMetadata>.ReleaseAsync
   nameWithType.vb: LeaseProvider(Of TKey, TMetadata).ReleaseAsync
+- uid: DotNext.Threading.Leases.LeaseProvider`2.ReleaseAsync``1(`0,System.Guid,System.Int64,``0,System.Func{``0,`1,System.Threading.CancellationToken,System.Threading.Tasks.ValueTask{`1}},System.Threading.CancellationToken)
+  name: ReleaseAsync<TArg>(TKey, Guid, long, TArg, Func<TArg, TMetadata, CancellationToken, ValueTask<TMetadata>>, CancellationToken)
+  href: api/DotNext.Threading.Leases.LeaseProvider-2.html#DotNext_Threading_Leases_LeaseProvider_2_ReleaseAsync__1__0_System_Guid_System_Int64___0_System_Func___0__1_System_Threading_CancellationToken_System_Threading_Tasks_ValueTask__1___System_Threading_CancellationToken_
+  commentId: M:DotNext.Threading.Leases.LeaseProvider`2.ReleaseAsync``1(`0,System.Guid,System.Int64,``0,System.Func{``0,`1,System.Threading.CancellationToken,System.Threading.Tasks.ValueTask{`1}},System.Threading.CancellationToken)
+  name.vb: ReleaseAsync(Of TArg)(TKey, Guid, Long, TArg, Func(Of TArg, TMetadata, CancellationToken, ValueTask(Of TMetadata)), CancellationToken)
+  fullName: DotNext.Threading.Leases.LeaseProvider<TKey, TMetadata>.ReleaseAsync<TArg>(TKey, System.Guid, long, TArg, System.Func<TArg, TMetadata, System.Threading.CancellationToken, System.Threading.Tasks.ValueTask<TMetadata>>, System.Threading.CancellationToken)
+  fullName.vb: DotNext.Threading.Leases.LeaseProvider(Of TKey, TMetadata).ReleaseAsync(Of TArg)(TKey, System.Guid, Long, TArg, System.Func(Of TArg, TMetadata, System.Threading.CancellationToken, System.Threading.Tasks.ValueTask(Of TMetadata)), System.Threading.CancellationToken)
+  nameWithType: LeaseProvider<TKey, TMetadata>.ReleaseAsync<TArg>(TKey, Guid, long, TArg, Func<TArg, TMetadata, CancellationToken, ValueTask<TMetadata>>, CancellationToken)
+  nameWithType.vb: LeaseProvider(Of TKey, TMetadata).ReleaseAsync(Of TArg)(TKey, Guid, Long, TArg, Func(Of TArg, TMetadata, CancellationToken, ValueTask(Of TMetadata)), CancellationToken)
 - uid: DotNext.Threading.Leases.LeaseProvider`2.ReleaseAsync``1(`0,System.Guid,``0,System.Func{``0,`1,System.Threading.CancellationToken,System.Threading.Tasks.ValueTask{`1}},System.Threading.CancellationToken)
   name: ReleaseAsync<TArg>(TKey, Guid, TArg, Func<TArg, TMetadata, CancellationToken, ValueTask<TMetadata>>, CancellationToken)
   href: api/DotNext.Threading.Leases.LeaseProvider-2.html#DotNext_Threading_Leases_LeaseProvider_2_ReleaseAsync__1__0_System_Guid___0_System_Func___0__1_System_Threading_CancellationToken_System_Threading_Tasks_ValueTask__1___System_Threading_CancellationToken_
