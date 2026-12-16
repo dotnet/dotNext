@@ -14,6 +14,10 @@ internal struct InlineBufferWriter<T>(MemoryAllocator<T>? allocator) : IGrowable
     private MemoryOwner<T>.Ownership buffer;
     private int position;
 
+    public InlineBufferWriter(in MemoryOwner<T> buffer, MemoryAllocator<T>? allocator)
+        : this(allocator)
+        => this.buffer = buffer.TakeOwnership();
+
     readonly long IGrowableBuffer<T>.WrittenCount => position;
 
     public int Capacity
@@ -29,6 +33,41 @@ internal struct InlineBufferWriter<T>(MemoryAllocator<T>? allocator) : IGrowable
 
     public void Write(ReadOnlySpan<T> input)
         => Memory.Write<T, Ref>(new(ref this), input);
+
+    private ref T Add()
+    {
+        ref T result = ref MemoryMarshal.GetReference(GetSpan(1));
+        position += 1;
+        return ref result;
+    }
+
+    public void AddAll(IEnumerable<T> enumerable, int sizeHint)
+    {
+        using var enumerator = enumerable.GetEnumerator();
+        if (sizeHint > 0)
+            Copy(enumerator, GetSpan(sizeHint), ref position);
+
+        while (enumerator.MoveNext())
+        {
+            Add() = enumerator.Current;
+        }
+
+        static void Copy(IEnumerator<T> source, Span<T> destination, ref int position)
+        {
+            var count = 0;
+            try
+            {
+                while ((uint)count < (uint)destination.Length && source.MoveNext())
+                {
+                    destination[count++] = source.Current;
+                }
+            }
+            finally
+            {
+                position += count;
+            }
+        }
+    }
 
     readonly void IGrowableBuffer<T>.CopyTo<TConsumer>(TConsumer consumer)
         => consumer.Invoke(WrittenMemory.Span);
@@ -69,7 +108,7 @@ internal struct InlineBufferWriter<T>(MemoryAllocator<T>? allocator) : IGrowable
     public Memory<T> GetMemory(int sizeHint) => GetBuffer(sizeHint).Memory.Slice(position);
 
     public Span<T> GetSpan(int sizeHint) => GetBuffer(sizeHint).Span.Slice(position);
-    
+
     [UnscopedRef]
     private ref readonly MemoryOwner<T>.Ownership GetBuffer(int sizeHint)
     {
@@ -77,10 +116,10 @@ internal struct InlineBufferWriter<T>(MemoryAllocator<T>? allocator) : IGrowable
 
         if (IGrowableBuffer<T>.GetBufferSize(sizeHint, buffer.Length, position, out sizeHint))
             buffer.Reallocate(position, sizeHint, allocator);
-        
+
         return ref buffer;
     }
-    
+
     public MemoryOwner<T> DetachBuffer()
     {
         MemoryOwner<T> result;

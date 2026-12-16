@@ -435,9 +435,13 @@ public abstract partial class LeaseConsumer : Disposable, IAsyncDisposable
     }
 
     /// <summary>
-    /// Performs a call to <see cref="LeaseProvider{TMetadata}.ReleaseAsync(Guid, CancellationToken)"/> across
+    /// Performs a call to <see cref="LeaseProvider{TMetadata}.ReleaseAsync(Guid, long, CancellationToken)"/> across
     /// the application boundaries.
     /// </summary>
+    /// <remarks>
+    /// The implementation should pass <see cref="Version"/> to the provider, so the repeated request (e.g., if the response
+    /// has been lost) cannot release the lease acquired again by the same owner after the original request has been completed.
+    /// </remarks>
     /// <param name="token">The token that can be used to cancel the operation.</param>
     /// <returns>The response from the lease provider; or <see langword="null"/> if the lease cannot be taken.</returns>
     /// <exception cref="OperationCanceledException">The operation has been canceled.</exception>

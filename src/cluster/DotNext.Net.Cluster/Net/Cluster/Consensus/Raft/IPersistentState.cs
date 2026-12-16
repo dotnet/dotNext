@@ -1,7 +1,6 @@
 namespace DotNext.Net.Cluster.Consensus.Raft;
 
 using Membership;
-using BoxedClusterMemberId = Runtime.BoxedValue<ClusterMemberId>;
 
 /// <summary>
 /// Represents persistent state of local cluster member
@@ -63,7 +62,4 @@ public interface IPersistentState : IO.Log.IAuditTrail<IRaftLogEntry>
     /// Gets the version of the replication protocol.
     /// </summary>
     int Version => 0;
-
-    internal static bool IsVotedFor(BoxedClusterMemberId? lastVote, in ClusterMemberId expected)
-        => lastVote is null || lastVote.Value == expected;
 }

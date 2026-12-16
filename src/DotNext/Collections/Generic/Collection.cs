@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Threading.Tasks.Sources;
@@ -38,7 +37,7 @@ public static partial class Collection
 
             return result;
         }
-        
+
         /// <summary>
         /// Adds multiple items into collection.
         /// </summary>
@@ -113,7 +112,7 @@ public static partial class Collection
 
             return result;
         }
-        
+
         /// <summary>
         /// Returns lazily converted read-only collection.
         /// </summary>

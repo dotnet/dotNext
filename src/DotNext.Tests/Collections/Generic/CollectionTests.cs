@@ -1,8 +1,12 @@
+using System.Buffers;
+using System.Collections;
 using System.Collections.Concurrent;
 using System.Collections.Immutable;
 using System.Collections.ObjectModel;
 
 namespace DotNext.Collections.Generic;
+
+using Buffers;
 
 public sealed class CollectionTests : Test
 {
@@ -235,8 +239,10 @@ public sealed class CollectionTests : Test
     public static TheoryData<IEnumerable<int>> CopySources =>
     [
         new[] { 10, 20, 30 },
+        new ArraySegment<int>([10, 20, 30]),
         new List<int> { 10, 20, 30 },
         new LinkedList<int>([10, 20, 30]),
+        new ConcurrentQueue<int>([10, 20, 30]),
         new TheoryDataRow<IEnumerable<int>>(GetElements()),
         ImmutableList.Create(10, 20, 30),
     ];
@@ -291,6 +297,194 @@ public sealed class CollectionTests : Test
     {
         using var copy = "abcd".Copy();
         Equal("abcd", copy.Memory.ToString());
+    }
+
+    [Theory]
+    [MemberData(nameof(CopySources))]
+    public static void CopyToMemoryWithAllocators(IEnumerable<int> enumerable)
+    {
+        foreach (var allocator in new[] { MemoryAllocator<int>.Array, MemoryAllocator<int>.ArrayPool, MemoryAllocator<int>.ByteArrayPool })
+        {
+            using var copy = enumerable.Copy(sizeHint: 2, allocator: allocator);
+
+            var i = 0;
+            foreach (var item in enumerable)
+            {
+                Equal(item, copy.Span[i++]);
+            }
+
+            Equal(i, copy.Length);
+        }
+    }
+
+    [Fact]
+    public static void CopyArgumentValidation()
+    {
+        var ex1 = Throws<ArgumentNullException>(() => ((IEnumerable<int>)null!).Copy());
+        Equal("enumerable", ex1.ParamName);
+
+        var ex2 = Throws<ArgumentNullException>(() => ((IEnumerable<int>)null!).Copy(Span<int>.Empty));
+        Equal("enumerable", ex2.ParamName);
+
+        var ex3 = Throws<ArgumentOutOfRangeException>(() => Enumerable.Empty<int>().Copy(sizeHint: -1));
+        Equal("sizeHint", ex3.ParamName);
+    }
+
+    [Fact]
+    public static void CopyDisposesBufferOnFailure()
+    {
+        var allocations = new List<TrackingOwner>();
+        MemoryAllocator<int> arrayAllocator = length =>
+        {
+            var owner = new TrackingOwner(length, arrayBacked: true);
+            allocations.Add(owner);
+            return new(() => owner);
+        };
+
+        var failingCollection = new CustomCollection([10, 20, 30], throwOnCopyTo: true);
+        Throws<InvalidOperationException>(() => failingCollection.Copy(allocator: arrayAllocator));
+        NotEmpty(allocations);
+        True(allocations.TrueForAll(static o => o.DisposeCount is 1));
+
+        allocations.Clear();
+        MemoryAllocator<int> nonArrayAllocator = length =>
+        {
+            var owner = new TrackingOwner(length, arrayBacked: false);
+            allocations.Add(owner);
+            return new(() => owner);
+        };
+
+        var failingEnumeration = new CustomCollection([10, 20, 30], throwOnElementAt: 2);
+        Throws<InvalidOperationException>(() => failingEnumeration.Copy(allocator: nonArrayAllocator));
+        NotEmpty(allocations);
+        True(allocations.TrueForAll(static o => o.DisposeCount is 1));
+
+        allocations.Clear();
+        var growingFail = new CustomCollection([10, 20, 30, 40, 50], firstCount: 2, throwOnElementAt: 4);
+        Throws<InvalidOperationException>(() => growingFail.Copy(allocator: nonArrayAllocator));
+        Equal(2, allocations.Count);
+        True(allocations.TrueForAll(static o => o.DisposeCount is 1));
+    }
+
+    [Fact]
+    public static void CopyCollectionNonArrayAllocatorSizeChanges()
+    {
+        MemoryAllocator<int> nonArrayAllocator = static length => new(() => new TrackingOwner(length, arrayBacked: false));
+
+        // Exact match
+        using (var copy = new CustomCollection([10, 20, 30]).Copy(allocator: nonArrayAllocator))
+        {
+            Equal([10, 20, 30], copy.Span.ToArray());
+        }
+
+        // Shrunk between Count and enumeration
+        using (var copy = new CustomCollection([10, 20], firstCount: 5).Copy(allocator: nonArrayAllocator))
+        {
+            Equal([10, 20], copy.Span.ToArray());
+        }
+
+        // Grew between Count and enumeration
+        using (var copy = new CustomCollection([10, 20, 30, 40, 50], firstCount: 2).Copy(allocator: nonArrayAllocator))
+        {
+            Equal([10, 20, 30, 40, 50], copy.Span.ToArray());
+        }
+
+        // Shrunk between Count and CopyTo
+        using (var copy = new CustomCollection([10, 20], firstCount: 5).Copy())
+        {
+            Equal([10, 20], copy.Span.ToArray());
+        }
+
+        // Grew between Count and CopyTo (TryCopyTo returns false -> falls back to CopyEnumerated)
+        using (var copy = new CustomCollection([10, 20, 30, 40, 50], firstCount: 2).Copy())
+        {
+            Equal([10, 20, 30, 40, 50], copy.Span.ToArray());
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public static void CopyToSpanThrowsAfterOverflow(bool usePooling)
+    {
+        Throws<InvalidOperationException>(() => ThrowingSequence().Copy(new int[2], usePooling));
+
+        static IEnumerable<int> ThrowingSequence()
+        {
+            yield return 1;
+            yield return 2;
+            yield return 3;
+            throw new InvalidOperationException();
+        }
+    }
+
+    private sealed class TrackingOwner(int length, bool arrayBacked) : MemoryManager<int>, IMemoryOwner<int>
+    {
+        private readonly int[] buffer = new int[length];
+
+        public int DisposeCount { get; private set; }
+
+        public override Memory<int> Memory => arrayBacked ? buffer : base.Memory;
+
+        public override Span<int> GetSpan() => buffer;
+
+        public override MemoryHandle Pin(int elementIndex = 0) => throw new NotSupportedException();
+
+        public override void Unpin()
+        {
+        }
+
+        protected override void Dispose(bool disposing) => DisposeCount++;
+    }
+
+    private sealed class CustomCollection(int[] items, int? firstCount = null, bool throwOnCopyTo = false, int throwOnElementAt = -1) : ICollection<int>
+    {
+        private int? pendingFirstCount = firstCount;
+
+        public int Count
+        {
+            get
+            {
+                if (pendingFirstCount is { } count)
+                {
+                    pendingFirstCount = null;
+                    return count;
+                }
+
+                return items.Length;
+            }
+        }
+
+        public bool IsReadOnly => true;
+
+        public void CopyTo(int[] array, int arrayIndex)
+        {
+            if (throwOnCopyTo)
+                throw new InvalidOperationException();
+
+            items.CopyTo(array, arrayIndex);
+        }
+
+        public IEnumerator<int> GetEnumerator()
+        {
+            for (var i = 0; i < items.Length; i++)
+            {
+                if (i == throwOnElementAt)
+                    throw new InvalidOperationException();
+
+                yield return items[i];
+            }
+        }
+
+        IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
+
+        public void Add(int item) => throw new NotSupportedException();
+
+        public void Clear() => throw new NotSupportedException();
+
+        public bool Contains(int item) => items.Contains(item);
+
+        public bool Remove(int item) => throw new NotSupportedException();
     }
 
     [Fact]

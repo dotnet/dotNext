@@ -2,12 +2,17 @@ namespace DotNext.Net.Cluster.Consensus.Raft.ReplicationUtils;
 
 public sealed class MemberResultTests : Test
 {
-    [Fact]
-    public static void HigherTermResult()
+    [Theory]
+    [InlineData(long.MinValue)]
+    [InlineData(-1L)]
+    [InlineData(0L)]
+    [InlineData(20L)]
+    [InlineData(long.MaxValue)]
+    public static void HigherTermResult(long term)
     {
-        var result = MemberResult.HigherTermDetected(20L);
-        Equal(20L, result.Term);
-        Equal(0L, result.ReplicatedIndex);
+        var result = MemberResult.HigherTermDetected(term);
+        Equal(term, result.Term);
+        Null(result.ReplicatedIndex);
         False(result.IsCanceled);
     }
 
@@ -16,7 +21,7 @@ public sealed class MemberResultTests : Test
     {
         var result = MemberResult.Canceled;
         Null(result.Term);
-        Equal(0L, result.ReplicatedIndex);
+        Null(result.ReplicatedIndex);
         True(result.IsCanceled);
     }
 
@@ -30,11 +35,12 @@ public sealed class MemberResultTests : Test
     }
 
     [Fact]
-    public static void TouchedResult()
+    public static void UnavailableResult()
     {
-        var result = MemberResult.Touched;
+        var result = MemberResult.Unavailable;
         Null(result.Term);
-        Equal(0L, result.ReplicatedIndex);
+        Null(result.ReplicatedIndex);
         False(result.IsCanceled);
+        Equal(default, result);
     }
 }

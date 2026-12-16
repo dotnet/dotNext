@@ -267,7 +267,7 @@ public abstract class LeaseProvider<TKey, TMetadata> : Disposable
     {
         CheckArguments(leaseId, ownerId, updater)?.Throw();
 
-        var version = await engine.TryReleaseAsync(AsStorage(leaseId), ownerId, arg, updater, token)
+        var version = await engine.TryReleaseAsync(AsStorage(leaseId), ownerId, null, arg, updater, token)
             .ConfigureAwait(false);
         if (version.HasValue)
             RemoveObservation(leaseId);
@@ -293,13 +293,83 @@ public abstract class LeaseProvider<TKey, TMetadata> : Disposable
     {
         CheckArguments(leaseId, ownerId)?.Throw();
 
-        var version = await engine.TryReleaseAsync(AsStorage(leaseId), ownerId, token)
+        var version = await engine.TryReleaseAsync(AsStorage(leaseId), ownerId, null, token)
             .ConfigureAwait(false);
         
         if (version.HasValue)
             RemoveObservation(leaseId);
 
         return version;
+    }
+
+    /// <summary>
+    /// Releases the lease acquired at the specified version.
+    /// </summary>
+    /// <remarks>
+    /// The expired lease can be released as well if it is not taken by another owner.
+    /// Unlike <see cref="ReleaseAsync(TKey, Guid, CancellationToken)"/>, this method releases the specific ownership epoch only.
+    /// If the request is repeated (e.g., the response has been lost), it cannot release the lease acquired
+    /// again by the same owner after the original request has been completed.
+    /// </remarks>
+    /// <typeparam name="TArg">The type of the argument to be passed to the metadata updater.</typeparam>
+    /// <param name="leaseId">The identifier of the lease.</param>
+    /// <param name="ownerId">The unique identifier of the lease owner.</param>
+    /// <param name="version">The version of the lease returned by the acquisition.</param>
+    /// <param name="arg">The argument to be passed to the metadata updater.</param>
+    /// <param name="updater">An idempotent operation to update the metadata on successful acquisition of the lease.</param>
+    /// <param name="token">The token that can be used to cancel the operation.</param>
+    /// <returns>
+    /// The version of the released lease; or <see langword="null"/> if the lease is taken by another owner, already released,
+    /// or its version doesn't match <paramref name="version"/>.
+    /// </returns>
+    /// <exception cref="ObjectDisposedException">The provider has been disposed.</exception>
+    /// <exception cref="OperationCanceledException">The operation has been canceled.</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="leaseId"/> or <paramref name="updater"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException"><paramref name="ownerId"/> is <see cref="Guid.Empty"/>.</exception>
+    public async ValueTask<long?> ReleaseAsync<TArg>(TKey leaseId, Guid ownerId, long version, TArg arg,
+        Func<TArg, TMetadata, CancellationToken, ValueTask<TMetadata>> updater, CancellationToken token = default)
+    {
+        CheckArguments(leaseId, ownerId, updater)?.Throw();
+
+        var releasedVersion = await engine.TryReleaseAsync(AsStorage(leaseId), ownerId, version, arg, updater, token)
+            .ConfigureAwait(false);
+        if (releasedVersion.HasValue)
+            RemoveObservation(leaseId);
+
+        return releasedVersion;
+    }
+
+    /// <summary>
+    /// Releases the lease acquired at the specified version.
+    /// </summary>
+    /// <remarks>
+    /// The expired lease can be released as well if it is not taken by another owner.
+    /// Unlike <see cref="ReleaseAsync(TKey, Guid, CancellationToken)"/>, this method releases the specific ownership epoch only.
+    /// If the request is repeated (e.g., the response has been lost), it cannot release the lease acquired
+    /// again by the same owner after the original request has been completed.
+    /// </remarks>
+    /// <param name="leaseId">The identifier of the lease.</param>
+    /// <param name="ownerId">The unique identifier of the lease owner.</param>
+    /// <param name="version">The version of the lease returned by the acquisition.</param>
+    /// <param name="token">The token that can be used to cancel the operation.</param>
+    /// <returns>
+    /// The version of the released lease; or <see langword="null"/> if the lease is taken by another owner, already released,
+    /// or its version doesn't match <paramref name="version"/>.
+    /// </returns>
+    /// <exception cref="ObjectDisposedException">The provider has been disposed.</exception>
+    /// <exception cref="OperationCanceledException">The operation has been canceled.</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="leaseId"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException"><paramref name="ownerId"/> is <see cref="Guid.Empty"/>.</exception>
+    public async ValueTask<long?> ReleaseAsync(TKey leaseId, Guid ownerId, long version, CancellationToken token = default)
+    {
+        CheckArguments(leaseId, ownerId)?.Throw();
+
+        var releasedVersion = await engine.TryReleaseAsync(AsStorage(leaseId), ownerId, version, token)
+            .ConfigureAwait(false);
+        if (releasedVersion.HasValue)
+            RemoveObservation(leaseId);
+
+        return releasedVersion;
     }
 
     /// <summary>
@@ -323,7 +393,7 @@ public abstract class LeaseProvider<TKey, TMetadata> : Disposable
     {
         CheckArguments(leaseId, updater)?.Throw();
 
-        var version = await engine.TryReleaseAsync(AsStorage(leaseId), Guid.Empty, arg, updater, token)
+        var version = await engine.TryReleaseAsync(AsStorage(leaseId), Guid.Empty, null, arg, updater, token)
             .ConfigureAwait(false);
 
         if (version.HasValue)
@@ -349,7 +419,7 @@ public abstract class LeaseProvider<TKey, TMetadata> : Disposable
     {
         ArgumentNullException.ThrowIfNull<TKey>(leaseId);
 
-        var version = await engine.TryReleaseAsync(AsStorage(leaseId), Guid.Empty, token)
+        var version = await engine.TryReleaseAsync(AsStorage(leaseId), Guid.Empty, null, token)
             .ConfigureAwait(false);
 
         if (version.HasValue)

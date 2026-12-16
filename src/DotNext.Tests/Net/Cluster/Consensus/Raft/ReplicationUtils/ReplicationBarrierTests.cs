@@ -10,16 +10,16 @@ public class ReplicationBarrierTests : Test
 
         True(barrier.SetResult(MemberResult.Replicated(10)));
         True(barrier.SetResult(MemberResult.Replicated(10)));
-        True(barrier.SetResult(MemberResult.Touched));
-        True(barrier.SetResult(MemberResult.Touched));
+        True(barrier.SetResult(MemberResult.Replicated(0)));
+        True(barrier.SetResult(MemberResult.Replicated(0)));
         False(barrier.IsCompleted);
 
         True(barrier.SetResult(MemberResult.Replicated(10)));
-        True(barrier.SetResult(MemberResult.Touched));
-        True(barrier.SetResult(MemberResult.Touched));
+        True(barrier.SetResult(MemberResult.Replicated(0)));
+        True(barrier.SetResult(MemberResult.Replicated(0)));
         True(barrier.IsCompleted);
 
-        Equal(new(7, true, MemberResult.Touched), await task.WaitAsync(TestToken));
+        Equal(new(MemberResult.Replicated(0), 7), await task.WaitAsync(TestToken));
     }
 
     [Fact]
@@ -28,15 +28,15 @@ public class ReplicationBarrierTests : Test
         var barrier = new ReplicationBarrier();
         var task = barrier.WaitAsync(7, 0L).AsTask();
 
-        True(barrier.SetResult(MemberResult.Touched));
-        True(barrier.SetResult(MemberResult.Touched));
-        True(barrier.SetResult(MemberResult.Touched));
-        True(barrier.SetResult(MemberResult.Touched));
+        True(barrier.SetResult(MemberResult.Replicated(0)));
+        True(barrier.SetResult(MemberResult.Replicated(0)));
+        True(barrier.SetResult(MemberResult.Replicated(0)));
+        True(barrier.SetResult(MemberResult.Replicated(0)));
         True(barrier.IsCompleted);
 
-        False(barrier.SetResult(MemberResult.Touched));
+        False(barrier.SetResult(MemberResult.Replicated(0)));
 
-        Equal(new(4, true, MemberResult.Touched), await task.WaitAsync(TestToken));
+        Equal(new(MemberResult.Replicated(0), 4), await task.WaitAsync(TestToken));
     }
 
     [Fact]
@@ -52,7 +52,7 @@ public class ReplicationBarrierTests : Test
         False(barrier.SetResult(MemberResult.Unavailable));
         True(barrier.IsCompleted);
 
-        Equal(new(4, false, MemberResult.Touched), await task.WaitAsync(TestToken));
+        Equal(new(MemberResult.Unavailable, 4), await task.WaitAsync(TestToken));
     }
 
     [Theory]
@@ -65,7 +65,7 @@ public class ReplicationBarrierTests : Test
 
         for (var i = 0; i < expectedCount; i++)
         {
-            barrier.SetResult(MemberResult.Touched);
+            barrier.SetResult(MemberResult.Replicated(0));
         }
 
         var result = await task.WaitAsync(TestToken);
@@ -79,7 +79,7 @@ public class ReplicationBarrierTests : Test
         var barrier = new ReplicationBarrier();
         var task = barrier.WaitAsync(clusterSize: 3, 0L).AsTask();
         True(barrier.SetResult(MemberResult.Unavailable));
-        True(barrier.SetResult(MemberResult.Touched));
+        True(barrier.SetResult(MemberResult.Replicated(0)));
         True(barrier.SetResult(MemberResult.Replicated(2L)));
 
         var result = await task.WaitAsync(TestToken);
@@ -104,7 +104,7 @@ public class ReplicationBarrierTests : Test
     {
         var barrier = new ReplicationBarrier();
         var task = barrier.WaitAsync(clusterSize: 2, 0L).AsTask();
-        True(barrier.SetResult(MemberResult.Touched));
+        True(barrier.SetResult(MemberResult.Replicated(0)));
         True(barrier.SetResult(MemberResult.Replicated(2L)));
 
         var result = await task.WaitAsync(TestToken);
@@ -153,7 +153,7 @@ public class ReplicationBarrierTests : Test
         var task = barrier.WaitAsync(clusterSize: 4, 0L).AsTask();
         True(barrier.SetResult(MemberResult.Replicated(2L)));
         True(barrier.SetResult(MemberResult.Unavailable));
-        True(barrier.SetResult(MemberResult.Touched));
+        True(barrier.SetResult(MemberResult.Replicated(0)));
         False(barrier.IsCompleted);
         True(barrier.SetResult(MemberResult.Unavailable));
 
@@ -190,7 +190,7 @@ public class ReplicationBarrierTests : Test
         foreach (var index in indices)
         {
             False(barrier.IsCompleted);
-            True(barrier.SetResult(index > 0L ? MemberResult.Replicated(index) : MemberResult.Touched));
+            True(barrier.SetResult(index > 0L ? MemberResult.Replicated(index) : MemberResult.Replicated(0)));
         }
 
         var result = await task.WaitAsync(TestToken);
@@ -279,7 +279,7 @@ public class ReplicationBarrierTests : Test
 
         // Touched
         task = barrier.WaitAsync(clusterSize: 1, 0L).AsTask();
-        True(barrier.SetResult(MemberResult.Touched));
+        True(barrier.SetResult(MemberResult.Replicated(0)));
         result = await task.WaitAsync(TestToken);
         Equal(0L, result.ReplicatedIndex);
         Null(result.HigherTerm);

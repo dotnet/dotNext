@@ -7,8 +7,8 @@ using Buffers;
 partial class ReplicationBarrier
 {
     private ReplicationResult Merge(int quorum, bool hasConsensus)
-        => new(quorum, hasConsensus, hasConsensus ? MergeConsensus(quorum) : MergeNoConsensus(quorum));
-    
+        => new(hasConsensus ? MergeConsensus(quorum) : MergeNoConsensus(quorum), quorum);
+
     private MemberResult MergeConsensus(int quorum)
     {
         Debug.Assert((uint)quorum <= (uint)ClusterSize);
@@ -23,7 +23,7 @@ partial class ReplicationBarrier
             ref readonly var result = ref this[i];
             Debug.Assert(result is { IsCanceled: false, Term: null });
 
-            indexBuffer[i] = result.ReplicatedIndex;
+            indexBuffer[i] = result.ReplicatedIndex.GetValueOrDefault(0L);
         }
 
         return MemberResult.Replicated(GetCommitIndex(indexBuffer.Span, counters.Majority));
@@ -46,6 +46,6 @@ partial class ReplicationBarrier
                 return result;
         }
 
-        return MemberResult.Touched;
+        return MemberResult.Unavailable;
     }
 }
