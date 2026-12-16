@@ -70,38 +70,16 @@ public static partial class AdvancedHelpers
         static bool SoftwareFallback(ref byte start, nuint length)
         {
             nuint wordSize = (uint)nuint.Size;
-            if (length <= 4 * wordSize)
-            {
-                var first = Read<nuint>(ref start, 0) | Read<nuint>(ref start, wordSize);
-                var last = Read<nuint>(ref start, length - wordSize);
-                if (length > 3 * wordSize)
-                    last |= Read<nuint>(ref start, length - 2 * wordSize);
+            Debug.Assert(length >= wordSize);
 
-                return (first | last) is 0;
-            }
-
-            var blockSize = 4U * wordSize;
-            while (length > 2 * blockSize)
+            var last = length - wordSize;
+            for (nuint offset = 0U; offset < last; offset += wordSize)
             {
-                if (OrFourWords(ref start) is not 0)
+                if (Read<nuint>(ref start, offset) is not 0U)
                     return false;
-
-                start = ref Unsafe.Add(ref start, blockSize);
-                length -= blockSize;
             }
 
-            ref var end = ref Unsafe.Add(ref start, length - blockSize);
-            return (OrFourWords(ref start) | OrFourWords(ref end)) is 0;
-        }
-
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        static nuint OrFourWords(ref byte start)
-        {
-            var size = (uint)nuint.Size;
-            return Unsafe.ReadUnaligned<nuint>(in start)
-                   | Read<nuint>(ref start, size)
-                   | Read<nuint>(ref start, 2 * size)
-                   | Read<nuint>(ref start, 3 * size);
+            return Read<nuint>(ref start, last) is 0;
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
