@@ -5,6 +5,7 @@ using static System.Runtime.CompilerServices.Unsafe;
 namespace DotNext;
 
 using Patterns;
+using Runtime.CompilerServices;
 using Runtime.InteropServices;
 using static Runtime.CompilerServices.AdvancedHelpers;
 
@@ -47,7 +48,7 @@ public sealed class BitwiseComparer<T> :
     /// <returns><see langword="true"/>, if both values are equal; otherwise, <see langword="false"/>.</returns>
     public static bool Equals<TOther>(in T first, in TOther second)
         where TOther : unmanaged, allows ref struct
-        => MemoryMarshal.AsReadOnlyBytes(in first).SequenceEqual(MemoryMarshal.AsReadOnlyBytes(in second));
+        => AdvancedHelpers.Equals(MemoryMarshal.AsReadOnlyBytes(in first), MemoryMarshal.AsReadOnlyBytes(in second));
 
     /// <summary>
     /// Compares bits of two values of the different type.
@@ -58,7 +59,7 @@ public sealed class BitwiseComparer<T> :
     /// <returns>A value that indicates the relative order of the objects being compared.</returns>
     public static int Compare<TOther>(in T first, in TOther second)
         where TOther : unmanaged, allows ref struct
-        => MemoryMarshal.AsReadOnlyBytes(in first).SequenceCompareTo(MemoryMarshal.AsReadOnlyBytes(in second));
+        => AdvancedHelpers.Compare(MemoryMarshal.AsReadOnlyBytes(in first), MemoryMarshal.AsReadOnlyBytes(in second));
 
     /// <summary>
     /// Computes hash code for the structure content.
@@ -110,7 +111,7 @@ public sealed class BitwiseComparer<T> :
         => Equals(alternate, in other);
     
     private static bool Equals(ReadOnlySpan<byte> alternate, ref readonly T other)
-        => alternate.SequenceEqual(MemoryMarshal.AsReadOnlyBytes(in other));
+        => AdvancedHelpers.Equals(alternate, MemoryMarshal.AsReadOnlyBytes(in other));
 
     /// <inheritdoc/>
     int IAlternateEqualityComparer<ReadOnlySpan<byte>, T>.GetHashCode(ReadOnlySpan<byte> alternate)
