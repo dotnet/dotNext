@@ -1,6 +1,32 @@
 Release Notes
 ====
 
+# 12-16-2026
+<a href="https://www.nuget.org/packages/dotnext/6.17.2">DotNext 6.17.2</a>
+* Fix memory management and allocator handling in `Collection.Copy`
+* Improved performance of `IsDefault` method and `IsZeroed` extension property: [323](https://github.com/dotnet/dotNext/pull/323)
+
+<a href="https://www.nuget.org/packages/dotnext.metaprogramming/6.17.2">DotNext.Metaprogramming 6.17.2</a>
+* Updated dependencies
+
+<a href="https://www.nuget.org/packages/dotnext.unsafe/6.17.2">DotNext.Unsafe 6.17.2</a>
+* Updated dependencies
+
+<a href="https://www.nuget.org/packages/dotnext.threading/6.17.2">DotNext.Threading 6.17.2</a>
+* `LeaseProvider<TKey, TMetadata>` and `LeaseProvider<TMetadata>` respects the lease version in `Release` operation
+
+<a href="https://www.nuget.org/packages/dotnext.io/6.17.2">DotNext.IO 6.17.2</a>
+* Updated dependencies
+
+<a href="https://www.nuget.org/packages/dotnext.net.cluster/6.17.2">DotNext.Net.Cluster 6.17.2</a>
+* Minor performance improvements of the commit quorum processing in Raft
+
+<a href="https://www.nuget.org/packages/dotnext.aspnetcore.cluster/6.17.2">DotNext.AspNetCore.Cluster 6.17.2</a>
+* Updated dependencies
+
+<a href="https://www.nuget.org/packages/dotnext.maintenanceservices/1.17.2">DotNext.MaintenanceServices 1.17.2</a>
+* Updated dependencies
+
 # 12-13-2026
 <a href="https://www.nuget.org/packages/dotnext/6.17.1">DotNext 6.17.1</a>
 * Minor code cleanup
