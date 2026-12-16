@@ -1,4 +1,5 @@
 using System.IO.Hashing;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using static System.Runtime.CompilerServices.Unsafe;
 
@@ -48,7 +49,7 @@ public sealed class BitwiseComparer<T> :
     /// <returns><see langword="true"/>, if both values are equal; otherwise, <see langword="false"/>.</returns>
     public static bool Equals<TOther>(in T first, in TOther second)
         where TOther : unmanaged, allows ref struct
-        => AdvancedHelpers.Equals(MemoryMarshal.AsReadOnlyBytes(in first), MemoryMarshal.AsReadOnlyBytes(in second));
+        => MemoryMarshal.AsReadOnlyBytes(in first).SequenceEqual(MemoryMarshal.AsReadOnlyBytes(in second));
 
     /// <summary>
     /// Compares bits of two values of the different type.
@@ -57,9 +58,12 @@ public sealed class BitwiseComparer<T> :
     /// <param name="first">The first value to compare.</param>
     /// <param name="second">The second value to compare.</param>
     /// <returns>A value that indicates the relative order of the objects being compared.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static int Compare<TOther>(in T first, in TOther second)
         where TOther : unmanaged, allows ref struct
-        => AdvancedHelpers.Compare(MemoryMarshal.AsReadOnlyBytes(in first), MemoryMarshal.AsReadOnlyBytes(in second));
+        => SizeOf<T>() <= 16 && SizeOf<T>() == SizeOf<TOther>()
+            ? AdvancedHelpers.Compare(in InToRef<T, byte>(in first), in InToRef<TOther, byte>(in second), SizeOf<T>())
+            : MemoryMarshal.AsReadOnlyBytes(in first).SequenceCompareTo(MemoryMarshal.AsReadOnlyBytes(in second));
 
     /// <summary>
     /// Computes hash code for the structure content.
@@ -111,7 +115,7 @@ public sealed class BitwiseComparer<T> :
         => Equals(alternate, in other);
     
     private static bool Equals(ReadOnlySpan<byte> alternate, ref readonly T other)
-        => AdvancedHelpers.Equals(alternate, MemoryMarshal.AsReadOnlyBytes(in other));
+        => alternate.SequenceEqual(MemoryMarshal.AsReadOnlyBytes(in other));
 
     /// <inheritdoc/>
     int IAlternateEqualityComparer<ReadOnlySpan<byte>, T>.GetHashCode(ReadOnlySpan<byte> alternate)

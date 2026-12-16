@@ -86,21 +86,30 @@ public static partial class AdvancedHelpers
             => Unsafe.ReadUnaligned<T>(in Unsafe.Add(ref Unsafe.AsRef(in start), offset));
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal static int CompareUnaligned(ref readonly byte first, ref readonly byte second, nuint length)
+        => length <= int.MaxValue
+            ? CompareSpan(in first, in second, (int)length)
+            : CompareLarge(in first, in second, length);
+
+    private static int CompareSpan(ref readonly byte first, ref readonly byte second, int length)
+        => MemoryMarshal.CreateReadOnlySpan(in first, length)
+            .SequenceCompareTo(MemoryMarshal.CreateReadOnlySpan(in second, length));
+
+    private static int CompareLarge(ref readonly byte first, ref readonly byte second, nuint length)
     {
-        var comparison = 0;
-        for (int count;
-             length > 0 && comparison is 0;
-             length -= (uint)count,
-             first = ref Unsafe.Add(ref Unsafe.AsRef(in first), count),
-             second = ref Unsafe.Add(ref Unsafe.AsRef(in second), count))
+        while (length > int.MaxValue)
         {
-            count = int.CreateSaturating(length);
-            comparison = MemoryMarshal.CreateReadOnlySpan(in first, count)
-                .SequenceCompareTo(MemoryMarshal.CreateReadOnlySpan(in second, count));
+            var result = CompareSpan(in first, in second, int.MaxValue);
+            if (result is not 0)
+                return result;
+
+            first = ref Unsafe.Add(ref Unsafe.AsRef(in first), int.MaxValue);
+            second = ref Unsafe.Add(ref Unsafe.AsRef(in second), int.MaxValue);
+            length -= int.MaxValue;
         }
 
-        return comparison;
+        return CompareSpan(in first, in second, (int)length);
     }
 
     internal static bool EqualsUnaligned(ref readonly byte first, ref readonly byte second, nuint length)

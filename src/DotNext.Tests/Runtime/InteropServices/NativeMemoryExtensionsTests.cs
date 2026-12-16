@@ -5,6 +5,18 @@ namespace DotNext.Runtime.InteropServices;
 public class NativeMemoryExtensionsTests : Test
 {
     [Fact]
+    public static unsafe void CompareUnalignedBlocks()
+    {
+        byte* x = stackalloc byte[] { 1, 2, 3, 4, 5 };
+        byte* y = stackalloc byte[] { 0, 2, 3, 9, 0 };
+
+        Equal(0, NativeMemory.Compare(null, null, 0));
+        Equal(0, NativeMemory.Compare(x + 1, y + 1, 2));
+        Equal(-5, NativeMemory.Compare(x + 1, y + 1, 4));
+        Equal(5, NativeMemory.Compare(y + 1, x + 1, 4));
+    }
+
+    [Fact]
     public static unsafe void SwapValuesByPointer()
     {
         var x = 10;

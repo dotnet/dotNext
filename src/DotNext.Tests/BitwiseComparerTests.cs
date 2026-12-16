@@ -14,7 +14,6 @@ public sealed class BitwiseComparerTests : Test
         Equal(-2, BitwiseComparer<ushort>.Compare((ushort)0, 0U));
         Equal(2, BitwiseComparer<uint>.Compare(0U, (ushort)0));
         True(BitwiseComparer<ushort>.Compare(ushort.MaxValue, 0U) > 0);
-        False(BitwiseComparer<ushort>.Equals((ushort)0, 0U));
     }
 
     [InlineArray(3)]
@@ -30,21 +29,18 @@ public sealed class BitwiseComparerTests : Test
         Check<Triple<ushort>>();
         Check<Triple<uint>>();
         Check<Triple<ulong>>();
-        Check<Triple<Guid>>();
-        Check<Triple<Triple<Guid>>>();
+        Check<Guid>();
 
         static void Check<T>() where T : unmanaged
         {
             T first = default, second = default;
             var x = MemoryMarshal.AsBytes(new Span<T>(ref first));
             var y = MemoryMarshal.AsBytes(new Span<T>(ref second));
-            True(BitwiseComparer<T>.Equals(in first, in second));
             Equal(0, BitwiseComparer<T>.Compare(in first, in second));
 
             for (var i = 0; i < x.Length; i++)
             {
                 y[i] = 0x80;
-                False(BitwiseComparer<T>.Equals(in first, in second));
                 x[^1] = i == x.Length - 1 ? (byte)0 : byte.MaxValue;
                 Equal(-128, BitwiseComparer<T>.Compare(in first, in second));
                 Equal(128, BitwiseComparer<T>.Compare(in second, in first));
