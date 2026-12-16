@@ -27,26 +27,24 @@ public static partial class AdvancedHelpers
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal static bool IsZero(ref readonly byte address, nuint length)
     {
-        ref var start = ref Unsafe.AsRef(in address);
-
         // The first and last blocks may overlap without affecting the OR.
         return length switch
         {
             0 => true,
-            sizeof(byte) => start is 0,
-            sizeof(ushort) => Unsafe.ReadUnaligned<ushort>(in start) is 0,
-            sizeof(ushort) + sizeof(byte) => (Unsafe.ReadUnaligned<ushort>(in start) | Unsafe.Add(ref start, 2)) is 0,
-            sizeof(uint) => Unsafe.ReadUnaligned<uint>(in start) is 0U,
-            5 or 6 or 7 => (Unsafe.ReadUnaligned<uint>(in start) | Read<uint>(ref start, length - 4)) is 0U,
-            sizeof(ulong) => Unsafe.ReadUnaligned<ulong>(in start) is 0UL,
-            <= sizeof(ulong) * 2 => (Unsafe.ReadUnaligned<ulong>(in start) | Read<ulong>(ref start, length - 8)) is 0UL,
+            sizeof(byte) => address is 0,
+            sizeof(ushort) => Unsafe.ReadUnaligned<ushort>(in address) is 0,
+            sizeof(ushort) + sizeof(byte) => (Unsafe.ReadUnaligned<ushort>(in address) | Read<byte>(in address, 2)) is 0,
+            sizeof(uint) => Unsafe.ReadUnaligned<uint>(in address) is 0U,
+            5 or 6 or 7 => (Unsafe.ReadUnaligned<uint>(in address) | Read<uint>(in address, length - 4)) is 0U,
+            sizeof(ulong) => Unsafe.ReadUnaligned<ulong>(in address) is 0UL,
+            <= sizeof(ulong) * 2 => (Unsafe.ReadUnaligned<ulong>(in address) | Read<ulong>(in address, length - 8)) is 0UL,
             <= 32 when Vector128.IsHardwareAccelerated
-                => (Vector128.LoadUnsafe(in start) | Vector128.LoadUnsafe(in start, length - 16)) == Vector128<byte>.Zero,
+                => (Vector128.LoadUnsafe(in address) | Vector128.LoadUnsafe(in address, length - 16)) == Vector128<byte>.Zero,
             > 32 and <= 64 when Vector256.IsHardwareAccelerated
-                => (Vector256.LoadUnsafe(in start) | Vector256.LoadUnsafe(in start, length - 32)) == Vector256<byte>.Zero,
+                => (Vector256.LoadUnsafe(in address) | Vector256.LoadUnsafe(in address, length - 32)) == Vector256<byte>.Zero,
             _ => Vector.IsHardwareAccelerated && length >= (nuint)(2 * Vector<byte>.Count)
-                ? Vectorized(in start, length)
-                : SoftwareFallback(ref start, length)
+                ? Vectorized(in address, length)
+                : SoftwareFallback(in address, length)
         };
 
         static bool Vectorized(ref readonly byte start, nuint length)
@@ -67,7 +65,7 @@ public static partial class AdvancedHelpers
             return tail == Vector<byte>.Zero;
         }
 
-        static bool SoftwareFallback(ref byte start, nuint length)
+        static bool SoftwareFallback(ref readonly byte start, nuint length)
         {
             nuint wordSize = (uint)nuint.Size;
             Debug.Assert(length >= wordSize);
@@ -75,17 +73,17 @@ public static partial class AdvancedHelpers
             var last = length - wordSize;
             for (nuint offset = 0U; offset < last; offset += wordSize)
             {
-                if (Read<nuint>(ref start, offset) is not 0U)
+                if (Read<nuint>(in start, offset) is not 0U)
                     return false;
             }
 
-            return Read<nuint>(ref start, last) is 0;
+            return Read<nuint>(in start, last) is 0;
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        static T Read<T>(ref byte start, nuint offset)
+        static T Read<T>(ref readonly byte start, nuint offset)
             where T : unmanaged, IBinaryInteger<T>
-            => Unsafe.ReadUnaligned<T>(in Unsafe.Add(ref start, offset));
+            => Unsafe.ReadUnaligned<T>(in Unsafe.Add(ref Unsafe.AsRef(in start), offset));
     }
 
     internal static int CompareUnaligned(ref readonly byte first, ref readonly byte second, nuint length)
