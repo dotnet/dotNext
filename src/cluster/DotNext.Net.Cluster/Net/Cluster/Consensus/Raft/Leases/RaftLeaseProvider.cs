@@ -39,6 +39,9 @@ public abstract class RaftLeaseProvider<TKey, TMetadata> : LeaseProvider<TKey, T
     // The renewal stamp of the particular version of the lease, created within the leadership term
     private readonly RenewalStampDictionary<TKey> stamps;
 
+    // Shared barrier allocated lazily only when a concurrent caller observes Status.Replicating
+    private TaskCompletionSource? replicationBarrier;
+
     /// <summary>
     /// Initializes a new lease provider.
     /// </summary>
@@ -115,27 +118,37 @@ public abstract class RaftLeaseProvider<TKey, TMetadata> : LeaseProvider<TKey, T
     protected sealed override async ValueTask<LeaseState<TMetadata>?> TryGetStateAsync<TOperation>(TKey leaseId,
         TOperation operation, CancellationToken token)
     {
-        // The state must be observed by the leader only. Otherwise, the stale state of the follower can be reported
-        // to the caller (e.g., the lease that is not yet applied is reported as absent). Moreover, if the state is observed
-        // before the leadership is confirmed, and the transition is attempted after that, the renewal fails
-        // spuriously, because the stamp doesn't belong to the term.
-        if (cluster.LeadershipTicket is not { } ticket)
-            throw new NotLeaderException();
-
-        if (await ReadStateAsync(leaseId, operation, token).ConfigureAwait(false) is { } current
-            && stamps.TryGetRenewalStamp(leaseId, current.Version, ticket.Term, out var renewalStamp))
-            return current with { RenewalStamp = renewalStamp };
-
-        // The lease is absent, it's observed for the first time within the current term, or the outcome of its last
-        // transition is unknown. Make sure that the entries committed by the previous leaders are applied, so the state
-        // is not stale. Otherwise, the lease that is not yet applied is reported as absent. The weak barrier waits for
-        // the write barrier (the first entry of the term) to be applied, which implies that all the entries of the previous
-        // terms are applied. The entries of the current term are not reported to their callers until applied, so observing
-        // the state before them is linearizable, unless the outcome of the transition is unknown (see TryUpdateStateAsync).
-        // Then the strong barrier is applied, which waits for all the entries appended to the log, including the entry
-        // of that transition. The barrier throws NotLeaderException if the leadership is lost.
         for (RenewalStamp? resolved = null;;)
         {
+            // The state must be observed by the leader only. Otherwise, the stale state of the follower can be reported
+            // to the caller (e.g., the lease that is not yet applied is reported as absent). Moreover, if the state is observed
+            // before the leadership is confirmed, and the transition is attempted after that, the renewal fails
+            // spuriously, because the stamp doesn't belong to the term.
+            if (cluster.LeadershipTicket is not { } ticket)
+                throw new NotLeaderException();
+
+            if (!resolved.HasValue
+                && await ReadStateAsync(leaseId, operation, token).ConfigureAwait(false) is { } current
+                && stamps.TryGetValue(leaseId, out var entry))
+            {
+                if (entry.State is RenewalStamp.Status.Replicating && entry.Term == ticket.Term)
+                {
+                    await WaitForReplicationAsync(leaseId, ticket.Term, token).ConfigureAwait(false);
+                    continue;
+                }
+
+                if (entry.TryGetStamp(current.Version, ticket.Term, out var renewalStamp))
+                    return current with { RenewalStamp = renewalStamp };
+            }
+
+            // The lease is absent, it's observed for the first time within the current term, or the outcome of its last
+            // transition is unknown. Make sure that the entries committed by the previous leaders are applied, so the state
+            // is not stale. Otherwise, the lease that is not yet applied is reported as absent. The weak barrier waits for
+            // the write barrier (the first entry of the term) to be applied, which implies that all the entries of the previous
+            // terms are applied. The entries of the current term are not reported to their callers until applied, so observing
+            // the state before them is linearizable, unless the outcome of the transition is unknown (see TryUpdateStateAsync).
+            // Then the strong barrier is applied, which waits for all the entries appended to the log, including the entry
+            // of that transition. The barrier throws NotLeaderException if the leadership is lost.
             await cluster.ApplyReadBarrierAsync(ticket, resolved.HasValue ? ReadBarrierType.Strong : ReadBarrierType.Weak, token)
                 .ConfigureAwait(false);
 
@@ -144,6 +157,15 @@ public abstract class RaftLeaseProvider<TKey, TMetadata> : LeaseProvider<TKey, T
                 // Deleted lease
                 await RemoveStampOfDeletedLeaseAsync(leaseId, token).ConfigureAwait(false);
                 return null;
+            }
+
+            if (stamps.TryGetValue(leaseId, out var replicatingEntry)
+                && replicatingEntry.State is RenewalStamp.Status.Replicating
+                && replicatingEntry.Term == ticket.Term)
+            {
+                await WaitForReplicationAsync(leaseId, ticket.Term, token).ConfigureAwait(false);
+                resolved = null;
+                continue;
             }
 
             if (stamps.GetOrCreate(leaseId, actual.Version, ticket.Term, in resolved, out var indeterminate) is { } stamp)
@@ -188,6 +210,7 @@ public abstract class RaftLeaseProvider<TKey, TMetadata> : LeaseProvider<TKey, T
     /// </remarks>
     protected override async ValueTask<bool> ForgetAsync(TKey leaseId, CancellationToken token = default)
     {
+        ArgumentNullException.ThrowIfNull<TKey>(leaseId);
         await RemoveStampOfDeletedLeaseAsync(leaseId, token).ConfigureAwait(false);
 
         try
@@ -234,13 +257,33 @@ public abstract class RaftLeaseProvider<TKey, TMetadata> : LeaseProvider<TKey, T
         return true;
     }
 
+    private Task WaitForReplicationAsync(TKey leaseId, long term, CancellationToken token)
+    {
+        var barrier = EnsureInitialized(ref replicationBarrier);
+
+        // Re-check after publishing the barrier so we never await a replication that already updated stamps
+        return stamps.TryGetValue(leaseId, out var entry)
+               && entry.State is RenewalStamp.Status.Replicating
+               && entry.Term == term
+            ? barrier.Task.WaitAsync(token)
+            : Task.CompletedTask;
+
+        static TaskCompletionSource EnsureInitialized(ref TaskCompletionSource? replicationBarrier)
+        {
+            TaskCompletionSource newSource;
+            return Volatile.Read(in replicationBarrier)
+                   ?? Interlocked.CompareExchange(ref replicationBarrier, newSource = new(TaskCreationOptions.RunContinuationsAsynchronously), null)
+                   ?? newSource;
+        }
+    }
+
     private async ValueTask<bool> ReplicateAsync<TOperation>(TKey leaseId, RenewalStamp expectedStamp,
         LeaseState<TMetadata> expected, LeaseState<TMetadata> update, TOperation operation, CancellationToken token)
         where TOperation : struct, ILeaseOperationContext
     {
-        // Mark the stamp as replicating to prevent concurrent transitions. The observers never get the stamp
-        // of the replicating entry (see RenewalStamp.TryGetStamp), and the replicating entry never matches the expected
-        // stamp of the renewal, so the lease cannot be renewed in memory while its transition is in flight.
+        // Mark the stamp as replicating to prevent concurrent transitions. Concurrent observers wait for replication
+        // to complete instead of observing a synthetic stamp, and the replicating entry never matches the expected
+        // stamp of a renewal, so the lease cannot be renewed in memory while its transition is in flight.
         var replicating = expectedStamp with { State = RenewalStamp.Status.Replicating };
         if (!stamps.TryUpdate(leaseId, replicating, expectedStamp))
             return false;
@@ -248,41 +291,49 @@ public abstract class RaftLeaseProvider<TKey, TMetadata> : LeaseProvider<TKey, T
         bool result;
         try
         {
-            result = await TryReplicateAsync(leaseId, expected, update, operation, expectedStamp.Term, token).ConfigureAwait(false);
-        }
-        catch
-        {
-            // The outcome is unknown (e.g., the replication is canceled): the entry can be in the log already and committed
-            // later. The marker is replaced atomically, so the old version cannot get a new stamp until the next observation
-            // applies the strong barrier. Otherwise, the old owner can be renewed right before the transition
-            // (e.g., the acquisition by another owner) takes effect.
-            stamps.TryUpdate(leaseId, replicating with { State = RenewalStamp.Status.Indeterminate }, replicating);
-            throw;
-        }
+            try
+            {
+                result = await TryReplicateAsync(leaseId, expected, update, operation, expectedStamp.Term, token).ConfigureAwait(false);
+            }
+            catch
+            {
+                // The outcome is unknown (e.g., the replication is canceled): the entry can be in the log already and committed
+                // later. The marker is replaced atomically, so the old version cannot get a new stamp until the next observation
+                // applies the strong barrier. Otherwise, the old owner can be renewed right before the transition
+                // (e.g., the acquisition by another owner) takes effect.
+                stamps.TryUpdate(leaseId, replicating with { State = RenewalStamp.Status.Indeterminate }, replicating);
+                throw;
+            }
 
-        // The entry is applied by TryReplicateAsync, so the stamp for the new version is visible after the state.
-        // If the transition is rejected by the state machine, the marker is removed, so the next observation gets
-        // a new stamp, which restarts the expiration tracking. That's safe, because it delays the takeover only.
-        if (result)
-        {
-            stamps.TryUpdate(leaseId, expectedStamp with { Version = update.Version, Stamp = update.RenewalStamp }, replicating);
-        }
-        else
-        {
-            stamps.TryRemoveExact(leaseId, replicating);
-        }
+            // The entry is applied by TryReplicateAsync, so the stamp for the new version is visible after the state.
+            // If the transition is rejected by the state machine, the marker is removed, so the next observation gets
+            // a new stamp, which restarts the expiration tracking. That's safe, because it delays the takeover only.
+            if (result)
+            {
+                stamps.TryUpdate(leaseId, expectedStamp with { Version = update.Version, Stamp = update.RenewalStamp }, replicating);
+            }
+            else
+            {
+                stamps.TryRemoveExact(leaseId, replicating);
+            }
 
-        return result;
+            return result;
+        }
+        finally
+        {
+            Interlocked.Exchange(ref replicationBarrier, null)?.TrySetResult();
+        }
     }
 
     /// <inheritdoc/>
     protected override void Dispose(bool disposing)
     {
+        base.Dispose(disposing);
+
         if (disposing)
         {
             stamps.Clear();
+            Interlocked.Exchange(ref replicationBarrier, null)?.TrySetResult();
         }
-
-        base.Dispose(disposing);
     }
 }
