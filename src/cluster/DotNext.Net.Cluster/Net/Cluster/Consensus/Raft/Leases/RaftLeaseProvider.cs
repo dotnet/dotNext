@@ -131,7 +131,7 @@ public abstract class RaftLeaseProvider<TKey, TMetadata> : LeaseProvider<TKey, T
                 && await ReadStateAsync(leaseId, operation, token).ConfigureAwait(false) is { } current
                 && stamps.TryGetValue(leaseId, out var entry))
             {
-                if (entry.State is RenewalStamp.Status.Replicating && entry.Term == ticket.Term)
+                if (entry.IsReplicating(ticket.Term))
                 {
                     await WaitForReplicationAsync(leaseId, ticket.Term, token).ConfigureAwait(false);
                     continue;
@@ -159,9 +159,7 @@ public abstract class RaftLeaseProvider<TKey, TMetadata> : LeaseProvider<TKey, T
                 return null;
             }
 
-            if (stamps.TryGetValue(leaseId, out var replicatingEntry)
-                && replicatingEntry.State is RenewalStamp.Status.Replicating
-                && replicatingEntry.Term == ticket.Term)
+            if (stamps.TryGetValue(leaseId, out var replicatingEntry) && replicatingEntry.IsReplicating(ticket.Term))
             {
                 await WaitForReplicationAsync(leaseId, ticket.Term, token).ConfigureAwait(false);
                 resolved = null;
@@ -241,7 +239,7 @@ public abstract class RaftLeaseProvider<TKey, TMetadata> : LeaseProvider<TKey, T
     private async ValueTask<bool> RenewAsync(TKey leaseId, RenewalStamp expected, Guid newStamp, LeadershipTicket ticket,
         CancellationToken token)
     {
-        if (!stamps.TryUpdate(leaseId, expected with { Stamp = newStamp }, expected))
+        if (!stamps.TryUpdateStamp(leaseId, newStamp, expected))
             return false;
 
         // The renewal is visible to the local observers immediately, but it's reported to the owner only if the leadership
@@ -262,9 +260,7 @@ public abstract class RaftLeaseProvider<TKey, TMetadata> : LeaseProvider<TKey, T
         var barrier = EnsureInitialized(ref replicationBarrier);
 
         // Re-check after publishing the barrier so we never await a replication that already updated stamps
-        return stamps.TryGetValue(leaseId, out var entry)
-               && entry.State is RenewalStamp.Status.Replicating
-               && entry.Term == term
+        return stamps.TryGetValue(leaseId, out var entry) && entry.IsReplicating(term)
             ? barrier.Task.WaitAsync(token)
             : Task.CompletedTask;
 
@@ -277,23 +273,36 @@ public abstract class RaftLeaseProvider<TKey, TMetadata> : LeaseProvider<TKey, T
         }
     }
 
+    private TaskCompletionSource? TryDetachBarrier()
+        => Interlocked.Exchange(ref replicationBarrier, null);
+
     private async ValueTask<bool> ReplicateAsync<TOperation>(TKey leaseId, RenewalStamp expectedStamp,
         LeaseState<TMetadata> expected, LeaseState<TMetadata> update, TOperation operation, CancellationToken token)
         where TOperation : struct, ILeaseOperationContext
     {
+        bool result;
+
         // Mark the stamp as replicating to prevent concurrent transitions. Concurrent observers wait for replication
         // to complete instead of observing a synthetic stamp, and the replicating entry never matches the expected
         // stamp of a renewal, so the lease cannot be renewed in memory while its transition is in flight.
         var replicating = expectedStamp with { State = RenewalStamp.Status.Replicating };
-        if (!stamps.TryUpdate(leaseId, replicating, expectedStamp))
-            return false;
-
-        bool result;
-        try
+        if (stamps.TryUpdate(leaseId, replicating, expectedStamp))
         {
             try
             {
                 result = await TryReplicateAsync(leaseId, expected, update, operation, expectedStamp.Term, token).ConfigureAwait(false);
+
+                // The entry is applied by TryReplicateAsync, so the stamp for the new version is visible after the state.
+                // If the transition is rejected by the state machine, the marker is removed, so the next observation gets
+                // a new stamp, which restarts the expiration tracking. That's safe, because it delays the takeover only.
+                if (result)
+                {
+                    stamps.TryUpdate(leaseId, expectedStamp with { Version = update.Version, Stamp = update.RenewalStamp }, replicating);
+                }
+                else
+                {
+                    stamps.TryRemoveExact(leaseId, replicating);
+                }
             }
             catch
             {
@@ -301,28 +310,20 @@ public abstract class RaftLeaseProvider<TKey, TMetadata> : LeaseProvider<TKey, T
                 // later. The marker is replaced atomically, so the old version cannot get a new stamp until the next observation
                 // applies the strong barrier. Otherwise, the old owner can be renewed right before the transition
                 // (e.g., the acquisition by another owner) takes effect.
-                stamps.TryUpdate(leaseId, replicating with { State = RenewalStamp.Status.Indeterminate }, replicating);
+                stamps.MarkAsIndeterminate(leaseId, replicating);
                 throw;
             }
-
-            // The entry is applied by TryReplicateAsync, so the stamp for the new version is visible after the state.
-            // If the transition is rejected by the state machine, the marker is removed, so the next observation gets
-            // a new stamp, which restarts the expiration tracking. That's safe, because it delays the takeover only.
-            if (result)
+            finally
             {
-                stamps.TryUpdate(leaseId, expectedStamp with { Version = update.Version, Stamp = update.RenewalStamp }, replicating);
+                TryDetachBarrier()?.TrySetResult();
             }
-            else
-            {
-                stamps.TryRemoveExact(leaseId, replicating);
-            }
-
-            return result;
         }
-        finally
+        else
         {
-            Interlocked.Exchange(ref replicationBarrier, null)?.TrySetResult();
+            result = false;
         }
+
+        return result;
     }
 
     /// <inheritdoc/>
@@ -333,7 +334,8 @@ public abstract class RaftLeaseProvider<TKey, TMetadata> : LeaseProvider<TKey, T
         if (disposing)
         {
             stamps.Clear();
-            Interlocked.Exchange(ref replicationBarrier, null)?.TrySetResult();
+            if (TryDetachBarrier() is { } barrier)
+                TrySetDisposedException(barrier);
         }
     }
 }

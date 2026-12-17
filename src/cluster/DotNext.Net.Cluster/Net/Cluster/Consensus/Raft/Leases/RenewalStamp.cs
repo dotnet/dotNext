@@ -43,6 +43,9 @@ internal readonly record struct RenewalStamp(long Version, Guid Stamp, long Term
         };
     }
 
+    public bool IsReplicating(long expectedTerm)
+        => State is Status.Replicating && Term == expectedTerm;
+
     public enum Status
     {
         // The stamp is valid for its version
