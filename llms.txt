@@ -128,6 +128,7 @@
 - [DotNext.Net.Cluster.Consensus.Raft.Commands](https://dotnet.github.io/dotNext/api/DotNext.Net.Cluster.Consensus.Raft.Commands.html)
 - [DotNext.Net.Cluster.Consensus.Raft.Extensions](https://dotnet.github.io/dotNext/api/DotNext.Net.Cluster.Consensus.Raft.Extensions.html)
 - [DotNext.Net.Cluster.Consensus.Raft.Http](https://dotnet.github.io/dotNext/api/DotNext.Net.Cluster.Consensus.Raft.Http.html)
+- [DotNext.Net.Cluster.Consensus.Raft.Leases](https://dotnet.github.io/dotNext/api/DotNext.Net.Cluster.Consensus.Raft.Leases.html)
 - [DotNext.Net.Cluster.Consensus.Raft.Membership](https://dotnet.github.io/dotNext/api/DotNext.Net.Cluster.Consensus.Raft.Membership.html)
 - [DotNext.Net.Cluster.Consensus.Raft.StateMachine](https://dotnet.github.io/dotNext/api/DotNext.Net.Cluster.Consensus.Raft.StateMachine.html)
 - [DotNext.Net.Cluster.Discovery](https://dotnet.github.io/dotNext/api/DotNext.Net.Cluster.Discovery.html)

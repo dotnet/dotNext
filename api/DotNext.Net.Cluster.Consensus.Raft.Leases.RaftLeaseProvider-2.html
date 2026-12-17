@@ -1,0 +1,967 @@
+<!DOCTYPE html>
+<!--[if IE]><![endif]-->
+<html>
+
+  <head>
+    <meta charset="utf-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge,chrome=1">
+    <title>Class RaftLeaseProvider&lt;TKey, TMetadata&gt; | .NEXT </title>
+    <meta name="viewport" content="width=device-width">
+    <meta name="title" content="Class RaftLeaseProvider&lt;TKey, TMetadata&gt; | .NEXT ">
+    <meta name="generator" content="docfx ">
+  
+    <link rel="shortcut icon" href="../fav.ico">
+    <link rel="stylesheet" href="../styles/docfx.vendor.css">
+    <link rel="stylesheet" href="../styles/docfx.css">
+    <link rel="stylesheet" href="../styles/main.css">
+    <meta property="docfx:navrel" content="../toc.html">
+    <meta property="docfx:tocrel" content="toc.html">
+  
+  
+  
+  </head>  <body data-spy="scroll" data-target="#affix" data-offset="120">
+    <div id="wrapper">
+      <header>
+
+        <nav id="autocollapse" class="navbar navbar-inverse ng-scope" role="navigation">
+          <div class="container">
+            <div class="navbar-header">
+              <button type="button" class="navbar-toggle" data-toggle="collapse" data-target="#navbar">
+                <span class="sr-only">Toggle navigation</span>
+                <span class="icon-bar"></span>
+                <span class="icon-bar"></span>
+                <span class="icon-bar"></span>
+              </button>
+
+              <a class="navbar-brand" href="../index.html">
+                <img id="logo" class="svg" src="../doc_logo.png" alt="">
+              </a>
+            </div>
+            <div class="collapse navbar-collapse" id="navbar">
+              <form class="navbar-form navbar-right" role="search" id="search">
+                <div class="form-group">
+                  <input type="text" class="form-control" id="search-query" placeholder="Search" autocomplete="off">
+                </div>
+              </form>
+            </div>
+          </div>
+        </nav>
+
+        <div class="subnav navbar navbar-default">
+          <div class="container hide-when-search" id="breadcrumb">
+            <ul class="breadcrumb">
+              <li></li>
+            </ul>
+          </div>
+        </div>
+      </header>
+      <div role="main" class="container body-content hide-when-search">
+
+        <div class="sidenav hide-when-search">
+          <a class="btn toc-toggle collapse" data-toggle="collapse" href="#sidetoggle" aria-expanded="false" aria-controls="sidetoggle">Show / Hide Table of Contents</a>
+          <div class="sidetoggle collapse" id="sidetoggle">
+            <div id="sidetoc"></div>
+          </div>
+        </div>
+        <div class="article row grid-right">
+          <div class="col-md-10">
+            <article class="content wrap" id="_content" data-uid="DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider`2">
+
+
+
+  <h1 id="DotNext_Net_Cluster_Consensus_Raft_Leases_RaftLeaseProvider_2" data-uid="DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider`2" class="text-break">Class RaftLeaseProvider&lt;TKey, TMetadata&gt;</h1>
+  <div class="markdown level0 summary"><p>Represents the provider of the leases stored in the replicated state machine.</p>
+</div>
+  <div class="markdown level0 conceptual"></div>
+  <div class="inheritance">
+    <h5>Inheritance</h5>
+    <div class="level0"><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object">object</a></div>
+    <div class="level1"><a class="xref" href="DotNext.Disposable.html">Disposable</a></div>
+    <div class="level2"><a class="xref" href="https://github.com/dotnet/dotNext/blob/b7e745e2c68543c145e50b76c5cf7974516e6f85/src/DotNext.Threading/Threading/Leases/LeaseProvider.TKey.cs">LeaseProvider</a>&lt;TKey, TMetadata&gt;</div>
+    <div class="level3"><span class="xref">RaftLeaseProvider&lt;TKey, TMetadata&gt;</span></div>
+  </div>
+  <div class="implements">
+    <h5>Implements</h5>
+    <div><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.idisposable">IDisposable</a></div>
+  </div>
+  <div class="inheritedMembers">
+    <h5>Inherited Members</h5>
+    <div>
+      <a class="xref" href="DotNext.Threading.Leases.LeaseProvider-2.html#DotNext_Threading_Leases_LeaseProvider_2_ForgetAsync__0_System_Threading_CancellationToken_">LeaseProvider&lt;TKey, TMetadata&gt;.ForgetAsync(TKey, CancellationToken)</a>
+    </div>
+    <div>
+      <a class="xref" href="DotNext.Threading.Leases.LeaseProvider-2.html#DotNext_Threading_Leases_LeaseProvider_2_Forget__0_">LeaseProvider&lt;TKey, TMetadata&gt;.Forget(TKey)</a>
+    </div>
+    <div>
+      <a class="xref" href="DotNext.Threading.Leases.LeaseProvider-2.html#DotNext_Threading_Leases_LeaseProvider_2_TryAcquireAsync__1__0_System_Guid___0_System_Func___0__1_System_Threading_CancellationToken_System_Threading_Tasks_ValueTask__1___System_Threading_CancellationToken_">LeaseProvider&lt;TKey, TMetadata&gt;.TryAcquireAsync&lt;TArg&gt;(TKey, Guid, TArg, Func&lt;TArg, TMetadata, CancellationToken, ValueTask&lt;TMetadata&gt;&gt;, CancellationToken)</a>
+    </div>
+    <div>
+      <a class="xref" href="DotNext.Threading.Leases.LeaseProvider-2.html#DotNext_Threading_Leases_LeaseProvider_2_TryAcquireAsync__0_System_Guid_System_Threading_CancellationToken_">LeaseProvider&lt;TKey, TMetadata&gt;.TryAcquireAsync(TKey, Guid, CancellationToken)</a>
+    </div>
+    <div>
+      <a class="xref" href="DotNext.Threading.Leases.LeaseProvider-2.html#DotNext_Threading_Leases_LeaseProvider_2_AcquireAsync__1__0_System_Guid___0_System_Func___0__1_System_Threading_CancellationToken_System_Threading_Tasks_ValueTask__1___System_Threading_CancellationToken_">LeaseProvider&lt;TKey, TMetadata&gt;.AcquireAsync&lt;TArg&gt;(TKey, Guid, TArg, Func&lt;TArg, TMetadata, CancellationToken, ValueTask&lt;TMetadata&gt;&gt;, CancellationToken)</a>
+    </div>
+    <div>
+      <a class="xref" href="DotNext.Threading.Leases.LeaseProvider-2.html#DotNext_Threading_Leases_LeaseProvider_2_AcquireAsync__0_System_Guid_System_Threading_CancellationToken_">LeaseProvider&lt;TKey, TMetadata&gt;.AcquireAsync(TKey, Guid, CancellationToken)</a>
+    </div>
+    <div>
+      <a class="xref" href="DotNext.Threading.Leases.LeaseProvider-2.html#DotNext_Threading_Leases_LeaseProvider_2_TryRenewAsync__1__0_System_Guid_System_Boolean___0_System_Func___0__1_System_Threading_CancellationToken_System_Threading_Tasks_ValueTask__1___System_Threading_CancellationToken_">LeaseProvider&lt;TKey, TMetadata&gt;.TryRenewAsync&lt;TArg&gt;(TKey, Guid, bool, TArg, Func&lt;TArg, TMetadata, CancellationToken, ValueTask&lt;TMetadata&gt;&gt;, CancellationToken)</a>
+    </div>
+    <div>
+      <a class="xref" href="DotNext.Threading.Leases.LeaseProvider-2.html#DotNext_Threading_Leases_LeaseProvider_2_TryRenewAsync__0_System_Guid_System_Boolean_System_Threading_CancellationToken_">LeaseProvider&lt;TKey, TMetadata&gt;.TryRenewAsync(TKey, Guid, bool, CancellationToken)</a>
+    </div>
+    <div>
+      <a class="xref" href="DotNext.Threading.Leases.LeaseProvider-2.html#DotNext_Threading_Leases_LeaseProvider_2_ReleaseAsync__1__0_System_Guid___0_System_Func___0__1_System_Threading_CancellationToken_System_Threading_Tasks_ValueTask__1___System_Threading_CancellationToken_">LeaseProvider&lt;TKey, TMetadata&gt;.ReleaseAsync&lt;TArg&gt;(TKey, Guid, TArg, Func&lt;TArg, TMetadata, CancellationToken, ValueTask&lt;TMetadata&gt;&gt;, CancellationToken)</a>
+    </div>
+    <div>
+      <a class="xref" href="DotNext.Threading.Leases.LeaseProvider-2.html#DotNext_Threading_Leases_LeaseProvider_2_ReleaseAsync__0_System_Guid_System_Threading_CancellationToken_">LeaseProvider&lt;TKey, TMetadata&gt;.ReleaseAsync(TKey, Guid, CancellationToken)</a>
+    </div>
+    <div>
+      <a class="xref" href="DotNext.Threading.Leases.LeaseProvider-2.html#DotNext_Threading_Leases_LeaseProvider_2_ReleaseAsync__1__0_System_Guid_System_Int64___0_System_Func___0__1_System_Threading_CancellationToken_System_Threading_Tasks_ValueTask__1___System_Threading_CancellationToken_">LeaseProvider&lt;TKey, TMetadata&gt;.ReleaseAsync&lt;TArg&gt;(TKey, Guid, long, TArg, Func&lt;TArg, TMetadata, CancellationToken, ValueTask&lt;TMetadata&gt;&gt;, CancellationToken)</a>
+    </div>
+    <div>
+      <a class="xref" href="DotNext.Threading.Leases.LeaseProvider-2.html#DotNext_Threading_Leases_LeaseProvider_2_ReleaseAsync__0_System_Guid_System_Int64_System_Threading_CancellationToken_">LeaseProvider&lt;TKey, TMetadata&gt;.ReleaseAsync(TKey, Guid, long, CancellationToken)</a>
+    </div>
+    <div>
+      <a class="xref" href="DotNext.Threading.Leases.LeaseProvider-2.html#DotNext_Threading_Leases_LeaseProvider_2_UnsafeTryReleaseAsync__1__0___0_System_Func___0__1_System_Threading_CancellationToken_System_Threading_Tasks_ValueTask__1___System_Threading_CancellationToken_">LeaseProvider&lt;TKey, TMetadata&gt;.UnsafeTryReleaseAsync&lt;TArg&gt;(TKey, TArg, Func&lt;TArg, TMetadata, CancellationToken, ValueTask&lt;TMetadata&gt;&gt;, CancellationToken)</a>
+    </div>
+    <div>
+      <a class="xref" href="DotNext.Threading.Leases.LeaseProvider-2.html#DotNext_Threading_Leases_LeaseProvider_2_UnsafeTryReleaseAsync__0_System_Threading_CancellationToken_">LeaseProvider&lt;TKey, TMetadata&gt;.UnsafeTryReleaseAsync(TKey, CancellationToken)</a>
+    </div>
+    <div>
+      <a class="xref" href="DotNext.Threading.Leases.LeaseProvider-2.html#DotNext_Threading_Leases_LeaseProvider_2_UnsafeReleaseAsync__1__0___0_System_Func___0__1_System_Threading_CancellationToken_System_Threading_Tasks_ValueTask__1___System_Threading_CancellationToken_">LeaseProvider&lt;TKey, TMetadata&gt;.UnsafeReleaseAsync&lt;TArg&gt;(TKey, TArg, Func&lt;TArg, TMetadata, CancellationToken, ValueTask&lt;TMetadata&gt;&gt;, CancellationToken)</a>
+    </div>
+    <div>
+      <a class="xref" href="DotNext.Threading.Leases.LeaseProvider-2.html#DotNext_Threading_Leases_LeaseProvider_2_UnsafeReleaseAsync__0_System_Threading_CancellationToken_">LeaseProvider&lt;TKey, TMetadata&gt;.UnsafeReleaseAsync(TKey, CancellationToken)</a>
+    </div>
+    <div>
+      <a class="xref" href="DotNext.Threading.Leases.LeaseProvider-2.html#DotNext_Threading_Leases_LeaseProvider_2_ObserveAsync__0_System_Threading_CancellationToken_">LeaseProvider&lt;TKey, TMetadata&gt;.ObserveAsync(TKey, CancellationToken)</a>
+    </div>
+    <div>
+      <a class="xref" href="DotNext.Threading.Leases.LeaseProvider-2.html#DotNext_Threading_Leases_LeaseProvider_2_TryGetStateAsync__1__0___0_System_Threading_CancellationToken_">LeaseProvider&lt;TKey, TMetadata&gt;.TryGetStateAsync&lt;TOperation&gt;(TKey, TOperation, CancellationToken)</a>
+    </div>
+    <div>
+      <a class="xref" href="DotNext.Threading.Leases.LeaseProvider-2.html#DotNext_Threading_Leases_LeaseProvider_2_TryUpdateStateAsync__1__0_DotNext_Threading_Leases_LeaseState__1__DotNext_Threading_Leases_LeaseState__1____0_System_Threading_CancellationToken_">LeaseProvider&lt;TKey, TMetadata&gt;.TryUpdateStateAsync&lt;TOperation&gt;(TKey, LeaseState&lt;TMetadata&gt;, LeaseState&lt;TMetadata&gt;, TOperation, CancellationToken)</a>
+    </div>
+    <div>
+      <a class="xref" href="DotNext.Threading.Leases.LeaseProvider-2.html#DotNext_Threading_Leases_LeaseProvider_2_Dispose_System_Boolean_">LeaseProvider&lt;TKey, TMetadata&gt;.Dispose(bool)</a>
+    </div>
+    <div>
+      <a class="xref" href="DotNext.Threading.Leases.LeaseProvider-2.html#DotNext_Threading_Leases_LeaseProvider_2_LifetimeToken">LeaseProvider&lt;TKey, TMetadata&gt;.LifetimeToken</a>
+    </div>
+    <div>
+      <a class="xref" href="DotNext.Disposable.html#DotNext_Disposable_CreateException">Disposable.CreateException()</a>
+    </div>
+    <div>
+      <a class="xref" href="DotNext.Disposable.html#DotNext_Disposable_GetDisposedTask__1">Disposable.GetDisposedTask&lt;T&gt;()</a>
+    </div>
+    <div>
+      <a class="xref" href="DotNext.Disposable.html#DotNext_Disposable_TrySetDisposedException__1_System_Threading_Tasks_TaskCompletionSource___0__">Disposable.TrySetDisposedException&lt;T&gt;(TaskCompletionSource&lt;T&gt;)</a>
+    </div>
+    <div>
+      <a class="xref" href="DotNext.Disposable.html#DotNext_Disposable_TrySetDisposedException_System_Threading_Tasks_TaskCompletionSource_">Disposable.TrySetDisposedException(TaskCompletionSource)</a>
+    </div>
+    <div>
+      <a class="xref" href="DotNext.Disposable.html#DotNext_Disposable_DisposeAsyncCore">Disposable.DisposeAsyncCore()</a>
+    </div>
+    <div>
+      <a class="xref" href="DotNext.Disposable.html#DotNext_Disposable_DisposeAsync">Disposable.DisposeAsync()</a>
+    </div>
+    <div>
+      <a class="xref" href="DotNext.Disposable.html#DotNext_Disposable_TryBeginDispose">Disposable.TryBeginDispose()</a>
+    </div>
+    <div>
+      <a class="xref" href="DotNext.Disposable.html#DotNext_Disposable_Dispose">Disposable.Dispose()</a>
+    </div>
+    <div>
+      <a class="xref" href="DotNext.Disposable.html#DotNext_Disposable_Dispose_System_Collections_Generic_IEnumerable_System_IDisposable__">Disposable.Dispose(IEnumerable&lt;IDisposable&gt;)</a>
+    </div>
+    <div>
+      <a class="xref" href="DotNext.Disposable.html#DotNext_Disposable_DisposeAsync_System_Collections_Generic_IEnumerable_System_IAsyncDisposable__">Disposable.DisposeAsync(params IEnumerable&lt;IAsyncDisposable&gt;)</a>
+    </div>
+    <div>
+      <a class="xref" href="DotNext.Disposable.html#DotNext_Disposable_Dispose__1_System_ReadOnlySpan___0__">Disposable.Dispose&lt;TDisposable&gt;(params ReadOnlySpan&lt;TDisposable&gt;)</a>
+    </div>
+    <div>
+      <a class="xref" href="DotNext.Disposable.html#DotNext_Disposable_IsDisposed">Disposable.IsDisposed</a>
+    </div>
+    <div>
+      <a class="xref" href="DotNext.Disposable.html#DotNext_Disposable_IsDisposing">Disposable.IsDisposing</a>
+    </div>
+    <div>
+      <a class="xref" href="DotNext.Disposable.html#DotNext_Disposable_IsDisposingOrDisposed">Disposable.IsDisposingOrDisposed</a>
+    </div>
+    <div>
+      <a class="xref" href="DotNext.Disposable.html#DotNext_Disposable_DisposedTask">Disposable.DisposedTask</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.gettype">object.GetType()</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.memberwiseclone">object.MemberwiseClone()</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.tostring">object.ToString()</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.equals#system-object-equals(system-object)">object.Equals(object)</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.equals#system-object-equals(system-object-system-object)">object.Equals(object, object)</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.referenceequals">object.ReferenceEquals(object, object)</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.gethashcode">object.GetHashCode()</a>
+    </div>
+  </div>
+  <h6><strong>Namespace</strong>: <a class="xref" href="DotNext.html">DotNext</a>.<a class="xref" href="DotNext.Net.html">Net</a>.<a class="xref" href="DotNext.Net.Cluster.html">Cluster</a>.<a class="xref" href="DotNext.Net.Cluster.Consensus.html">Consensus</a>.<a class="xref" href="DotNext.Net.Cluster.Consensus.Raft.html">Raft</a>.<a class="xref" href="DotNext.Net.Cluster.Consensus.Raft.Leases.html">Leases</a></h6>
+  <h6><strong>Assembly</strong>: DotNext.Net.Cluster.dll</h6>
+  <h5 id="DotNext_Net_Cluster_Consensus_Raft_Leases_RaftLeaseProvider_2_syntax">Syntax</h5>
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public abstract class RaftLeaseProvider&lt;TKey, TMetadata&gt; : LeaseProvider&lt;TKey, TMetadata&gt;, IDisposable where TKey : notnull</code></pre>
+  </div>
+  <h5 class="typeParameters">Type Parameters</h5>
+  <table class="table table-bordered table-condensed">
+    <thead>
+      <tr>
+        <th>Name</th>
+        <th>Description</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><span class="parametername">TKey</span></td>
+        <td><p>The type of the lease identifier.</p>
+</td>
+      </tr>
+      <tr>
+        <td><span class="parametername">TMetadata</span></td>
+        <td><p>The type of the metadata associated with the lease.</p>
+</td>
+      </tr>
+    </tbody>
+  </table>
+  <h5 id="DotNext_Net_Cluster_Consensus_Raft_Leases_RaftLeaseProvider_2_remarks"><strong>Remarks</strong></h5>
+  <div class="markdown level0 remarks"><p>The state is read from the local copy of the state machine, while the transitions that change the version, the owner,
+or the metadata are replicated through the Raft log using compare-and-set semantics. Thus, the stale read can only
+cause the failed transition. The state is observed, and the transitions are performed by the leader only:
+all the operations fail with <a class="xref" href="DotNext.Net.Cluster.Consensus.Raft.NotLeaderException.html">NotLeaderException</a> on the follower.</p>
+<p>
+<a class="xref" href="DotNext.Threading.Leases.LeaseState-1.html#DotNext_Threading_Leases_LeaseState_1_RenewalStamp">RenewalStamp</a> is kept in memory by the leader, so the renewal by the same owner
+that doesn't change the metadata doesn't produce a log entry. The stamps are valid only within the leadership term
+they are created in. When the local node becomes the leader, the first observation of the lease gets a new stamp.
+As a result, the new leader waits for the full time-to-live before taking over the lease that was not released explicitly,
+because it cannot see the in-memory renewals granted by the previous leader. Call
+<a class="xref" href="DotNext.Threading.Leases.LeaseProvider-2.html#DotNext_Threading_Leases_LeaseProvider_2_ObserveAsync__0_System_Threading_CancellationToken_">ObserveAsync(TKey, CancellationToken)</a> for every held lease as soon as
+the local node becomes the leader, to start tracking the expiration as early as possible.
+</p>
+<p>
+The in-memory renewal is reported to the owner only after the heartbeat round confirms the leadership of the local node
+(see <a class="xref" href="DotNext.Net.Cluster.Consensus.Raft.IRaftCluster.html#DotNext_Net_Cluster_Consensus_Raft_IRaftCluster_EnsureLeadershipAsync_DotNext_Net_Cluster_Consensus_Raft_LeadershipTicket_System_Threading_CancellationToken_">EnsureLeadershipAsync(LeadershipTicket, CancellationToken)</a> and <a class="xref" href="DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider-2.html#DotNext_Net_Cluster_Consensus_Raft_Leases_RaftLeaseProvider_2_ForceRenewalConfirmation">ForceRenewalConfirmation</a>). The confirmation
+guarantees that no other leader could have been elected before the renewal request was received, so the new leader
+starts waiting for the full time-to-live later than the owner starts measuring its time-to-live.
+The deposed leader that is not yet aware of the new leader cannot confirm the renewal.
+</p>
+</div>
+  <h3 id="constructors">Constructors
+</h3>
+
+  <span class="small pull-right mobile-hide">
+    <a href="https://github.com/dotnet/dotNext/blob/b7e745e2c68543c145e50b76c5cf7974516e6f85/src/cluster/DotNext.Net.Cluster/Net/Cluster/Consensus/Raft/Leases/RaftLeaseProvider.cs">View Source</a>
+  </span>
+  <a id="DotNext_Net_Cluster_Consensus_Raft_Leases_RaftLeaseProvider_2__ctor_" data-uid="DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider`2.#ctor*"></a>
+  <h4 id="DotNext_Net_Cluster_Consensus_Raft_Leases_RaftLeaseProvider_2__ctor_DotNext_Net_Cluster_Consensus_Raft_IRaftCluster_System_Collections_Generic_IEqualityComparer__0__System_TimeProvider_" data-uid="DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider`2.#ctor(DotNext.Net.Cluster.Consensus.Raft.IRaftCluster,System.Collections.Generic.IEqualityComparer{`0},System.TimeProvider)">RaftLeaseProvider(IRaftCluster, IEqualityComparer&lt;TKey&gt;?, TimeProvider?)</h4>
+  <div class="markdown level1 summary"><p>Initializes a new lease provider.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+  <h5 class="declaration">Declaration</h5>
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">protected RaftLeaseProvider(IRaftCluster cluster, IEqualityComparer&lt;TKey&gt;? comparer = null, TimeProvider? provider = null)</code></pre>
+  </div>
+  <h5 class="parameters">Parameters</h5>
+  <table class="table table-bordered table-condensed">
+    <thead>
+      <tr>
+        <th>Type</th>
+        <th>Name</th>
+        <th>Description</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><a class="xref" href="DotNext.Net.Cluster.Consensus.Raft.IRaftCluster.html">IRaftCluster</a></td>
+        <td><span class="parametername">cluster</span></td>
+        <td><p>The Raft cluster that replicates the state machine.</p>
+</td>
+      </tr>
+      <tr>
+        <td><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.collections.generic.iequalitycomparer-1">IEqualityComparer</a>&lt;TKey&gt;</td>
+        <td><span class="parametername">comparer</span></td>
+        <td><p>The comparer of the lease identifiers.</p>
+</td>
+      </tr>
+      <tr>
+        <td><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.timeprovider">TimeProvider</a></td>
+        <td><span class="parametername">provider</span></td>
+        <td><p>The time provider.</p>
+</td>
+      </tr>
+    </tbody>
+  </table>
+  <h3 id="properties">Properties
+</h3>
+
+  <span class="small pull-right mobile-hide">
+    <a href="https://github.com/dotnet/dotNext/blob/b7e745e2c68543c145e50b76c5cf7974516e6f85/src/cluster/DotNext.Net.Cluster/Net/Cluster/Consensus/Raft/Leases/RaftLeaseProvider.cs">View Source</a>
+  </span>
+  <a id="DotNext_Net_Cluster_Consensus_Raft_Leases_RaftLeaseProvider_2_ForceRenewalConfirmation_" data-uid="DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider`2.ForceRenewalConfirmation*"></a>
+  <h4 id="DotNext_Net_Cluster_Consensus_Raft_Leases_RaftLeaseProvider_2_ForceRenewalConfirmation" data-uid="DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider`2.ForceRenewalConfirmation">ForceRenewalConfirmation</h4>
+  <div class="markdown level1 summary"><p>Gets a value indicating that the renewal is confirmed by the heartbeat round started immediately.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+  <h5 class="declaration">Declaration</h5>
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public bool ForceRenewalConfirmation { get; init; }</code></pre>
+  </div>
+  <h5 class="propertyValue">Property Value</h5>
+  <table class="table table-bordered table-condensed">
+    <thead>
+      <tr>
+        <th>Type</th>
+        <th>Description</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.boolean">bool</a></td>
+        <td></td>
+      </tr>
+    </tbody>
+  </table>
+  <h5 id="DotNext_Net_Cluster_Consensus_Raft_Leases_RaftLeaseProvider_2_ForceRenewalConfirmation_remarks">Remarks</h5>
+  <div class="markdown level1 remarks"><p>If <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/builtin-types/bool">false</a> (default), the renewal waits for the next scheduled heartbeat round
+(see <a class="xref" href="DotNext.Net.Cluster.Consensus.Raft.IRaftCluster.html#DotNext_Net_Cluster_Consensus_Raft_IRaftCluster_EnsureLeadershipAsync_DotNext_Net_Cluster_Consensus_Raft_LeadershipTicket_System_Threading_CancellationToken_">EnsureLeadershipAsync(LeadershipTicket, CancellationToken)</a>), so the concurrent renewals produce no extra network traffic,
+but the latency of the renewal can reach the heartbeat period. If <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/builtin-types/bool">true</a>, the renewal starts
+the round immediately (see <a class="xref" href="DotNext.Net.Cluster.Consensus.Raft.IRaftCluster.html#DotNext_Net_Cluster_Consensus_Raft_IRaftCluster_ForceReplicationAsync_DotNext_Net_Cluster_Consensus_Raft_LeadershipTicket_System_Threading_CancellationToken_">ForceReplicationAsync(LeadershipTicket, CancellationToken)</a>).</p>
+</div>
+  <h3 id="methods">Methods
+</h3>
+
+  <span class="small pull-right mobile-hide">
+    <a href="https://github.com/dotnet/dotNext/blob/b7e745e2c68543c145e50b76c5cf7974516e6f85/src/cluster/DotNext.Net.Cluster/Net/Cluster/Consensus/Raft/Leases/RaftLeaseProvider.cs">View Source</a>
+  </span>
+  <a id="DotNext_Net_Cluster_Consensus_Raft_Leases_RaftLeaseProvider_2_Dispose_" data-uid="DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider`2.Dispose*"></a>
+  <h4 id="DotNext_Net_Cluster_Consensus_Raft_Leases_RaftLeaseProvider_2_Dispose_System_Boolean_" data-uid="DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider`2.Dispose(System.Boolean)">Dispose(bool)</h4>
+  <div class="markdown level1 summary"><p>Releases managed and unmanaged resources associated with this object.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+  <h5 class="declaration">Declaration</h5>
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">protected override void Dispose(bool disposing)</code></pre>
+  </div>
+  <h5 class="parameters">Parameters</h5>
+  <table class="table table-bordered table-condensed">
+    <thead>
+      <tr>
+        <th>Type</th>
+        <th>Name</th>
+        <th>Description</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.boolean">bool</a></td>
+        <td><span class="parametername">disposing</span></td>
+        <td><p><a href="https://learn.microsoft.com/dotnet/csharp/language-reference/builtin-types/bool">true</a> if called from <a class="xref" href="DotNext.Disposable.html#DotNext_Disposable_Dispose">Dispose()</a>;
+<a href="https://learn.microsoft.com/dotnet/csharp/language-reference/builtin-types/bool">false</a> if called from <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.finalize">~Object()</a> method.</p>
+</td>
+      </tr>
+    </tbody>
+  </table>
+  <h5 class="overrides">Overrides</h5>
+  <div><a class="xref" href="https://github.com/dotnet/dotNext/blob/b7e745e2c68543c145e50b76c5cf7974516e6f85/src/DotNext.Threading/Threading/Leases/LeaseProvider.TKey.cs">LeaseProvider&lt;TKey, TMetadata&gt;.Dispose(bool)</a></div>
+
+  <span class="small pull-right mobile-hide">
+    <a href="https://github.com/dotnet/dotNext/blob/b7e745e2c68543c145e50b76c5cf7974516e6f85/src/cluster/DotNext.Net.Cluster/Net/Cluster/Consensus/Raft/Leases/RaftLeaseProvider.cs">View Source</a>
+  </span>
+  <a id="DotNext_Net_Cluster_Consensus_Raft_Leases_RaftLeaseProvider_2_ForgetAsync_" data-uid="DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider`2.ForgetAsync*"></a>
+  <h4 id="DotNext_Net_Cluster_Consensus_Raft_Leases_RaftLeaseProvider_2_ForgetAsync__0_System_Threading_CancellationToken_" data-uid="DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider`2.ForgetAsync(`0,System.Threading.CancellationToken)">ForgetAsync(TKey, CancellationToken)</h4>
+  <div class="markdown level1 summary"><p>Drops the tracking information of the deleted lease.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+  <h5 class="declaration">Declaration</h5>
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">protected override ValueTask&lt;bool&gt; ForgetAsync(TKey leaseId, CancellationToken token = default)</code></pre>
+  </div>
+  <h5 class="parameters">Parameters</h5>
+  <table class="table table-bordered table-condensed">
+    <thead>
+      <tr>
+        <th>Type</th>
+        <th>Name</th>
+        <th>Description</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><span class="xref">TKey</span></td>
+        <td><span class="parametername">leaseId</span></td>
+        <td><p>The identifier of the lease.</p>
+</td>
+      </tr>
+      <tr>
+        <td><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.threading.cancellationtoken">CancellationToken</a></td>
+        <td><span class="parametername">token</span></td>
+        <td><p>The token that can be used to cancel the operation.</p>
+</td>
+      </tr>
+    </tbody>
+  </table>
+  <h5 class="returns">Returns</h5>
+  <table class="table table-bordered table-condensed">
+    <thead>
+      <tr>
+        <th>Type</th>
+        <th>Description</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.threading.tasks.valuetask-1">ValueTask</a>&lt;<a class="xref" href="https://learn.microsoft.com/dotnet/api/system.boolean">bool</a>&gt;</td>
+        <td><p><a href="https://learn.microsoft.com/dotnet/csharp/language-reference/builtin-types/bool">true</a> if the tracking information has been dropped; <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/builtin-types/bool">false</a> if the lease was not tracked,
+or it exists in the underlying storage.</p>
+</td>
+      </tr>
+    </tbody>
+  </table>
+  <h5 class="overrides">Overrides</h5>
+  <div><a class="xref" href="https://github.com/dotnet/dotNext/blob/b7e745e2c68543c145e50b76c5cf7974516e6f85/src/DotNext.Threading/Threading/Leases/LeaseProvider.TKey.cs">LeaseProvider&lt;TKey, TMetadata&gt;.ForgetAsync(TKey, CancellationToken)</a></div>
+  <h5 id="DotNext_Net_Cluster_Consensus_Raft_Leases_RaftLeaseProvider_2_ForgetAsync__0_System_Threading_CancellationToken__remarks">Remarks</h5>
+  <div class="markdown level1 remarks"><p>The tracking information is dropped only if the lease doesn't exist in the underlying storage
+(see <a class="xref" href="DotNext.Threading.Leases.LeaseProvider-2.html#DotNext_Threading_Leases_LeaseProvider_2_TryGetStateAsync__1__0___0_System_Threading_CancellationToken_">TryGetStateAsync&lt;TOperation&gt;(TKey, TOperation, CancellationToken)</a>) after the tracking information
+has been captured. Thus, the tracking information of the lease that is created again concurrently is kept.</p>
+</div>
+  <h5 class="exceptions">Exceptions</h5>
+  <table class="table table-bordered table-condensed">
+    <thead>
+      <tr>
+        <th>Type</th>
+        <th>Condition</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentnullexception">ArgumentNullException</a></td>
+        <td><p><code class="paramref">leaseId</code> is <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a>.</p>
+</td>
+      </tr>
+      <tr>
+        <td><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.operationcanceledexception">OperationCanceledException</a></td>
+        <td><p>The operation has been canceled.</p>
+</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <span class="small pull-right mobile-hide">
+    <a href="https://github.com/dotnet/dotNext/blob/b7e745e2c68543c145e50b76c5cf7974516e6f85/src/cluster/DotNext.Net.Cluster/Net/Cluster/Consensus/Raft/Leases/RaftLeaseProvider.cs">View Source</a>
+  </span>
+  <a id="DotNext_Net_Cluster_Consensus_Raft_Leases_RaftLeaseProvider_2_ReadStateAsync_" data-uid="DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider`2.ReadStateAsync*"></a>
+  <h4 id="DotNext_Net_Cluster_Consensus_Raft_Leases_RaftLeaseProvider_2_ReadStateAsync__1__0___0_System_Threading_CancellationToken_" data-uid="DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider`2.ReadStateAsync``1(`0,``0,System.Threading.CancellationToken)">ReadStateAsync&lt;TOperation&gt;(TKey, TOperation, CancellationToken)</h4>
+  <div class="markdown level1 summary"><p>Reads the state of the lease from the local copy of the state machine.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+  <h5 class="declaration">Declaration</h5>
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">protected abstract ValueTask&lt;LeaseState&lt;TMetadata&gt;?&gt; ReadStateAsync&lt;TOperation&gt;(TKey leaseId, TOperation operation, CancellationToken token) where TOperation : ILeaseOperationContext</code></pre>
+  </div>
+  <h5 class="parameters">Parameters</h5>
+  <table class="table table-bordered table-condensed">
+    <thead>
+      <tr>
+        <th>Type</th>
+        <th>Name</th>
+        <th>Description</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><span class="xref">TKey</span></td>
+        <td><span class="parametername">leaseId</span></td>
+        <td><p>The identifier of the lease.</p>
+</td>
+      </tr>
+      <tr>
+        <td><span class="xref">TOperation</span></td>
+        <td><span class="parametername">operation</span></td>
+        <td><p>The operation that requires the state.</p>
+</td>
+      </tr>
+      <tr>
+        <td><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.threading.cancellationtoken">CancellationToken</a></td>
+        <td><span class="parametername">token</span></td>
+        <td><p>The token that can be used to cancel the operation.</p>
+</td>
+      </tr>
+    </tbody>
+  </table>
+  <h5 class="returns">Returns</h5>
+  <table class="table table-bordered table-condensed">
+    <thead>
+      <tr>
+        <th>Type</th>
+        <th>Description</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.threading.tasks.valuetask-1">ValueTask</a>&lt;<a class="xref" href="DotNext.Threading.Leases.LeaseState-1.html">LeaseState</a>&lt;TMetadata&gt;?&gt;</td>
+        <td><p>The state of the lease; or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> if the lease doesn't exist.</p>
+</td>
+      </tr>
+    </tbody>
+  </table>
+  <h5 class="typeParameters">Type Parameters</h5>
+  <table class="table table-bordered table-condensed">
+    <thead>
+      <tr>
+        <th>Name</th>
+        <th>Description</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><span class="parametername">TOperation</span></td>
+        <td><p>The type of the operation.</p>
+</td>
+      </tr>
+    </tbody>
+  </table>
+  <h5 id="DotNext_Net_Cluster_Consensus_Raft_Leases_RaftLeaseProvider_2_ReadStateAsync__1__0___0_System_Threading_CancellationToken__remarks">Remarks</h5>
+  <div class="markdown level1 remarks"><p>The method is called on the leader only. <a class="xref" href="DotNext.Threading.Leases.LeaseState-1.html#DotNext_Threading_Leases_LeaseState_1_RenewalStamp">RenewalStamp</a> of the returned state
+is ignored, because the stamps are kept in memory.</p>
+</div>
+  <h5 class="exceptions">Exceptions</h5>
+  <table class="table table-bordered table-condensed">
+    <thead>
+      <tr>
+        <th>Type</th>
+        <th>Condition</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.operationcanceledexception">OperationCanceledException</a></td>
+        <td><p>The operation has been canceled.</p>
+</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <span class="small pull-right mobile-hide">
+    <a href="https://github.com/dotnet/dotNext/blob/b7e745e2c68543c145e50b76c5cf7974516e6f85/src/cluster/DotNext.Net.Cluster/Net/Cluster/Consensus/Raft/Leases/RaftLeaseProvider.cs">View Source</a>
+  </span>
+  <a id="DotNext_Net_Cluster_Consensus_Raft_Leases_RaftLeaseProvider_2_TryGetStateAsync_" data-uid="DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider`2.TryGetStateAsync*"></a>
+  <h4 id="DotNext_Net_Cluster_Consensus_Raft_Leases_RaftLeaseProvider_2_TryGetStateAsync__1__0___0_System_Threading_CancellationToken_" data-uid="DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider`2.TryGetStateAsync``1(`0,``0,System.Threading.CancellationToken)">TryGetStateAsync&lt;TOperation&gt;(TKey, TOperation, CancellationToken)</h4>
+  <div class="markdown level1 summary"><p>Loads the state of a lease from the underlying storage.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+  <h5 class="declaration">Declaration</h5>
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">protected override sealed ValueTask&lt;LeaseState&lt;TMetadata&gt;?&gt; TryGetStateAsync&lt;TOperation&gt;(TKey leaseId, TOperation operation, CancellationToken token) where TOperation : ILeaseOperationContext</code></pre>
+  </div>
+  <h5 class="parameters">Parameters</h5>
+  <table class="table table-bordered table-condensed">
+    <thead>
+      <tr>
+        <th>Type</th>
+        <th>Name</th>
+        <th>Description</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><span class="xref">TKey</span></td>
+        <td><span class="parametername">leaseId</span></td>
+        <td><p>The identifier of the lease.</p>
+</td>
+      </tr>
+      <tr>
+        <td><span class="xref">TOperation</span></td>
+        <td><span class="parametername">operation</span></td>
+        <td><p>The operation that requires the state.</p>
+</td>
+      </tr>
+      <tr>
+        <td><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.threading.cancellationtoken">CancellationToken</a></td>
+        <td><span class="parametername">token</span></td>
+        <td><p>The token that can be used to cancel the operation.</p>
+</td>
+      </tr>
+    </tbody>
+  </table>
+  <h5 class="returns">Returns</h5>
+  <table class="table table-bordered table-condensed">
+    <thead>
+      <tr>
+        <th>Type</th>
+        <th>Description</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.threading.tasks.valuetask-1">ValueTask</a>&lt;<a class="xref" href="DotNext.Threading.Leases.LeaseState-1.html">LeaseState</a>&lt;TMetadata&gt;?&gt;</td>
+        <td><p>The state restored from the underlying storage; or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> if the lease doesn't exist.</p>
+</td>
+      </tr>
+    </tbody>
+  </table>
+  <h5 class="typeParameters">Type Parameters</h5>
+  <table class="table table-bordered table-condensed">
+    <thead>
+      <tr>
+        <th>Name</th>
+        <th>Description</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><span class="parametername">TOperation</span></td>
+        <td><p>The type of the operation.</p>
+</td>
+      </tr>
+    </tbody>
+  </table>
+  <h5 class="overrides">Overrides</h5>
+  <div><a class="xref" href="https://github.com/dotnet/dotNext/blob/b7e745e2c68543c145e50b76c5cf7974516e6f85/src/DotNext.Threading/Threading/Leases/LeaseProvider.TKey.cs">LeaseProvider&lt;TKey, TMetadata&gt;.TryGetStateAsync&lt;TOperation&gt;(TKey, TOperation, CancellationToken)</a></div>
+  <h5 id="DotNext_Net_Cluster_Consensus_Raft_Leases_RaftLeaseProvider_2_TryGetStateAsync__1__0___0_System_Threading_CancellationToken__remarks">Remarks</h5>
+  <div class="markdown level1 remarks"><p>The method can be called concurrently. If the storage doesn't have the lease, the method can return the initial
+(released) state, so the lease is created implicitly by the first acquisition. Alternatively, it can return
+<a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a>, if the lease must be created explicitly. In that case, the lease cannot be acquired,
+renewed or released, and its expiration tracking is dropped on the next observation.</p>
+</div>
+  <h5 class="exceptions">Exceptions</h5>
+  <table class="table table-bordered table-condensed">
+    <thead>
+      <tr>
+        <th>Type</th>
+        <th>Condition</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.operationcanceledexception">OperationCanceledException</a></td>
+        <td><p>The operation has been canceled.</p>
+</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <span class="small pull-right mobile-hide">
+    <a href="https://github.com/dotnet/dotNext/blob/b7e745e2c68543c145e50b76c5cf7974516e6f85/src/cluster/DotNext.Net.Cluster/Net/Cluster/Consensus/Raft/Leases/RaftLeaseProvider.cs">View Source</a>
+  </span>
+  <a id="DotNext_Net_Cluster_Consensus_Raft_Leases_RaftLeaseProvider_2_TryReplicateAsync_" data-uid="DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider`2.TryReplicateAsync*"></a>
+  <h4 id="DotNext_Net_Cluster_Consensus_Raft_Leases_RaftLeaseProvider_2_TryReplicateAsync__1__0_DotNext_Threading_Leases_LeaseState__1__DotNext_Threading_Leases_LeaseState__1____0_System_Int64_System_Threading_CancellationToken_" data-uid="DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider`2.TryReplicateAsync``1(`0,DotNext.Threading.Leases.LeaseState{`1},DotNext.Threading.Leases.LeaseState{`1},``0,System.Int64,System.Threading.CancellationToken)">TryReplicateAsync&lt;TOperation&gt;(TKey, LeaseState&lt;TMetadata&gt;, LeaseState&lt;TMetadata&gt;, TOperation, long, CancellationToken)</h4>
+  <div class="markdown level1 summary"><p>Replicates the transition of the lease through the Raft log.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+  <h5 class="declaration">Declaration</h5>
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">protected abstract ValueTask&lt;bool&gt; TryReplicateAsync&lt;TOperation&gt;(TKey leaseId, LeaseState&lt;TMetadata&gt; expected, LeaseState&lt;TMetadata&gt; update, TOperation operation, long term, CancellationToken token) where TOperation : struct, ILeaseOperationContext</code></pre>
+  </div>
+  <h5 class="parameters">Parameters</h5>
+  <table class="table table-bordered table-condensed">
+    <thead>
+      <tr>
+        <th>Type</th>
+        <th>Name</th>
+        <th>Description</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><span class="xref">TKey</span></td>
+        <td><span class="parametername">leaseId</span></td>
+        <td><p>The identifier of the lease.</p>
+</td>
+      </tr>
+      <tr>
+        <td><a class="xref" href="DotNext.Threading.Leases.LeaseState-1.html">LeaseState</a>&lt;TMetadata&gt;</td>
+        <td><span class="parametername">expected</span></td>
+        <td><p>The state previously returned by <a class="xref" href="DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider-2.html#DotNext_Net_Cluster_Consensus_Raft_Leases_RaftLeaseProvider_2_ReadStateAsync__1__0___0_System_Threading_CancellationToken_">ReadStateAsync&lt;TOperation&gt;(TKey, TOperation, CancellationToken)</a>.</p>
+</td>
+      </tr>
+      <tr>
+        <td><a class="xref" href="DotNext.Threading.Leases.LeaseState-1.html">LeaseState</a>&lt;TMetadata&gt;</td>
+        <td><span class="parametername">update</span></td>
+        <td><p>The new state of the lease.</p>
+</td>
+      </tr>
+      <tr>
+        <td><span class="xref">TOperation</span></td>
+        <td><span class="parametername">operation</span></td>
+        <td><p>The transition of the lease.</p>
+</td>
+      </tr>
+      <tr>
+        <td><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int64">long</a></td>
+        <td><span class="parametername">term</span></td>
+        <td><p>The term of the log entry.</p>
+</td>
+      </tr>
+      <tr>
+        <td><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.threading.cancellationtoken">CancellationToken</a></td>
+        <td><span class="parametername">token</span></td>
+        <td><p>The token that can be used to cancel the operation.</p>
+</td>
+      </tr>
+    </tbody>
+  </table>
+  <h5 class="returns">Returns</h5>
+  <table class="table table-bordered table-condensed">
+    <thead>
+      <tr>
+        <th>Type</th>
+        <th>Description</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.threading.tasks.valuetask-1">ValueTask</a>&lt;<a class="xref" href="https://learn.microsoft.com/dotnet/api/system.boolean">bool</a>&gt;</td>
+        <td><p><a href="https://learn.microsoft.com/dotnet/csharp/language-reference/builtin-types/bool">true</a> if the transition is applied; <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/builtin-types/bool">false</a> if compare-and-set failed.</p>
+</td>
+      </tr>
+    </tbody>
+  </table>
+  <h5 class="typeParameters">Type Parameters</h5>
+  <table class="table table-bordered table-condensed">
+    <thead>
+      <tr>
+        <th>Name</th>
+        <th>Description</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><span class="parametername">TOperation</span></td>
+        <td><p>The type of the transition.</p>
+</td>
+      </tr>
+    </tbody>
+  </table>
+  <h5 id="DotNext_Net_Cluster_Consensus_Raft_Leases_RaftLeaseProvider_2_TryReplicateAsync__1__0_DotNext_Threading_Leases_LeaseState__1__DotNext_Threading_Leases_LeaseState__1____0_System_Int64_System_Threading_CancellationToken__remarks">Remarks</h5>
+  <div class="markdown level1 remarks"><p>The state machine must apply the transition using compare-and-set semantics: save <code class="paramref">update</code>
+only if <a class="xref" href="DotNext.Threading.Leases.LeaseState-1.html#DotNext_Threading_Leases_LeaseState_1_Version">Version</a> of the stored state is equal to the version of <code class="paramref">expected</code>.
+If <a class="xref" href="DotNext.Threading.Leases.ILeaseOperationContext.html#DotNext_Threading_Leases_ILeaseOperationContext_IncludesMetadata">IncludesMetadata</a> is <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/builtin-types/bool">false</a>, the metadata must not be saved.
+The method must complete after the log entry is applied to the local state machine
+(see <a class="xref" href="DotNext.Net.Cluster.Replication.IReplicationCluster-1.html#DotNext_Net_Cluster_Replication_IReplicationCluster_1_ReplicateAsync__1___0_System_Threading_CancellationToken_">ReplicateAsync&lt;TEntryImpl&gt;(TEntryImpl, CancellationToken)</a>), and the log entry must have
+<code class="paramref">term</code> as its term, so the transition fails if the leadership changes since the observation.</p>
+<p>
+If the method throws an exception, the outcome of the transition is considered unknown: the log entry can be committed
+later. The provider then doesn't renew the lease at the old version until the entry is applied or rejected.
+</p>
+</div>
+  <h5 class="exceptions">Exceptions</h5>
+  <table class="table table-bordered table-condensed">
+    <thead>
+      <tr>
+        <th>Type</th>
+        <th>Condition</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><a class="xref" href="DotNext.Net.Cluster.Consensus.Raft.NotLeaderException.html">NotLeaderException</a></td>
+        <td><p>The local node is not the leader in <code class="paramref">term</code>.</p>
+</td>
+      </tr>
+      <tr>
+        <td><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.operationcanceledexception">OperationCanceledException</a></td>
+        <td><p>The operation has been canceled.</p>
+</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <span class="small pull-right mobile-hide">
+    <a href="https://github.com/dotnet/dotNext/blob/b7e745e2c68543c145e50b76c5cf7974516e6f85/src/cluster/DotNext.Net.Cluster/Net/Cluster/Consensus/Raft/Leases/RaftLeaseProvider.cs">View Source</a>
+  </span>
+  <a id="DotNext_Net_Cluster_Consensus_Raft_Leases_RaftLeaseProvider_2_TryUpdateStateAsync_" data-uid="DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider`2.TryUpdateStateAsync*"></a>
+  <h4 id="DotNext_Net_Cluster_Consensus_Raft_Leases_RaftLeaseProvider_2_TryUpdateStateAsync__1__0_DotNext_Threading_Leases_LeaseState__1__DotNext_Threading_Leases_LeaseState__1____0_System_Threading_CancellationToken_" data-uid="DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider`2.TryUpdateStateAsync``1(`0,DotNext.Threading.Leases.LeaseState{`1},DotNext.Threading.Leases.LeaseState{`1},``0,System.Threading.CancellationToken)">TryUpdateStateAsync&lt;TOperation&gt;(TKey, LeaseState&lt;TMetadata&gt;, LeaseState&lt;TMetadata&gt;, TOperation, CancellationToken)</h4>
+  <div class="markdown level1 summary"><p>Attempts to update the state in the underlying storage using compare-and-set semantics.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+  <h5 class="declaration">Declaration</h5>
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">protected override sealed ValueTask&lt;bool&gt; TryUpdateStateAsync&lt;TOperation&gt;(TKey leaseId, LeaseState&lt;TMetadata&gt; expected, LeaseState&lt;TMetadata&gt; update, TOperation operation, CancellationToken token) where TOperation : struct, ILeaseOperationContext</code></pre>
+  </div>
+  <h5 class="parameters">Parameters</h5>
+  <table class="table table-bordered table-condensed">
+    <thead>
+      <tr>
+        <th>Type</th>
+        <th>Name</th>
+        <th>Description</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><span class="xref">TKey</span></td>
+        <td><span class="parametername">leaseId</span></td>
+        <td><p>The identifier of the lease.</p>
+</td>
+      </tr>
+      <tr>
+        <td><a class="xref" href="DotNext.Threading.Leases.LeaseState-1.html">LeaseState</a>&lt;TMetadata&gt;</td>
+        <td><span class="parametername">expected</span></td>
+        <td><p>The state previously returned by <a class="xref" href="DotNext.Threading.Leases.LeaseProvider-2.html#DotNext_Threading_Leases_LeaseProvider_2_TryGetStateAsync__1__0___0_System_Threading_CancellationToken_">TryGetStateAsync&lt;TOperation&gt;(TKey, TOperation, CancellationToken)</a>.</p>
+</td>
+      </tr>
+      <tr>
+        <td><a class="xref" href="DotNext.Threading.Leases.LeaseState-1.html">LeaseState</a>&lt;TMetadata&gt;</td>
+        <td><span class="parametername">update</span></td>
+        <td><p>The state to be stored in the underlying storage.</p>
+</td>
+      </tr>
+      <tr>
+        <td><span class="xref">TOperation</span></td>
+        <td><span class="parametername">operation</span></td>
+        <td><p>The transition of the lease.</p>
+</td>
+      </tr>
+      <tr>
+        <td><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.threading.cancellationtoken">CancellationToken</a></td>
+        <td><span class="parametername">token</span></td>
+        <td><p>The token that can be used to cancel the operation.</p>
+</td>
+      </tr>
+    </tbody>
+  </table>
+  <h5 class="returns">Returns</h5>
+  <table class="table table-bordered table-condensed">
+    <thead>
+      <tr>
+        <th>Type</th>
+        <th>Description</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.threading.tasks.valuetask-1">ValueTask</a>&lt;<a class="xref" href="https://learn.microsoft.com/dotnet/api/system.boolean">bool</a>&gt;</td>
+        <td><p><a href="https://learn.microsoft.com/dotnet/csharp/language-reference/builtin-types/bool">true</a> if update is performed successfully; <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/builtin-types/bool">false</a> is compare-and-set failed.</p>
+</td>
+      </tr>
+    </tbody>
+  </table>
+  <h5 class="typeParameters">Type Parameters</h5>
+  <table class="table table-bordered table-condensed">
+    <thead>
+      <tr>
+        <th>Name</th>
+        <th>Description</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><span class="parametername">TOperation</span></td>
+        <td><p>The type of the transition.</p>
+</td>
+      </tr>
+    </tbody>
+  </table>
+  <h5 class="overrides">Overrides</h5>
+  <div><a class="xref" href="https://github.com/dotnet/dotNext/blob/b7e745e2c68543c145e50b76c5cf7974516e6f85/src/DotNext.Threading/Threading/Leases/LeaseProvider.TKey.cs">LeaseProvider&lt;TKey, TMetadata&gt;.TryUpdateStateAsync&lt;TOperation&gt;(TKey, LeaseState&lt;TMetadata&gt;, LeaseState&lt;TMetadata&gt;, TOperation, CancellationToken)</a></div>
+  <h5 id="DotNext_Net_Cluster_Consensus_Raft_Leases_RaftLeaseProvider_2_TryUpdateStateAsync__1__0_DotNext_Threading_Leases_LeaseState__1__DotNext_Threading_Leases_LeaseState__1____0_System_Threading_CancellationToken__remarks">Remarks</h5>
+  <div class="markdown level1 remarks"><p>The operation must use compare-and-set semantics in the following way: save <code class="paramref">update</code>
+only if <a class="xref" href="DotNext.Threading.Leases.LeaseState-1.html#DotNext_Threading_Leases_LeaseState_1_Version">Version</a> and <a class="xref" href="DotNext.Threading.Leases.LeaseState-1.html#DotNext_Threading_Leases_LeaseState_1_RenewalStamp">RenewalStamp</a>
+of the currently stored state are equal to the corresponding properties of <code class="paramref">expected</code>.
+Other properties must not be compared.
+If the lease doesn't exist in the storage, save <code class="paramref">update</code> only if the lease is still absent.
+If <a class="xref" href="DotNext.Threading.Leases.ILeaseOperationContext.html#DotNext_Threading_Leases_ILeaseOperationContext_IncludesMetadata">IncludesMetadata</a> is <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/builtin-types/bool">false</a>, the metadata must not be saved.
+Note that the method can be called concurrently.</p>
+</div>
+  <h3 id="implements">Implements</h3>
+  <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.idisposable">IDisposable</a>
+  </div>
+  <h3 id="extensionmethods">Extension Methods</h3>
+  <div>
+      <a class="xref" href="DotNext.BasicExtensions.html#DotNext_BasicExtensions_As__1___0_">BasicExtensions.As&lt;T&gt;(T)</a>
+  </div>
+  <div>
+      <a class="xref" href="DotNext.BasicExtensions.html#DotNext_BasicExtensions_IsBetween__3___0___1___2_">BasicExtensions.IsBetween&lt;T, TLowerBound, TUpperBound&gt;(T, TLowerBound, TUpperBound)</a>
+  </div>
+  <div>
+      <a class="xref" href="DotNext.BasicExtensions.html#DotNext_BasicExtensions_IsOneOf__1___0_System_ReadOnlySpan___0__">BasicExtensions.IsOneOf&lt;T&gt;(T, params ReadOnlySpan&lt;T&gt;)</a>
+  </div>
+
+</article>
+          </div>
+
+          <div class="hidden-sm col-md-2" role="complementary">
+            <div class="sideaffix">
+              <div class="contribution">
+                <ul class="nav">
+                  <li>
+                    <a href="https://github.com/dotnet/dotNext/blob/b7e745e2c68543c145e50b76c5cf7974516e6f85/src/cluster/DotNext.Net.Cluster/Net/Cluster/Consensus/Raft/Leases/RaftLeaseProvider.cs" class="contribution-link">View Source</a>
+                  </li>
+                </ul>
+              </div>
+              <div class="toggle-mode">
+                <div class="icon">
+                  <i aria-hidden="true">☀</i>
+                </div>
+                <label class="switch">
+                  <input type="checkbox" id="switch-style">
+                  <span class="slider round"></span>
+                </label>
+                <div class="icon">
+                  <i aria-hidden="true">☾</i>
+                </div>
+              </div>
+
+              <nav class="bs-docs-sidebar hidden-print hidden-xs hidden-sm affix" id="affix">
+              <h5>In this article</h5>
+              <div></div>
+              <!-- <p><a class="back-to-top" href="#top">Back to top</a><p> -->
+              </nav>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <footer>
+        <div class="grad-bottom"></div>
+        <div class="footer">
+          <div class="container">
+            <span class="pull-right">
+              <a href="#top">Back to top</a>
+            </span>
+            <div class="pull-left">
+        Supported by the <a href="https://dotnetfoundation.org">.NET Foundation</a>
+        
+            </div>
+            <div class="toggle-mode pull-right visible-sm visible-xs">
+              <div class="icon">
+                <i aria-hidden="true">☀</i>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="switch-style-m">
+                <span class="slider round"></span>
+              </label>
+              <div class="icon">
+                <i aria-hidden="true">☾</i>
+              </div>
+            </div>
+          </div>
+        </div>
+        <script type="text/javascript" src="../styles/toggle-theme.js"></script>
+      </footer>    </div>
+
+    <script type="text/javascript" src="../styles/docfx.vendor.min.js"></script>
+    <script type="text/javascript" src="../styles/docfx.js"></script>
+    <script type="text/javascript" src="../styles/main.js"></script>
+  </body>
+</html>

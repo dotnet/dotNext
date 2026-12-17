@@ -30145,6 +30145,18 @@ references:
   commentId: Overload:DotNext.Net.Cluster.Consensus.Raft.IRaftCluster.EnsureLeadershipAsync
   fullName: DotNext.Net.Cluster.Consensus.Raft.IRaftCluster.EnsureLeadershipAsync
   nameWithType: IRaftCluster.EnsureLeadershipAsync
+- uid: DotNext.Net.Cluster.Consensus.Raft.IRaftCluster.ForceReplicationAsync(DotNext.Net.Cluster.Consensus.Raft.LeadershipTicket,System.Threading.CancellationToken)
+  name: ForceReplicationAsync(LeadershipTicket, CancellationToken)
+  href: api/DotNext.Net.Cluster.Consensus.Raft.IRaftCluster.html#DotNext_Net_Cluster_Consensus_Raft_IRaftCluster_ForceReplicationAsync_DotNext_Net_Cluster_Consensus_Raft_LeadershipTicket_System_Threading_CancellationToken_
+  commentId: M:DotNext.Net.Cluster.Consensus.Raft.IRaftCluster.ForceReplicationAsync(DotNext.Net.Cluster.Consensus.Raft.LeadershipTicket,System.Threading.CancellationToken)
+  fullName: DotNext.Net.Cluster.Consensus.Raft.IRaftCluster.ForceReplicationAsync(DotNext.Net.Cluster.Consensus.Raft.LeadershipTicket, System.Threading.CancellationToken)
+  nameWithType: IRaftCluster.ForceReplicationAsync(LeadershipTicket, CancellationToken)
+- uid: DotNext.Net.Cluster.Consensus.Raft.IRaftCluster.ForceReplicationAsync*
+  name: ForceReplicationAsync
+  href: api/DotNext.Net.Cluster.Consensus.Raft.IRaftCluster.html#DotNext_Net_Cluster_Consensus_Raft_IRaftCluster_ForceReplicationAsync_
+  commentId: Overload:DotNext.Net.Cluster.Consensus.Raft.IRaftCluster.ForceReplicationAsync
+  fullName: DotNext.Net.Cluster.Consensus.Raft.IRaftCluster.ForceReplicationAsync
+  nameWithType: IRaftCluster.ForceReplicationAsync
 - uid: DotNext.Net.Cluster.Consensus.Raft.IRaftCluster.GetLeadershipTicket(System.Threading.CancellationToken@)
   name: GetLeadershipTicket(out CancellationToken)
   href: api/DotNext.Net.Cluster.Consensus.Raft.IRaftCluster.html#DotNext_Net_Cluster_Consensus_Raft_IRaftCluster_GetLeadershipTicket_System_Threading_CancellationToken__
@@ -30613,6 +30625,156 @@ references:
   fullName.vb: DotNext.Net.Cluster.Consensus.Raft.LeadershipTicket.<>
   nameWithType: LeadershipTicket.operator !=
   nameWithType.vb: LeadershipTicket.<>
+- uid: DotNext.Net.Cluster.Consensus.Raft.Leases
+  name: DotNext.Net.Cluster.Consensus.Raft.Leases
+  href: api/DotNext.Net.Cluster.Consensus.Raft.Leases.html
+  commentId: N:DotNext.Net.Cluster.Consensus.Raft.Leases
+  fullName: DotNext.Net.Cluster.Consensus.Raft.Leases
+  nameWithType: DotNext.Net.Cluster.Consensus.Raft.Leases
+- uid: DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider`2
+  name: RaftLeaseProvider<TKey, TMetadata>
+  href: api/DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider-2.html
+  commentId: T:DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider`2
+  name.vb: RaftLeaseProvider(Of TKey, TMetadata)
+  fullName: DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider<TKey, TMetadata>
+  fullName.vb: DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider(Of TKey, TMetadata)
+  nameWithType: RaftLeaseProvider<TKey, TMetadata>
+  nameWithType.vb: RaftLeaseProvider(Of TKey, TMetadata)
+- uid: DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider`2.#ctor(DotNext.Net.Cluster.Consensus.Raft.IRaftCluster,System.Collections.Generic.IEqualityComparer{`0},System.TimeProvider)
+  name: RaftLeaseProvider(IRaftCluster, IEqualityComparer<TKey>?, TimeProvider?)
+  href: api/DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider-2.html#DotNext_Net_Cluster_Consensus_Raft_Leases_RaftLeaseProvider_2__ctor_DotNext_Net_Cluster_Consensus_Raft_IRaftCluster_System_Collections_Generic_IEqualityComparer__0__System_TimeProvider_
+  commentId: M:DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider`2.#ctor(DotNext.Net.Cluster.Consensus.Raft.IRaftCluster,System.Collections.Generic.IEqualityComparer{`0},System.TimeProvider)
+  name.vb: New(IRaftCluster, IEqualityComparer(Of TKey), TimeProvider)
+  fullName: DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider<TKey, TMetadata>.RaftLeaseProvider(DotNext.Net.Cluster.Consensus.Raft.IRaftCluster, System.Collections.Generic.IEqualityComparer<TKey>?, System.TimeProvider?)
+  fullName.vb: DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider(Of TKey, TMetadata).New(DotNext.Net.Cluster.Consensus.Raft.IRaftCluster, System.Collections.Generic.IEqualityComparer(Of TKey), System.TimeProvider)
+  nameWithType: RaftLeaseProvider<TKey, TMetadata>.RaftLeaseProvider(IRaftCluster, IEqualityComparer<TKey>?, TimeProvider?)
+  nameWithType.vb: RaftLeaseProvider(Of TKey, TMetadata).New(IRaftCluster, IEqualityComparer(Of TKey), TimeProvider)
+- uid: DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider`2.#ctor*
+  name: RaftLeaseProvider
+  href: api/DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider-2.html#DotNext_Net_Cluster_Consensus_Raft_Leases_RaftLeaseProvider_2__ctor_
+  commentId: Overload:DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider`2.#ctor
+  name.vb: New
+  fullName: DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider<TKey, TMetadata>.RaftLeaseProvider
+  fullName.vb: DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider(Of TKey, TMetadata).New
+  nameWithType: RaftLeaseProvider<TKey, TMetadata>.RaftLeaseProvider
+  nameWithType.vb: RaftLeaseProvider(Of TKey, TMetadata).New
+- uid: DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider`2.Dispose(System.Boolean)
+  name: Dispose(bool)
+  href: api/DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider-2.html#DotNext_Net_Cluster_Consensus_Raft_Leases_RaftLeaseProvider_2_Dispose_System_Boolean_
+  commentId: M:DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider`2.Dispose(System.Boolean)
+  name.vb: Dispose(Boolean)
+  fullName: DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider<TKey, TMetadata>.Dispose(bool)
+  fullName.vb: DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider(Of TKey, TMetadata).Dispose(Boolean)
+  nameWithType: RaftLeaseProvider<TKey, TMetadata>.Dispose(bool)
+  nameWithType.vb: RaftLeaseProvider(Of TKey, TMetadata).Dispose(Boolean)
+- uid: DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider`2.Dispose*
+  name: Dispose
+  href: api/DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider-2.html#DotNext_Net_Cluster_Consensus_Raft_Leases_RaftLeaseProvider_2_Dispose_
+  commentId: Overload:DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider`2.Dispose
+  fullName: DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider<TKey, TMetadata>.Dispose
+  fullName.vb: DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider(Of TKey, TMetadata).Dispose
+  nameWithType: RaftLeaseProvider<TKey, TMetadata>.Dispose
+  nameWithType.vb: RaftLeaseProvider(Of TKey, TMetadata).Dispose
+- uid: DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider`2.ForceRenewalConfirmation
+  name: ForceRenewalConfirmation
+  href: api/DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider-2.html#DotNext_Net_Cluster_Consensus_Raft_Leases_RaftLeaseProvider_2_ForceRenewalConfirmation
+  commentId: P:DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider`2.ForceRenewalConfirmation
+  fullName: DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider<TKey, TMetadata>.ForceRenewalConfirmation
+  fullName.vb: DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider(Of TKey, TMetadata).ForceRenewalConfirmation
+  nameWithType: RaftLeaseProvider<TKey, TMetadata>.ForceRenewalConfirmation
+  nameWithType.vb: RaftLeaseProvider(Of TKey, TMetadata).ForceRenewalConfirmation
+- uid: DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider`2.ForceRenewalConfirmation*
+  name: ForceRenewalConfirmation
+  href: api/DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider-2.html#DotNext_Net_Cluster_Consensus_Raft_Leases_RaftLeaseProvider_2_ForceRenewalConfirmation_
+  commentId: Overload:DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider`2.ForceRenewalConfirmation
+  fullName: DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider<TKey, TMetadata>.ForceRenewalConfirmation
+  fullName.vb: DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider(Of TKey, TMetadata).ForceRenewalConfirmation
+  nameWithType: RaftLeaseProvider<TKey, TMetadata>.ForceRenewalConfirmation
+  nameWithType.vb: RaftLeaseProvider(Of TKey, TMetadata).ForceRenewalConfirmation
+- uid: DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider`2.ForgetAsync(`0,System.Threading.CancellationToken)
+  name: ForgetAsync(TKey, CancellationToken)
+  href: api/DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider-2.html#DotNext_Net_Cluster_Consensus_Raft_Leases_RaftLeaseProvider_2_ForgetAsync__0_System_Threading_CancellationToken_
+  commentId: M:DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider`2.ForgetAsync(`0,System.Threading.CancellationToken)
+  fullName: DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider<TKey, TMetadata>.ForgetAsync(TKey, System.Threading.CancellationToken)
+  fullName.vb: DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider(Of TKey, TMetadata).ForgetAsync(TKey, System.Threading.CancellationToken)
+  nameWithType: RaftLeaseProvider<TKey, TMetadata>.ForgetAsync(TKey, CancellationToken)
+  nameWithType.vb: RaftLeaseProvider(Of TKey, TMetadata).ForgetAsync(TKey, CancellationToken)
+- uid: DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider`2.ForgetAsync*
+  name: ForgetAsync
+  href: api/DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider-2.html#DotNext_Net_Cluster_Consensus_Raft_Leases_RaftLeaseProvider_2_ForgetAsync_
+  commentId: Overload:DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider`2.ForgetAsync
+  fullName: DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider<TKey, TMetadata>.ForgetAsync
+  fullName.vb: DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider(Of TKey, TMetadata).ForgetAsync
+  nameWithType: RaftLeaseProvider<TKey, TMetadata>.ForgetAsync
+  nameWithType.vb: RaftLeaseProvider(Of TKey, TMetadata).ForgetAsync
+- uid: DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider`2.ReadStateAsync*
+  name: ReadStateAsync
+  href: api/DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider-2.html#DotNext_Net_Cluster_Consensus_Raft_Leases_RaftLeaseProvider_2_ReadStateAsync_
+  commentId: Overload:DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider`2.ReadStateAsync
+  fullName: DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider<TKey, TMetadata>.ReadStateAsync
+  fullName.vb: DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider(Of TKey, TMetadata).ReadStateAsync
+  nameWithType: RaftLeaseProvider<TKey, TMetadata>.ReadStateAsync
+  nameWithType.vb: RaftLeaseProvider(Of TKey, TMetadata).ReadStateAsync
+- uid: DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider`2.ReadStateAsync``1(`0,``0,System.Threading.CancellationToken)
+  name: ReadStateAsync<TOperation>(TKey, TOperation, CancellationToken)
+  href: api/DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider-2.html#DotNext_Net_Cluster_Consensus_Raft_Leases_RaftLeaseProvider_2_ReadStateAsync__1__0___0_System_Threading_CancellationToken_
+  commentId: M:DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider`2.ReadStateAsync``1(`0,``0,System.Threading.CancellationToken)
+  name.vb: ReadStateAsync(Of TOperation)(TKey, TOperation, CancellationToken)
+  fullName: DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider<TKey, TMetadata>.ReadStateAsync<TOperation>(TKey, TOperation, System.Threading.CancellationToken)
+  fullName.vb: DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider(Of TKey, TMetadata).ReadStateAsync(Of TOperation)(TKey, TOperation, System.Threading.CancellationToken)
+  nameWithType: RaftLeaseProvider<TKey, TMetadata>.ReadStateAsync<TOperation>(TKey, TOperation, CancellationToken)
+  nameWithType.vb: RaftLeaseProvider(Of TKey, TMetadata).ReadStateAsync(Of TOperation)(TKey, TOperation, CancellationToken)
+- uid: DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider`2.TryGetStateAsync*
+  name: TryGetStateAsync
+  href: api/DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider-2.html#DotNext_Net_Cluster_Consensus_Raft_Leases_RaftLeaseProvider_2_TryGetStateAsync_
+  commentId: Overload:DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider`2.TryGetStateAsync
+  fullName: DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider<TKey, TMetadata>.TryGetStateAsync
+  fullName.vb: DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider(Of TKey, TMetadata).TryGetStateAsync
+  nameWithType: RaftLeaseProvider<TKey, TMetadata>.TryGetStateAsync
+  nameWithType.vb: RaftLeaseProvider(Of TKey, TMetadata).TryGetStateAsync
+- uid: DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider`2.TryGetStateAsync``1(`0,``0,System.Threading.CancellationToken)
+  name: TryGetStateAsync<TOperation>(TKey, TOperation, CancellationToken)
+  href: api/DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider-2.html#DotNext_Net_Cluster_Consensus_Raft_Leases_RaftLeaseProvider_2_TryGetStateAsync__1__0___0_System_Threading_CancellationToken_
+  commentId: M:DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider`2.TryGetStateAsync``1(`0,``0,System.Threading.CancellationToken)
+  name.vb: TryGetStateAsync(Of TOperation)(TKey, TOperation, CancellationToken)
+  fullName: DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider<TKey, TMetadata>.TryGetStateAsync<TOperation>(TKey, TOperation, System.Threading.CancellationToken)
+  fullName.vb: DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider(Of TKey, TMetadata).TryGetStateAsync(Of TOperation)(TKey, TOperation, System.Threading.CancellationToken)
+  nameWithType: RaftLeaseProvider<TKey, TMetadata>.TryGetStateAsync<TOperation>(TKey, TOperation, CancellationToken)
+  nameWithType.vb: RaftLeaseProvider(Of TKey, TMetadata).TryGetStateAsync(Of TOperation)(TKey, TOperation, CancellationToken)
+- uid: DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider`2.TryReplicateAsync*
+  name: TryReplicateAsync
+  href: api/DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider-2.html#DotNext_Net_Cluster_Consensus_Raft_Leases_RaftLeaseProvider_2_TryReplicateAsync_
+  commentId: Overload:DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider`2.TryReplicateAsync
+  fullName: DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider<TKey, TMetadata>.TryReplicateAsync
+  fullName.vb: DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider(Of TKey, TMetadata).TryReplicateAsync
+  nameWithType: RaftLeaseProvider<TKey, TMetadata>.TryReplicateAsync
+  nameWithType.vb: RaftLeaseProvider(Of TKey, TMetadata).TryReplicateAsync
+- uid: DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider`2.TryReplicateAsync``1(`0,DotNext.Threading.Leases.LeaseState{`1},DotNext.Threading.Leases.LeaseState{`1},``0,System.Int64,System.Threading.CancellationToken)
+  name: TryReplicateAsync<TOperation>(TKey, LeaseState<TMetadata>, LeaseState<TMetadata>, TOperation, long, CancellationToken)
+  href: api/DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider-2.html#DotNext_Net_Cluster_Consensus_Raft_Leases_RaftLeaseProvider_2_TryReplicateAsync__1__0_DotNext_Threading_Leases_LeaseState__1__DotNext_Threading_Leases_LeaseState__1____0_System_Int64_System_Threading_CancellationToken_
+  commentId: M:DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider`2.TryReplicateAsync``1(`0,DotNext.Threading.Leases.LeaseState{`1},DotNext.Threading.Leases.LeaseState{`1},``0,System.Int64,System.Threading.CancellationToken)
+  name.vb: TryReplicateAsync(Of TOperation)(TKey, LeaseState(Of TMetadata), LeaseState(Of TMetadata), TOperation, Long, CancellationToken)
+  fullName: DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider<TKey, TMetadata>.TryReplicateAsync<TOperation>(TKey, DotNext.Threading.Leases.LeaseState<TMetadata>, DotNext.Threading.Leases.LeaseState<TMetadata>, TOperation, long, System.Threading.CancellationToken)
+  fullName.vb: DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider(Of TKey, TMetadata).TryReplicateAsync(Of TOperation)(TKey, DotNext.Threading.Leases.LeaseState(Of TMetadata), DotNext.Threading.Leases.LeaseState(Of TMetadata), TOperation, Long, System.Threading.CancellationToken)
+  nameWithType: RaftLeaseProvider<TKey, TMetadata>.TryReplicateAsync<TOperation>(TKey, LeaseState<TMetadata>, LeaseState<TMetadata>, TOperation, long, CancellationToken)
+  nameWithType.vb: RaftLeaseProvider(Of TKey, TMetadata).TryReplicateAsync(Of TOperation)(TKey, LeaseState(Of TMetadata), LeaseState(Of TMetadata), TOperation, Long, CancellationToken)
+- uid: DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider`2.TryUpdateStateAsync*
+  name: TryUpdateStateAsync
+  href: api/DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider-2.html#DotNext_Net_Cluster_Consensus_Raft_Leases_RaftLeaseProvider_2_TryUpdateStateAsync_
+  commentId: Overload:DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider`2.TryUpdateStateAsync
+  fullName: DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider<TKey, TMetadata>.TryUpdateStateAsync
+  fullName.vb: DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider(Of TKey, TMetadata).TryUpdateStateAsync
+  nameWithType: RaftLeaseProvider<TKey, TMetadata>.TryUpdateStateAsync
+  nameWithType.vb: RaftLeaseProvider(Of TKey, TMetadata).TryUpdateStateAsync
+- uid: DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider`2.TryUpdateStateAsync``1(`0,DotNext.Threading.Leases.LeaseState{`1},DotNext.Threading.Leases.LeaseState{`1},``0,System.Threading.CancellationToken)
+  name: TryUpdateStateAsync<TOperation>(TKey, LeaseState<TMetadata>, LeaseState<TMetadata>, TOperation, CancellationToken)
+  href: api/DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider-2.html#DotNext_Net_Cluster_Consensus_Raft_Leases_RaftLeaseProvider_2_TryUpdateStateAsync__1__0_DotNext_Threading_Leases_LeaseState__1__DotNext_Threading_Leases_LeaseState__1____0_System_Threading_CancellationToken_
+  commentId: M:DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider`2.TryUpdateStateAsync``1(`0,DotNext.Threading.Leases.LeaseState{`1},DotNext.Threading.Leases.LeaseState{`1},``0,System.Threading.CancellationToken)
+  name.vb: TryUpdateStateAsync(Of TOperation)(TKey, LeaseState(Of TMetadata), LeaseState(Of TMetadata), TOperation, CancellationToken)
+  fullName: DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider<TKey, TMetadata>.TryUpdateStateAsync<TOperation>(TKey, DotNext.Threading.Leases.LeaseState<TMetadata>, DotNext.Threading.Leases.LeaseState<TMetadata>, TOperation, System.Threading.CancellationToken)
+  fullName.vb: DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider(Of TKey, TMetadata).TryUpdateStateAsync(Of TOperation)(TKey, DotNext.Threading.Leases.LeaseState(Of TMetadata), DotNext.Threading.Leases.LeaseState(Of TMetadata), TOperation, System.Threading.CancellationToken)
+  nameWithType: RaftLeaseProvider<TKey, TMetadata>.TryUpdateStateAsync<TOperation>(TKey, LeaseState<TMetadata>, LeaseState<TMetadata>, TOperation, CancellationToken)
+  nameWithType.vb: RaftLeaseProvider(Of TKey, TMetadata).TryUpdateStateAsync(Of TOperation)(TKey, LeaseState(Of TMetadata), LeaseState(Of TMetadata), TOperation, CancellationToken)
 - uid: DotNext.Net.Cluster.Consensus.Raft.Membership
   name: DotNext.Net.Cluster.Consensus.Raft.Membership
   href: api/DotNext.Net.Cluster.Consensus.Raft.Membership.html
@@ -32716,6 +32878,14 @@ references:
   fullName.vb: DotNext.Net.Cluster.Consensus.Raft.RaftCluster(Of TMember).FailureDetectorFactory
   nameWithType: RaftCluster<TMember>.FailureDetectorFactory
   nameWithType.vb: RaftCluster(Of TMember).FailureDetectorFactory
+- uid: DotNext.Net.Cluster.Consensus.Raft.RaftCluster`1.ForceReplicationAsync(DotNext.Net.Cluster.Consensus.Raft.LeadershipTicket,System.Threading.CancellationToken)
+  name: ForceReplicationAsync(LeadershipTicket, CancellationToken)
+  href: api/DotNext.Net.Cluster.Consensus.Raft.RaftCluster-1.html#DotNext_Net_Cluster_Consensus_Raft_RaftCluster_1_ForceReplicationAsync_DotNext_Net_Cluster_Consensus_Raft_LeadershipTicket_System_Threading_CancellationToken_
+  commentId: M:DotNext.Net.Cluster.Consensus.Raft.RaftCluster`1.ForceReplicationAsync(DotNext.Net.Cluster.Consensus.Raft.LeadershipTicket,System.Threading.CancellationToken)
+  fullName: DotNext.Net.Cluster.Consensus.Raft.RaftCluster<TMember>.ForceReplicationAsync(DotNext.Net.Cluster.Consensus.Raft.LeadershipTicket, System.Threading.CancellationToken)
+  fullName.vb: DotNext.Net.Cluster.Consensus.Raft.RaftCluster(Of TMember).ForceReplicationAsync(DotNext.Net.Cluster.Consensus.Raft.LeadershipTicket, System.Threading.CancellationToken)
+  nameWithType: RaftCluster<TMember>.ForceReplicationAsync(LeadershipTicket, CancellationToken)
+  nameWithType.vb: RaftCluster(Of TMember).ForceReplicationAsync(LeadershipTicket, CancellationToken)
 - uid: DotNext.Net.Cluster.Consensus.Raft.RaftCluster`1.ForceReplicationAsync(System.Threading.CancellationToken)
   name: ForceReplicationAsync(CancellationToken)
   href: api/DotNext.Net.Cluster.Consensus.Raft.RaftCluster-1.html#DotNext_Net_Cluster_Consensus_Raft_RaftCluster_1_ForceReplicationAsync_System_Threading_CancellationToken_
@@ -33289,6 +33459,24 @@ references:
   commentId: F:DotNext.Net.Cluster.Consensus.Raft.ReadBarrierType.Weak
   fullName: DotNext.Net.Cluster.Consensus.Raft.ReadBarrierType.Weak
   nameWithType: ReadBarrierType.Weak
+- uid: DotNext.Net.Cluster.Consensus.Raft.ReplicationCanceledException
+  name: ReplicationCanceledException
+  href: api/DotNext.Net.Cluster.Consensus.Raft.ReplicationCanceledException.html
+  commentId: T:DotNext.Net.Cluster.Consensus.Raft.ReplicationCanceledException
+  fullName: DotNext.Net.Cluster.Consensus.Raft.ReplicationCanceledException
+  nameWithType: ReplicationCanceledException
+- uid: DotNext.Net.Cluster.Consensus.Raft.ReplicationCanceledException.LogEntryIndex
+  name: LogEntryIndex
+  href: api/DotNext.Net.Cluster.Consensus.Raft.ReplicationCanceledException.html#DotNext_Net_Cluster_Consensus_Raft_ReplicationCanceledException_LogEntryIndex
+  commentId: P:DotNext.Net.Cluster.Consensus.Raft.ReplicationCanceledException.LogEntryIndex
+  fullName: DotNext.Net.Cluster.Consensus.Raft.ReplicationCanceledException.LogEntryIndex
+  nameWithType: ReplicationCanceledException.LogEntryIndex
+- uid: DotNext.Net.Cluster.Consensus.Raft.ReplicationCanceledException.LogEntryIndex*
+  name: LogEntryIndex
+  href: api/DotNext.Net.Cluster.Consensus.Raft.ReplicationCanceledException.html#DotNext_Net_Cluster_Consensus_Raft_ReplicationCanceledException_LogEntryIndex_
+  commentId: Overload:DotNext.Net.Cluster.Consensus.Raft.ReplicationCanceledException.LogEntryIndex
+  fullName: DotNext.Net.Cluster.Consensus.Raft.ReplicationCanceledException.LogEntryIndex
+  nameWithType: ReplicationCanceledException.LogEntryIndex
 - uid: DotNext.Net.Cluster.Consensus.Raft.ReplicationStatus
   name: ReplicationStatus
   href: api/DotNext.Net.Cluster.Consensus.Raft.ReplicationStatus.html
@@ -57389,6 +57577,42 @@ references:
   commentId: N:DotNext.Threading.Leases
   fullName: DotNext.Threading.Leases
   nameWithType: DotNext.Threading.Leases
+- uid: DotNext.Threading.Leases.ILeaseOperation
+  name: ILeaseOperation
+  href: api/DotNext.Threading.Leases.ILeaseOperation.html
+  commentId: T:DotNext.Threading.Leases.ILeaseOperation
+  fullName: DotNext.Threading.Leases.ILeaseOperation
+  nameWithType: ILeaseOperation
+- uid: DotNext.Threading.Leases.ILeaseOperation.Kind
+  name: Kind
+  href: api/DotNext.Threading.Leases.ILeaseOperation.html#DotNext_Threading_Leases_ILeaseOperation_Kind
+  commentId: P:DotNext.Threading.Leases.ILeaseOperation.Kind
+  fullName: DotNext.Threading.Leases.ILeaseOperation.Kind
+  nameWithType: ILeaseOperation.Kind
+- uid: DotNext.Threading.Leases.ILeaseOperation.Kind*
+  name: Kind
+  href: api/DotNext.Threading.Leases.ILeaseOperation.html#DotNext_Threading_Leases_ILeaseOperation_Kind_
+  commentId: Overload:DotNext.Threading.Leases.ILeaseOperation.Kind
+  fullName: DotNext.Threading.Leases.ILeaseOperation.Kind
+  nameWithType: ILeaseOperation.Kind
+- uid: DotNext.Threading.Leases.ILeaseOperationContext
+  name: ILeaseOperationContext
+  href: api/DotNext.Threading.Leases.ILeaseOperationContext.html
+  commentId: T:DotNext.Threading.Leases.ILeaseOperationContext
+  fullName: DotNext.Threading.Leases.ILeaseOperationContext
+  nameWithType: ILeaseOperationContext
+- uid: DotNext.Threading.Leases.ILeaseOperationContext.IncludesMetadata
+  name: IncludesMetadata
+  href: api/DotNext.Threading.Leases.ILeaseOperationContext.html#DotNext_Threading_Leases_ILeaseOperationContext_IncludesMetadata
+  commentId: P:DotNext.Threading.Leases.ILeaseOperationContext.IncludesMetadata
+  fullName: DotNext.Threading.Leases.ILeaseOperationContext.IncludesMetadata
+  nameWithType: ILeaseOperationContext.IncludesMetadata
+- uid: DotNext.Threading.Leases.ILeaseOperationContext.IncludesMetadata*
+  name: IncludesMetadata
+  href: api/DotNext.Threading.Leases.ILeaseOperationContext.html#DotNext_Threading_Leases_ILeaseOperationContext_IncludesMetadata_
+  commentId: Overload:DotNext.Threading.Leases.ILeaseOperationContext.IncludesMetadata
+  fullName: DotNext.Threading.Leases.ILeaseOperationContext.IncludesMetadata
+  nameWithType: ILeaseOperationContext.IncludesMetadata
 - uid: DotNext.Threading.Leases.LeaseAcquisitionResult`1
   name: LeaseAcquisitionResult<TMetadata>
   href: api/DotNext.Threading.Leases.LeaseAcquisitionResult-1.html
@@ -57684,6 +57908,36 @@ references:
   commentId: Overload:DotNext.Threading.Leases.LeaseConsumer.Version
   fullName: DotNext.Threading.Leases.LeaseConsumer.Version
   nameWithType: LeaseConsumer.Version
+- uid: DotNext.Threading.Leases.LeaseOperationKind
+  name: LeaseOperationKind
+  href: api/DotNext.Threading.Leases.LeaseOperationKind.html
+  commentId: T:DotNext.Threading.Leases.LeaseOperationKind
+  fullName: DotNext.Threading.Leases.LeaseOperationKind
+  nameWithType: LeaseOperationKind
+- uid: DotNext.Threading.Leases.LeaseOperationKind.Acquisition
+  name: Acquisition
+  href: api/DotNext.Threading.Leases.LeaseOperationKind.html#DotNext_Threading_Leases_LeaseOperationKind_Acquisition
+  commentId: F:DotNext.Threading.Leases.LeaseOperationKind.Acquisition
+  fullName: DotNext.Threading.Leases.LeaseOperationKind.Acquisition
+  nameWithType: LeaseOperationKind.Acquisition
+- uid: DotNext.Threading.Leases.LeaseOperationKind.Observation
+  name: Observation
+  href: api/DotNext.Threading.Leases.LeaseOperationKind.html#DotNext_Threading_Leases_LeaseOperationKind_Observation
+  commentId: F:DotNext.Threading.Leases.LeaseOperationKind.Observation
+  fullName: DotNext.Threading.Leases.LeaseOperationKind.Observation
+  nameWithType: LeaseOperationKind.Observation
+- uid: DotNext.Threading.Leases.LeaseOperationKind.Release
+  name: Release
+  href: api/DotNext.Threading.Leases.LeaseOperationKind.html#DotNext_Threading_Leases_LeaseOperationKind_Release
+  commentId: F:DotNext.Threading.Leases.LeaseOperationKind.Release
+  fullName: DotNext.Threading.Leases.LeaseOperationKind.Release
+  nameWithType: LeaseOperationKind.Release
+- uid: DotNext.Threading.Leases.LeaseOperationKind.Renewal
+  name: Renewal
+  href: api/DotNext.Threading.Leases.LeaseOperationKind.html#DotNext_Threading_Leases_LeaseOperationKind_Renewal
+  commentId: F:DotNext.Threading.Leases.LeaseOperationKind.Renewal
+  fullName: DotNext.Threading.Leases.LeaseOperationKind.Renewal
+  nameWithType: LeaseOperationKind.Renewal
 - uid: DotNext.Threading.Leases.LeaseProvider`1
   name: LeaseProvider<TMetadata>
   href: api/DotNext.Threading.Leases.LeaseProvider-1.html
@@ -57753,22 +58007,6 @@ references:
   fullName.vb: DotNext.Threading.Leases.LeaseProvider(Of TMetadata).Dispose
   nameWithType: LeaseProvider<TMetadata>.Dispose
   nameWithType.vb: LeaseProvider(Of TMetadata).Dispose
-- uid: DotNext.Threading.Leases.LeaseProvider`1.GetStateAsync(System.Threading.CancellationToken)
-  name: GetStateAsync(CancellationToken)
-  href: api/DotNext.Threading.Leases.LeaseProvider-1.html#DotNext_Threading_Leases_LeaseProvider_1_GetStateAsync_System_Threading_CancellationToken_
-  commentId: M:DotNext.Threading.Leases.LeaseProvider`1.GetStateAsync(System.Threading.CancellationToken)
-  fullName: DotNext.Threading.Leases.LeaseProvider<TMetadata>.GetStateAsync(System.Threading.CancellationToken)
-  fullName.vb: DotNext.Threading.Leases.LeaseProvider(Of TMetadata).GetStateAsync(System.Threading.CancellationToken)
-  nameWithType: LeaseProvider<TMetadata>.GetStateAsync(CancellationToken)
-  nameWithType.vb: LeaseProvider(Of TMetadata).GetStateAsync(CancellationToken)
-- uid: DotNext.Threading.Leases.LeaseProvider`1.GetStateAsync*
-  name: GetStateAsync
-  href: api/DotNext.Threading.Leases.LeaseProvider-1.html#DotNext_Threading_Leases_LeaseProvider_1_GetStateAsync_
-  commentId: Overload:DotNext.Threading.Leases.LeaseProvider`1.GetStateAsync
-  fullName: DotNext.Threading.Leases.LeaseProvider<TMetadata>.GetStateAsync
-  fullName.vb: DotNext.Threading.Leases.LeaseProvider(Of TMetadata).GetStateAsync
-  nameWithType: LeaseProvider<TMetadata>.GetStateAsync
-  nameWithType.vb: LeaseProvider(Of TMetadata).GetStateAsync
 - uid: DotNext.Threading.Leases.LeaseProvider`1.LifetimeToken
   name: LifetimeToken
   href: api/DotNext.Threading.Leases.LeaseProvider-1.html#DotNext_Threading_Leases_LeaseProvider_1_LifetimeToken
@@ -57869,6 +58107,23 @@ references:
   fullName.vb: DotNext.Threading.Leases.LeaseProvider(Of TMetadata).TryAcquireAsync(Of TArg)(System.Guid, TArg, System.Func(Of TArg, TMetadata, System.Threading.CancellationToken, System.Threading.Tasks.ValueTask(Of TMetadata)), System.Threading.CancellationToken)
   nameWithType: LeaseProvider<TMetadata>.TryAcquireAsync<TArg>(Guid, TArg, Func<TArg, TMetadata, CancellationToken, ValueTask<TMetadata>>, CancellationToken)
   nameWithType.vb: LeaseProvider(Of TMetadata).TryAcquireAsync(Of TArg)(Guid, TArg, Func(Of TArg, TMetadata, CancellationToken, ValueTask(Of TMetadata)), CancellationToken)
+- uid: DotNext.Threading.Leases.LeaseProvider`1.TryGetStateAsync*
+  name: TryGetStateAsync
+  href: api/DotNext.Threading.Leases.LeaseProvider-1.html#DotNext_Threading_Leases_LeaseProvider_1_TryGetStateAsync_
+  commentId: Overload:DotNext.Threading.Leases.LeaseProvider`1.TryGetStateAsync
+  fullName: DotNext.Threading.Leases.LeaseProvider<TMetadata>.TryGetStateAsync
+  fullName.vb: DotNext.Threading.Leases.LeaseProvider(Of TMetadata).TryGetStateAsync
+  nameWithType: LeaseProvider<TMetadata>.TryGetStateAsync
+  nameWithType.vb: LeaseProvider(Of TMetadata).TryGetStateAsync
+- uid: DotNext.Threading.Leases.LeaseProvider`1.TryGetStateAsync``1(``0,System.Threading.CancellationToken)
+  name: TryGetStateAsync<TOperation>(TOperation, CancellationToken)
+  href: api/DotNext.Threading.Leases.LeaseProvider-1.html#DotNext_Threading_Leases_LeaseProvider_1_TryGetStateAsync__1___0_System_Threading_CancellationToken_
+  commentId: M:DotNext.Threading.Leases.LeaseProvider`1.TryGetStateAsync``1(``0,System.Threading.CancellationToken)
+  name.vb: TryGetStateAsync(Of TOperation)(TOperation, CancellationToken)
+  fullName: DotNext.Threading.Leases.LeaseProvider<TMetadata>.TryGetStateAsync<TOperation>(TOperation, System.Threading.CancellationToken)
+  fullName.vb: DotNext.Threading.Leases.LeaseProvider(Of TMetadata).TryGetStateAsync(Of TOperation)(TOperation, System.Threading.CancellationToken)
+  nameWithType: LeaseProvider<TMetadata>.TryGetStateAsync<TOperation>(TOperation, CancellationToken)
+  nameWithType.vb: LeaseProvider(Of TMetadata).TryGetStateAsync(Of TOperation)(TOperation, CancellationToken)
 - uid: DotNext.Threading.Leases.LeaseProvider`1.TryRenewAsync(System.Guid,System.Boolean,System.Threading.CancellationToken)
   name: TryRenewAsync(Guid, bool, CancellationToken)
   href: api/DotNext.Threading.Leases.LeaseProvider-1.html#DotNext_Threading_Leases_LeaseProvider_1_TryRenewAsync_System_Guid_System_Boolean_System_Threading_CancellationToken_
@@ -57895,15 +58150,6 @@ references:
   fullName.vb: DotNext.Threading.Leases.LeaseProvider(Of TMetadata).TryRenewAsync(Of TArg)(System.Guid, Boolean, TArg, System.Func(Of TArg, TMetadata, System.Threading.CancellationToken, System.Threading.Tasks.ValueTask(Of TMetadata)), System.Threading.CancellationToken)
   nameWithType: LeaseProvider<TMetadata>.TryRenewAsync<TArg>(Guid, bool, TArg, Func<TArg, TMetadata, CancellationToken, ValueTask<TMetadata>>, CancellationToken)
   nameWithType.vb: LeaseProvider(Of TMetadata).TryRenewAsync(Of TArg)(Guid, Boolean, TArg, Func(Of TArg, TMetadata, CancellationToken, ValueTask(Of TMetadata)), CancellationToken)
-- uid: DotNext.Threading.Leases.LeaseProvider`1.TryUpdateStateAsync(DotNext.Threading.Leases.LeaseState{`0},DotNext.Threading.Leases.LeaseState{`0},System.Threading.CancellationToken)
-  name: TryUpdateStateAsync(LeaseState<TMetadata>, LeaseState<TMetadata>, CancellationToken)
-  href: api/DotNext.Threading.Leases.LeaseProvider-1.html#DotNext_Threading_Leases_LeaseProvider_1_TryUpdateStateAsync_DotNext_Threading_Leases_LeaseState__0__DotNext_Threading_Leases_LeaseState__0__System_Threading_CancellationToken_
-  commentId: M:DotNext.Threading.Leases.LeaseProvider`1.TryUpdateStateAsync(DotNext.Threading.Leases.LeaseState{`0},DotNext.Threading.Leases.LeaseState{`0},System.Threading.CancellationToken)
-  name.vb: TryUpdateStateAsync(LeaseState(Of TMetadata), LeaseState(Of TMetadata), CancellationToken)
-  fullName: DotNext.Threading.Leases.LeaseProvider<TMetadata>.TryUpdateStateAsync(DotNext.Threading.Leases.LeaseState<TMetadata>, DotNext.Threading.Leases.LeaseState<TMetadata>, System.Threading.CancellationToken)
-  fullName.vb: DotNext.Threading.Leases.LeaseProvider(Of TMetadata).TryUpdateStateAsync(DotNext.Threading.Leases.LeaseState(Of TMetadata), DotNext.Threading.Leases.LeaseState(Of TMetadata), System.Threading.CancellationToken)
-  nameWithType: LeaseProvider<TMetadata>.TryUpdateStateAsync(LeaseState<TMetadata>, LeaseState<TMetadata>, CancellationToken)
-  nameWithType.vb: LeaseProvider(Of TMetadata).TryUpdateStateAsync(LeaseState(Of TMetadata), LeaseState(Of TMetadata), CancellationToken)
 - uid: DotNext.Threading.Leases.LeaseProvider`1.TryUpdateStateAsync*
   name: TryUpdateStateAsync
   href: api/DotNext.Threading.Leases.LeaseProvider-1.html#DotNext_Threading_Leases_LeaseProvider_1_TryUpdateStateAsync_
@@ -57912,6 +58158,15 @@ references:
   fullName.vb: DotNext.Threading.Leases.LeaseProvider(Of TMetadata).TryUpdateStateAsync
   nameWithType: LeaseProvider<TMetadata>.TryUpdateStateAsync
   nameWithType.vb: LeaseProvider(Of TMetadata).TryUpdateStateAsync
+- uid: DotNext.Threading.Leases.LeaseProvider`1.TryUpdateStateAsync``1(DotNext.Threading.Leases.LeaseState{`0},DotNext.Threading.Leases.LeaseState{`0},``0,System.Threading.CancellationToken)
+  name: TryUpdateStateAsync<TOperation>(LeaseState<TMetadata>, LeaseState<TMetadata>, TOperation, CancellationToken)
+  href: api/DotNext.Threading.Leases.LeaseProvider-1.html#DotNext_Threading_Leases_LeaseProvider_1_TryUpdateStateAsync__1_DotNext_Threading_Leases_LeaseState__0__DotNext_Threading_Leases_LeaseState__0____0_System_Threading_CancellationToken_
+  commentId: M:DotNext.Threading.Leases.LeaseProvider`1.TryUpdateStateAsync``1(DotNext.Threading.Leases.LeaseState{`0},DotNext.Threading.Leases.LeaseState{`0},``0,System.Threading.CancellationToken)
+  name.vb: TryUpdateStateAsync(Of TOperation)(LeaseState(Of TMetadata), LeaseState(Of TMetadata), TOperation, CancellationToken)
+  fullName: DotNext.Threading.Leases.LeaseProvider<TMetadata>.TryUpdateStateAsync<TOperation>(DotNext.Threading.Leases.LeaseState<TMetadata>, DotNext.Threading.Leases.LeaseState<TMetadata>, TOperation, System.Threading.CancellationToken)
+  fullName.vb: DotNext.Threading.Leases.LeaseProvider(Of TMetadata).TryUpdateStateAsync(Of TOperation)(DotNext.Threading.Leases.LeaseState(Of TMetadata), DotNext.Threading.Leases.LeaseState(Of TMetadata), TOperation, System.Threading.CancellationToken)
+  nameWithType: LeaseProvider<TMetadata>.TryUpdateStateAsync<TOperation>(LeaseState<TMetadata>, LeaseState<TMetadata>, TOperation, CancellationToken)
+  nameWithType.vb: LeaseProvider(Of TMetadata).TryUpdateStateAsync(Of TOperation)(LeaseState(Of TMetadata), LeaseState(Of TMetadata), TOperation, CancellationToken)
 - uid: DotNext.Threading.Leases.LeaseProvider`1.UnsafeReleaseAsync(System.Threading.CancellationToken)
   name: UnsafeReleaseAsync(CancellationToken)
   href: api/DotNext.Threading.Leases.LeaseProvider-1.html#DotNext_Threading_Leases_LeaseProvider_1_UnsafeReleaseAsync_System_Threading_CancellationToken_
@@ -58047,22 +58302,22 @@ references:
   fullName.vb: DotNext.Threading.Leases.LeaseProvider(Of TKey, TMetadata).Forget
   nameWithType: LeaseProvider<TKey, TMetadata>.Forget
   nameWithType.vb: LeaseProvider(Of TKey, TMetadata).Forget
-- uid: DotNext.Threading.Leases.LeaseProvider`2.GetStateAsync(`0,System.Threading.CancellationToken)
-  name: GetStateAsync(TKey, CancellationToken)
-  href: api/DotNext.Threading.Leases.LeaseProvider-2.html#DotNext_Threading_Leases_LeaseProvider_2_GetStateAsync__0_System_Threading_CancellationToken_
-  commentId: M:DotNext.Threading.Leases.LeaseProvider`2.GetStateAsync(`0,System.Threading.CancellationToken)
-  fullName: DotNext.Threading.Leases.LeaseProvider<TKey, TMetadata>.GetStateAsync(TKey, System.Threading.CancellationToken)
-  fullName.vb: DotNext.Threading.Leases.LeaseProvider(Of TKey, TMetadata).GetStateAsync(TKey, System.Threading.CancellationToken)
-  nameWithType: LeaseProvider<TKey, TMetadata>.GetStateAsync(TKey, CancellationToken)
-  nameWithType.vb: LeaseProvider(Of TKey, TMetadata).GetStateAsync(TKey, CancellationToken)
-- uid: DotNext.Threading.Leases.LeaseProvider`2.GetStateAsync*
-  name: GetStateAsync
-  href: api/DotNext.Threading.Leases.LeaseProvider-2.html#DotNext_Threading_Leases_LeaseProvider_2_GetStateAsync_
-  commentId: Overload:DotNext.Threading.Leases.LeaseProvider`2.GetStateAsync
-  fullName: DotNext.Threading.Leases.LeaseProvider<TKey, TMetadata>.GetStateAsync
-  fullName.vb: DotNext.Threading.Leases.LeaseProvider(Of TKey, TMetadata).GetStateAsync
-  nameWithType: LeaseProvider<TKey, TMetadata>.GetStateAsync
-  nameWithType.vb: LeaseProvider(Of TKey, TMetadata).GetStateAsync
+- uid: DotNext.Threading.Leases.LeaseProvider`2.ForgetAsync(`0,System.Threading.CancellationToken)
+  name: ForgetAsync(TKey, CancellationToken)
+  href: api/DotNext.Threading.Leases.LeaseProvider-2.html#DotNext_Threading_Leases_LeaseProvider_2_ForgetAsync__0_System_Threading_CancellationToken_
+  commentId: M:DotNext.Threading.Leases.LeaseProvider`2.ForgetAsync(`0,System.Threading.CancellationToken)
+  fullName: DotNext.Threading.Leases.LeaseProvider<TKey, TMetadata>.ForgetAsync(TKey, System.Threading.CancellationToken)
+  fullName.vb: DotNext.Threading.Leases.LeaseProvider(Of TKey, TMetadata).ForgetAsync(TKey, System.Threading.CancellationToken)
+  nameWithType: LeaseProvider<TKey, TMetadata>.ForgetAsync(TKey, CancellationToken)
+  nameWithType.vb: LeaseProvider(Of TKey, TMetadata).ForgetAsync(TKey, CancellationToken)
+- uid: DotNext.Threading.Leases.LeaseProvider`2.ForgetAsync*
+  name: ForgetAsync
+  href: api/DotNext.Threading.Leases.LeaseProvider-2.html#DotNext_Threading_Leases_LeaseProvider_2_ForgetAsync_
+  commentId: Overload:DotNext.Threading.Leases.LeaseProvider`2.ForgetAsync
+  fullName: DotNext.Threading.Leases.LeaseProvider<TKey, TMetadata>.ForgetAsync
+  fullName.vb: DotNext.Threading.Leases.LeaseProvider(Of TKey, TMetadata).ForgetAsync
+  nameWithType: LeaseProvider<TKey, TMetadata>.ForgetAsync
+  nameWithType.vb: LeaseProvider(Of TKey, TMetadata).ForgetAsync
 - uid: DotNext.Threading.Leases.LeaseProvider`2.LifetimeToken
   name: LifetimeToken
   href: api/DotNext.Threading.Leases.LeaseProvider-2.html#DotNext_Threading_Leases_LeaseProvider_2_LifetimeToken
@@ -58163,6 +58418,23 @@ references:
   fullName.vb: DotNext.Threading.Leases.LeaseProvider(Of TKey, TMetadata).TryAcquireAsync(Of TArg)(TKey, System.Guid, TArg, System.Func(Of TArg, TMetadata, System.Threading.CancellationToken, System.Threading.Tasks.ValueTask(Of TMetadata)), System.Threading.CancellationToken)
   nameWithType: LeaseProvider<TKey, TMetadata>.TryAcquireAsync<TArg>(TKey, Guid, TArg, Func<TArg, TMetadata, CancellationToken, ValueTask<TMetadata>>, CancellationToken)
   nameWithType.vb: LeaseProvider(Of TKey, TMetadata).TryAcquireAsync(Of TArg)(TKey, Guid, TArg, Func(Of TArg, TMetadata, CancellationToken, ValueTask(Of TMetadata)), CancellationToken)
+- uid: DotNext.Threading.Leases.LeaseProvider`2.TryGetStateAsync*
+  name: TryGetStateAsync
+  href: api/DotNext.Threading.Leases.LeaseProvider-2.html#DotNext_Threading_Leases_LeaseProvider_2_TryGetStateAsync_
+  commentId: Overload:DotNext.Threading.Leases.LeaseProvider`2.TryGetStateAsync
+  fullName: DotNext.Threading.Leases.LeaseProvider<TKey, TMetadata>.TryGetStateAsync
+  fullName.vb: DotNext.Threading.Leases.LeaseProvider(Of TKey, TMetadata).TryGetStateAsync
+  nameWithType: LeaseProvider<TKey, TMetadata>.TryGetStateAsync
+  nameWithType.vb: LeaseProvider(Of TKey, TMetadata).TryGetStateAsync
+- uid: DotNext.Threading.Leases.LeaseProvider`2.TryGetStateAsync``1(`0,``0,System.Threading.CancellationToken)
+  name: TryGetStateAsync<TOperation>(TKey, TOperation, CancellationToken)
+  href: api/DotNext.Threading.Leases.LeaseProvider-2.html#DotNext_Threading_Leases_LeaseProvider_2_TryGetStateAsync__1__0___0_System_Threading_CancellationToken_
+  commentId: M:DotNext.Threading.Leases.LeaseProvider`2.TryGetStateAsync``1(`0,``0,System.Threading.CancellationToken)
+  name.vb: TryGetStateAsync(Of TOperation)(TKey, TOperation, CancellationToken)
+  fullName: DotNext.Threading.Leases.LeaseProvider<TKey, TMetadata>.TryGetStateAsync<TOperation>(TKey, TOperation, System.Threading.CancellationToken)
+  fullName.vb: DotNext.Threading.Leases.LeaseProvider(Of TKey, TMetadata).TryGetStateAsync(Of TOperation)(TKey, TOperation, System.Threading.CancellationToken)
+  nameWithType: LeaseProvider<TKey, TMetadata>.TryGetStateAsync<TOperation>(TKey, TOperation, CancellationToken)
+  nameWithType.vb: LeaseProvider(Of TKey, TMetadata).TryGetStateAsync(Of TOperation)(TKey, TOperation, CancellationToken)
 - uid: DotNext.Threading.Leases.LeaseProvider`2.TryRenewAsync(`0,System.Guid,System.Boolean,System.Threading.CancellationToken)
   name: TryRenewAsync(TKey, Guid, bool, CancellationToken)
   href: api/DotNext.Threading.Leases.LeaseProvider-2.html#DotNext_Threading_Leases_LeaseProvider_2_TryRenewAsync__0_System_Guid_System_Boolean_System_Threading_CancellationToken_
@@ -58189,15 +58461,6 @@ references:
   fullName.vb: DotNext.Threading.Leases.LeaseProvider(Of TKey, TMetadata).TryRenewAsync(Of TArg)(TKey, System.Guid, Boolean, TArg, System.Func(Of TArg, TMetadata, System.Threading.CancellationToken, System.Threading.Tasks.ValueTask(Of TMetadata)), System.Threading.CancellationToken)
   nameWithType: LeaseProvider<TKey, TMetadata>.TryRenewAsync<TArg>(TKey, Guid, bool, TArg, Func<TArg, TMetadata, CancellationToken, ValueTask<TMetadata>>, CancellationToken)
   nameWithType.vb: LeaseProvider(Of TKey, TMetadata).TryRenewAsync(Of TArg)(TKey, Guid, Boolean, TArg, Func(Of TArg, TMetadata, CancellationToken, ValueTask(Of TMetadata)), CancellationToken)
-- uid: DotNext.Threading.Leases.LeaseProvider`2.TryUpdateStateAsync(`0,DotNext.Threading.Leases.LeaseState{`1},DotNext.Threading.Leases.LeaseState{`1},System.Threading.CancellationToken)
-  name: TryUpdateStateAsync(TKey, LeaseState<TMetadata>, LeaseState<TMetadata>, CancellationToken)
-  href: api/DotNext.Threading.Leases.LeaseProvider-2.html#DotNext_Threading_Leases_LeaseProvider_2_TryUpdateStateAsync__0_DotNext_Threading_Leases_LeaseState__1__DotNext_Threading_Leases_LeaseState__1__System_Threading_CancellationToken_
-  commentId: M:DotNext.Threading.Leases.LeaseProvider`2.TryUpdateStateAsync(`0,DotNext.Threading.Leases.LeaseState{`1},DotNext.Threading.Leases.LeaseState{`1},System.Threading.CancellationToken)
-  name.vb: TryUpdateStateAsync(TKey, LeaseState(Of TMetadata), LeaseState(Of TMetadata), CancellationToken)
-  fullName: DotNext.Threading.Leases.LeaseProvider<TKey, TMetadata>.TryUpdateStateAsync(TKey, DotNext.Threading.Leases.LeaseState<TMetadata>, DotNext.Threading.Leases.LeaseState<TMetadata>, System.Threading.CancellationToken)
-  fullName.vb: DotNext.Threading.Leases.LeaseProvider(Of TKey, TMetadata).TryUpdateStateAsync(TKey, DotNext.Threading.Leases.LeaseState(Of TMetadata), DotNext.Threading.Leases.LeaseState(Of TMetadata), System.Threading.CancellationToken)
-  nameWithType: LeaseProvider<TKey, TMetadata>.TryUpdateStateAsync(TKey, LeaseState<TMetadata>, LeaseState<TMetadata>, CancellationToken)
-  nameWithType.vb: LeaseProvider(Of TKey, TMetadata).TryUpdateStateAsync(TKey, LeaseState(Of TMetadata), LeaseState(Of TMetadata), CancellationToken)
 - uid: DotNext.Threading.Leases.LeaseProvider`2.TryUpdateStateAsync*
   name: TryUpdateStateAsync
   href: api/DotNext.Threading.Leases.LeaseProvider-2.html#DotNext_Threading_Leases_LeaseProvider_2_TryUpdateStateAsync_
@@ -58206,6 +58469,15 @@ references:
   fullName.vb: DotNext.Threading.Leases.LeaseProvider(Of TKey, TMetadata).TryUpdateStateAsync
   nameWithType: LeaseProvider<TKey, TMetadata>.TryUpdateStateAsync
   nameWithType.vb: LeaseProvider(Of TKey, TMetadata).TryUpdateStateAsync
+- uid: DotNext.Threading.Leases.LeaseProvider`2.TryUpdateStateAsync``1(`0,DotNext.Threading.Leases.LeaseState{`1},DotNext.Threading.Leases.LeaseState{`1},``0,System.Threading.CancellationToken)
+  name: TryUpdateStateAsync<TOperation>(TKey, LeaseState<TMetadata>, LeaseState<TMetadata>, TOperation, CancellationToken)
+  href: api/DotNext.Threading.Leases.LeaseProvider-2.html#DotNext_Threading_Leases_LeaseProvider_2_TryUpdateStateAsync__1__0_DotNext_Threading_Leases_LeaseState__1__DotNext_Threading_Leases_LeaseState__1____0_System_Threading_CancellationToken_
+  commentId: M:DotNext.Threading.Leases.LeaseProvider`2.TryUpdateStateAsync``1(`0,DotNext.Threading.Leases.LeaseState{`1},DotNext.Threading.Leases.LeaseState{`1},``0,System.Threading.CancellationToken)
+  name.vb: TryUpdateStateAsync(Of TOperation)(TKey, LeaseState(Of TMetadata), LeaseState(Of TMetadata), TOperation, CancellationToken)
+  fullName: DotNext.Threading.Leases.LeaseProvider<TKey, TMetadata>.TryUpdateStateAsync<TOperation>(TKey, DotNext.Threading.Leases.LeaseState<TMetadata>, DotNext.Threading.Leases.LeaseState<TMetadata>, TOperation, System.Threading.CancellationToken)
+  fullName.vb: DotNext.Threading.Leases.LeaseProvider(Of TKey, TMetadata).TryUpdateStateAsync(Of TOperation)(TKey, DotNext.Threading.Leases.LeaseState(Of TMetadata), DotNext.Threading.Leases.LeaseState(Of TMetadata), TOperation, System.Threading.CancellationToken)
+  nameWithType: LeaseProvider<TKey, TMetadata>.TryUpdateStateAsync<TOperation>(TKey, LeaseState<TMetadata>, LeaseState<TMetadata>, TOperation, CancellationToken)
+  nameWithType.vb: LeaseProvider(Of TKey, TMetadata).TryUpdateStateAsync(Of TOperation)(TKey, LeaseState(Of TMetadata), LeaseState(Of TMetadata), TOperation, CancellationToken)
 - uid: DotNext.Threading.Leases.LeaseProvider`2.UnsafeReleaseAsync(`0,System.Threading.CancellationToken)
   name: UnsafeReleaseAsync(TKey, CancellationToken)
   href: api/DotNext.Threading.Leases.LeaseProvider-2.html#DotNext_Threading_Leases_LeaseProvider_2_UnsafeReleaseAsync__0_System_Threading_CancellationToken_
