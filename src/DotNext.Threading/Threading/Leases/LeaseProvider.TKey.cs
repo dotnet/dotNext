@@ -59,22 +59,6 @@ public abstract class LeaseProvider<TKey, TMetadata> : Disposable
 
     private Storage AsStorage(TKey leaseId) => new(this, leaseId);
 
-    private bool RemoveObservation(TKey leaseId) => observations
-        .As<IDictionary<TKey, Observation>>()
-        .Remove(leaseId);
-
-    // Removes the observation of the released version or older. The newer observation (e.g., recorded by the acquisition
-    // that follows the release) is kept, because the version of the lease never decreases
-    private void RemoveObservation(TKey leaseId, long releasedVersion)
-    {
-        while (observations.TryGetValue(leaseId, out var observation)
-               && observation.Version <= releasedVersion
-               && !observations.TryRemove(new(leaseId, observation)))
-        {
-            // The observation has been replaced concurrently, check the new one
-        }
-    }
-
     /// <summary>
     /// Drops the tracking information of the deleted lease.
     /// </summary>
@@ -100,7 +84,7 @@ public abstract class LeaseProvider<TKey, TMetadata> : Disposable
             if (await TryGetStateAsync(leaseId, ObservationOperationContext.Instance, token).ConfigureAwait(false) is not null)
                 break;
 
-            if (observations.TryRemove(new(leaseId, observation)))
+            if (observations.TryRemoveExact(leaseId, observation))
                 return true;
 
             // The observation has been replaced concurrently, check the new one
@@ -124,7 +108,9 @@ public abstract class LeaseProvider<TKey, TMetadata> : Disposable
     {
         ArgumentNullException.ThrowIfNull<TKey>(leaseId);
 
-        return RemoveObservation(leaseId);
+        return observations
+            .As<IDictionary<TKey, Observation>>()
+            .Remove(leaseId);
     }
 
     private static ArgumentNullException? CheckArguments(TKey? leaseId,
@@ -316,7 +302,7 @@ public abstract class LeaseProvider<TKey, TMetadata> : Disposable
         var version = await engine.TryReleaseAsync(AsStorage(leaseId), ownerId, null, arg, updater, token)
             .ConfigureAwait(false);
         if (version.HasValue)
-            RemoveObservation(leaseId, version.GetValueOrDefault());
+            observations.Remove(leaseId, version.GetValueOrDefault());
 
         return version;
     }
@@ -343,7 +329,7 @@ public abstract class LeaseProvider<TKey, TMetadata> : Disposable
             .ConfigureAwait(false);
 
         if (version.HasValue)
-            RemoveObservation(leaseId, version.GetValueOrDefault());
+            observations.Remove(leaseId, version.GetValueOrDefault());
 
         return version;
     }
@@ -380,7 +366,7 @@ public abstract class LeaseProvider<TKey, TMetadata> : Disposable
         var releasedVersion = await engine.TryReleaseAsync(AsStorage(leaseId), ownerId, version, arg, updater, token)
             .ConfigureAwait(false);
         if (releasedVersion.HasValue)
-            RemoveObservation(leaseId, releasedVersion.GetValueOrDefault());
+            observations.Remove(leaseId, releasedVersion.GetValueOrDefault());
 
         return releasedVersion;
     }
@@ -413,7 +399,7 @@ public abstract class LeaseProvider<TKey, TMetadata> : Disposable
         var releasedVersion = await engine.TryReleaseAsync(AsStorage(leaseId), ownerId, version, token)
             .ConfigureAwait(false);
         if (releasedVersion.HasValue)
-            RemoveObservation(leaseId, releasedVersion.GetValueOrDefault());
+            observations.Remove(leaseId, releasedVersion.GetValueOrDefault());
 
         return releasedVersion;
     }
@@ -443,7 +429,7 @@ public abstract class LeaseProvider<TKey, TMetadata> : Disposable
             .ConfigureAwait(false);
 
         if (version.HasValue)
-            RemoveObservation(leaseId, version.GetValueOrDefault());
+            observations.Remove(leaseId, version.GetValueOrDefault());
 
         return version;
     }
@@ -469,7 +455,7 @@ public abstract class LeaseProvider<TKey, TMetadata> : Disposable
             .ConfigureAwait(false);
 
         if (version.HasValue)
-            RemoveObservation(leaseId, version.GetValueOrDefault());
+            observations.Remove(leaseId, version.GetValueOrDefault());
 
         return version;
     }
@@ -497,7 +483,7 @@ public abstract class LeaseProvider<TKey, TMetadata> : Disposable
 
         var version = await engine.UnsafeReleaseAsync(AsStorage(leaseId), arg, updater, token)
             .ConfigureAwait(false);
-        RemoveObservation(leaseId, version);
+        observations.Remove(leaseId, version);
         return version;
     }
 
@@ -521,7 +507,7 @@ public abstract class LeaseProvider<TKey, TMetadata> : Disposable
         var version = await engine.UnsafeReleaseAsync(AsStorage(leaseId), token)
             .ConfigureAwait(false);
 
-        RemoveObservation(leaseId, version);
+        observations.Remove(leaseId, version);
         return version;
     }
 
@@ -550,16 +536,20 @@ public abstract class LeaseProvider<TKey, TMetadata> : Disposable
         // The observation of the absent lease is captured before the state is read, so the observation recorded after that
         // (e.g., the lease is created again) is kept
         var tracked = observations.TryGetValue(leaseId, out var observation);
-        var (alive, released, version) = await engine.ObserveAsync(AsStorage(leaseId), token).ConfigureAwait(false);
-        if (released)
+        var observationResult = await engine.ObserveAsync(AsStorage(leaseId), token).ConfigureAwait(false);
+        switch (observationResult)
         {
-            if (version.HasValue)
-                RemoveObservation(leaseId, version.GetValueOrDefault());
-            else if (tracked)
-                observations.TryRemove(new(leaseId, observation));
+            case { IsReleased: false }:
+                break;
+            case { Version: { } releasedVersion }:
+                observations.Remove(leaseId, releasedVersion);
+                break;
+            case { } when tracked:
+                observations.TryRemoveExact(leaseId, observation);
+                break;
         }
 
-        return alive;
+        return observationResult.IsAlive;
     }
 
     /// <summary>
@@ -661,6 +651,21 @@ public abstract class LeaseProvider<TKey, TMetadata> : Disposable
             }
 
             return observation.GetRemainingTime(state.TimeToLive, provider);
+        }
+
+        public bool TryRemoveExact(TKey key, Observation observation)
+            => TryRemove(new(key, observation));
+        
+        // Removes the observation of the released version or older. The newer observation (e.g., recorded by the acquisition
+        // that follows the release) is kept, because the version of the lease never decreases
+        public void Remove(TKey leaseId, long releasedVersion)
+        {
+            while (TryGetValue(leaseId, out var observation)
+                   && observation.Version <= releasedVersion
+                   && !TryRemoveExact(leaseId, observation))
+            {
+                // The observation has been replaced concurrently, check the new one
+            }
         }
     }
 }

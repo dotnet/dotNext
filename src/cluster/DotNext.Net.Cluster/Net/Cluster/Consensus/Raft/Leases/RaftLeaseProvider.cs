@@ -147,7 +147,7 @@ public abstract class RaftLeaseProvider<TKey, TMetadata> : LeaseProvider<TKey, T
                 return null;
             }
 
-            if (stamps.GetOrCreate(leaseId, actual.Version, ticket.Term, resolved, out var indeterminate) is { } stamp)
+            if (stamps.GetOrCreate(leaseId, actual.Version, ticket.Term, in resolved, out var indeterminate) is { } stamp)
                 return actual with { RenewalStamp = stamp };
 
             resolved = indeterminate;
@@ -210,7 +210,7 @@ public abstract class RaftLeaseProvider<TKey, TMetadata> : LeaseProvider<TKey, T
     {
         while (stamps.TryGetValue(leaseId, out var entry)
                && await ReadStateAsync(leaseId, new ObservationOperationContext(), token).ConfigureAwait(false) is null
-               && !stamps.TryRemove(leaseId, entry))
+               && !stamps.TryRemoveExact(leaseId, entry))
         {
             // The entry has been replaced concurrently, check the new one
         }
@@ -270,7 +270,7 @@ public abstract class RaftLeaseProvider<TKey, TMetadata> : LeaseProvider<TKey, T
         }
         else
         {
-            stamps.TryRemove(leaseId, replicating);
+            stamps.TryRemoveExact(leaseId, replicating);
         }
 
         return result;

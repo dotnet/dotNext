@@ -49,6 +49,6 @@ internal sealed class RenewalStampDictionary<TKey>(IEqualityComparer<TKey>? comp
         }
     }
 
-    public bool TryRemove(TKey leaseId, RenewalStamp stamp)
-        => base.TryRemove(new(leaseId, stamp));
+    public bool TryRemoveExact(TKey leaseId, RenewalStamp stamp)
+        => TryRemove(new(leaseId, stamp));
 }
