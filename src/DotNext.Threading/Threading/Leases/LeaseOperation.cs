@@ -2,8 +2,6 @@ using System.Runtime.InteropServices;
 
 namespace DotNext.Threading.Leases;
 
-using Patterns;
-
 /// <summary>
 /// Represents the kind of the operation on the lease.
 /// </summary>
@@ -99,15 +97,20 @@ internal readonly struct ReleaseOperationContext(bool includesMetadata) : ILease
     bool ILeaseOperationContext.IncludesMetadata => includesMetadata;
 }
 
-internal sealed class ObservationOperationContext : ILeaseOperationContext, ISingleton<ObservationOperationContext>
+/// <summary>
+/// Represents observation operation.
+/// </summary>
+public sealed class ObservationOperationContext : ILeaseOperationContext
 {
-    public static ObservationOperationContext Instance { get; } = new();
+    internal static readonly ObservationOperationContext Instance = new();
 
     private ObservationOperationContext()
     {
     }
 
+    /// <inheritdoc/>
     static LeaseOperationKind ILeaseOperation.Kind => LeaseOperationKind.Observation;
 
+    /// <inheritdoc/>
     bool ILeaseOperationContext.IncludesMetadata => false;
 }
