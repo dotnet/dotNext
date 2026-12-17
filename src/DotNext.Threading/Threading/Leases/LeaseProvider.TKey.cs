@@ -63,6 +63,52 @@ public abstract class LeaseProvider<TKey, TMetadata> : Disposable
         .As<IDictionary<TKey, Observation>>()
         .Remove(leaseId);
 
+    // Removes the observation of the released version or older. The newer observation (e.g., recorded by the acquisition
+    // that follows the release) is kept, because the version of the lease never decreases
+    private void RemoveObservation(TKey leaseId, long releasedVersion)
+    {
+        while (observations.TryGetValue(leaseId, out var observation)
+               && observation.Version <= releasedVersion
+               && !observations.TryRemove(new(leaseId, observation)))
+        {
+            // The observation has been replaced concurrently, check the new one
+        }
+    }
+
+    /// <summary>
+    /// Drops the tracking information of the deleted lease.
+    /// </summary>
+    /// <remarks>
+    /// The tracking information is dropped only if the lease doesn't exist in the underlying storage
+    /// (see <see cref="TryGetStateAsync{TOperation}(TKey, TOperation, CancellationToken)"/>) after the tracking information
+    /// has been captured. Thus, the tracking information of the lease that is created again concurrently is kept.
+    /// </remarks>
+    /// <param name="leaseId">The identifier of the lease.</param>
+    /// <param name="token">The token that can be used to cancel the operation.</param>
+    /// <returns>
+    /// <see langword="true"/> if the tracking information has been dropped; <see langword="false"/> if the lease was not tracked,
+    /// or it exists in the underlying storage.
+    /// </returns>
+    /// <exception cref="ArgumentNullException"><paramref name="leaseId"/> is <see langword="null"/>.</exception>
+    /// <exception cref="OperationCanceledException">The operation has been canceled.</exception>
+    protected virtual async ValueTask<bool> ForgetAsync(TKey leaseId, CancellationToken token = default)
+    {
+        ArgumentNullException.ThrowIfNull<TKey>(leaseId);
+
+        while (observations.TryGetValue(leaseId, out var observation))
+        {
+            if (await TryGetStateAsync(leaseId, ObservationOperationContext.Instance, token).ConfigureAwait(false) is not null)
+                break;
+
+            if (observations.TryRemove(new(leaseId, observation)))
+                return true;
+
+            // The observation has been replaced concurrently, check the new one
+        }
+
+        return false;
+    }
+
     /// <summary>
     /// Drops the tracking information of the lease.
     /// </summary>
@@ -270,7 +316,7 @@ public abstract class LeaseProvider<TKey, TMetadata> : Disposable
         var version = await engine.TryReleaseAsync(AsStorage(leaseId), ownerId, null, arg, updater, token)
             .ConfigureAwait(false);
         if (version.HasValue)
-            RemoveObservation(leaseId);
+            RemoveObservation(leaseId, version.GetValueOrDefault());
 
         return version;
     }
@@ -297,7 +343,7 @@ public abstract class LeaseProvider<TKey, TMetadata> : Disposable
             .ConfigureAwait(false);
         
         if (version.HasValue)
-            RemoveObservation(leaseId);
+            RemoveObservation(leaseId, version.GetValueOrDefault());
 
         return version;
     }
@@ -334,7 +380,7 @@ public abstract class LeaseProvider<TKey, TMetadata> : Disposable
         var releasedVersion = await engine.TryReleaseAsync(AsStorage(leaseId), ownerId, version, arg, updater, token)
             .ConfigureAwait(false);
         if (releasedVersion.HasValue)
-            RemoveObservation(leaseId);
+            RemoveObservation(leaseId, releasedVersion.GetValueOrDefault());
 
         return releasedVersion;
     }
@@ -367,7 +413,7 @@ public abstract class LeaseProvider<TKey, TMetadata> : Disposable
         var releasedVersion = await engine.TryReleaseAsync(AsStorage(leaseId), ownerId, version, token)
             .ConfigureAwait(false);
         if (releasedVersion.HasValue)
-            RemoveObservation(leaseId);
+            RemoveObservation(leaseId, releasedVersion.GetValueOrDefault());
 
         return releasedVersion;
     }
@@ -397,7 +443,7 @@ public abstract class LeaseProvider<TKey, TMetadata> : Disposable
             .ConfigureAwait(false);
 
         if (version.HasValue)
-            RemoveObservation(leaseId);
+            RemoveObservation(leaseId, version.GetValueOrDefault());
 
         return version;
     }
@@ -423,7 +469,7 @@ public abstract class LeaseProvider<TKey, TMetadata> : Disposable
             .ConfigureAwait(false);
 
         if (version.HasValue)
-            RemoveObservation(leaseId);
+            RemoveObservation(leaseId, version.GetValueOrDefault());
 
         return version;
     }
@@ -451,7 +497,7 @@ public abstract class LeaseProvider<TKey, TMetadata> : Disposable
 
         var version = await engine.UnsafeReleaseAsync(AsStorage(leaseId), arg, updater, token)
             .ConfigureAwait(false);
-        RemoveObservation(leaseId);
+        RemoveObservation(leaseId, version);
         return version;
     }
 
@@ -475,7 +521,7 @@ public abstract class LeaseProvider<TKey, TMetadata> : Disposable
         var version = await engine.UnsafeReleaseAsync(AsStorage(leaseId), token)
             .ConfigureAwait(false);
         
-        RemoveObservation(leaseId);
+        RemoveObservation(leaseId, version);
         return version;
     }
 
@@ -501,9 +547,17 @@ public abstract class LeaseProvider<TKey, TMetadata> : Disposable
     {
         ArgumentNullException.ThrowIfNull<TKey>(leaseId);
 
-        var (alive, released) = await engine.ObserveAsync(AsStorage(leaseId), token).ConfigureAwait(false);
+        // The observation of the absent lease is captured before the state is read, so the observation recorded after that
+        // (e.g., the lease is created again) is kept
+        var tracked = observations.TryGetValue(leaseId, out var observation);
+        var (alive, released, version) = await engine.ObserveAsync(AsStorage(leaseId), token).ConfigureAwait(false);
         if (released)
-            RemoveObservation(leaseId);
+        {
+            if (version.HasValue)
+                RemoveObservation(leaseId, version.GetValueOrDefault());
+            else if (tracked)
+                observations.TryRemove(new(leaseId, observation));
+        }
 
         return alive;
     }

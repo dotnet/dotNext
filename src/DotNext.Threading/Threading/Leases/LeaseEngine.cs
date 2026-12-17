@@ -302,7 +302,8 @@ internal sealed partial class LeaseEngine<TMetadata> : IDisposable
         }
     }
 
-    public async ValueTask<(bool IsAlive, bool IsReleased)> ObserveAsync<TStorage>(TStorage storage, CancellationToken token)
+    // The version is null if the lease is absent
+    public async ValueTask<(bool IsAlive, bool IsReleased, long? Version)> ObserveAsync<TStorage>(TStorage storage, CancellationToken token)
         where TStorage : ILeaseStorage
     {
         var cts = cancellationTokens.Combine(token, LifetimeToken);
@@ -313,9 +314,10 @@ internal sealed partial class LeaseEngine<TMetadata> : IDisposable
                 ? new()
                 {
                     IsAlive = storage.GetRemainingTime(in state, provider) > TimeSpan.Zero,
-                    IsReleased = state.IsReleased
+                    IsReleased = state.IsReleased,
+                    Version = state.Version,
                 }
-                : new() { IsAlive = false, IsReleased = true };
+                : new() { IsAlive = false, IsReleased = true, Version = null };
         }
         catch (OperationCanceledException e) when (e.CausedBy(cts, LifetimeToken))
         {
