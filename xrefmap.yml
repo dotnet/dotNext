@@ -58334,6 +58334,22 @@ references:
   fullName.vb: DotNext.Threading.Leases.LeaseProvider(Of TKey, TMetadata).LifetimeToken
   nameWithType: LeaseProvider<TKey, TMetadata>.LifetimeToken
   nameWithType.vb: LeaseProvider(Of TKey, TMetadata).LifetimeToken
+- uid: DotNext.Threading.Leases.LeaseProvider`2.ObservationContext
+  name: ObservationContext
+  href: api/DotNext.Threading.Leases.LeaseProvider-2.html#DotNext_Threading_Leases_LeaseProvider_2_ObservationContext
+  commentId: P:DotNext.Threading.Leases.LeaseProvider`2.ObservationContext
+  fullName: DotNext.Threading.Leases.LeaseProvider<TKey, TMetadata>.ObservationContext
+  fullName.vb: DotNext.Threading.Leases.LeaseProvider(Of TKey, TMetadata).ObservationContext
+  nameWithType: LeaseProvider<TKey, TMetadata>.ObservationContext
+  nameWithType.vb: LeaseProvider(Of TKey, TMetadata).ObservationContext
+- uid: DotNext.Threading.Leases.LeaseProvider`2.ObservationContext*
+  name: ObservationContext
+  href: api/DotNext.Threading.Leases.LeaseProvider-2.html#DotNext_Threading_Leases_LeaseProvider_2_ObservationContext_
+  commentId: Overload:DotNext.Threading.Leases.LeaseProvider`2.ObservationContext
+  fullName: DotNext.Threading.Leases.LeaseProvider<TKey, TMetadata>.ObservationContext
+  fullName.vb: DotNext.Threading.Leases.LeaseProvider(Of TKey, TMetadata).ObservationContext
+  nameWithType: LeaseProvider<TKey, TMetadata>.ObservationContext
+  nameWithType.vb: LeaseProvider(Of TKey, TMetadata).ObservationContext
 - uid: DotNext.Threading.Leases.LeaseProvider`2.ObserveAsync(`0,System.Threading.CancellationToken)
   name: ObserveAsync(TKey, CancellationToken)
   href: api/DotNext.Threading.Leases.LeaseProvider-2.html#DotNext_Threading_Leases_LeaseProvider_2_ObserveAsync__0_System_Threading_CancellationToken_
@@ -58633,6 +58649,12 @@ references:
   fullName.vb: DotNext.Threading.Leases.LeaseState(Of TMetadata).Version
   nameWithType: LeaseState<TMetadata>.Version
   nameWithType.vb: LeaseState(Of TMetadata).Version
+- uid: DotNext.Threading.Leases.ObservationOperationContext
+  name: ObservationOperationContext
+  href: api/DotNext.Threading.Leases.ObservationOperationContext.html
+  commentId: T:DotNext.Threading.Leases.ObservationOperationContext
+  fullName: DotNext.Threading.Leases.ObservationOperationContext
+  nameWithType: ObservationOperationContext
 - uid: DotNext.Threading.Lock
   name: Lock
   href: api/DotNext.Threading.Lock.html
