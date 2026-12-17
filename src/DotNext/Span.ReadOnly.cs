@@ -280,7 +280,7 @@ partial class Span
             {
                 ref var reference = ref Unsafe.As<T, byte>(ref MemoryMarshal.GetReference(span));
                 var length = (nuint)(uint)Unsafe.SizeOf<T>() * (uint)span.Length;
-                return AdvancedHelpers.IsZero(ref reference, length);
+                return AdvancedHelpers.IsZero(in reference, length);
             }
         }
     }

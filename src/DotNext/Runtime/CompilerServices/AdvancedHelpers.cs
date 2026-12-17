@@ -88,48 +88,82 @@ public static partial class AdvancedHelpers
 
     internal static int CompareUnaligned(ref readonly byte first, ref readonly byte second, nuint length)
     {
-        var comparison = 0;
-        for (int count;
-             length > 0 && comparison is 0;
-             length -= (uint)count,
-             first = ref Unsafe.Add(ref Unsafe.AsRef(in first), count),
-             second = ref Unsafe.Add(ref Unsafe.AsRef(in second), count))
+        return length <= (uint)Array.MaxLength
+            ? SmallMemoryBlock(in first, in second, (int)length)
+            : LargeMemoryBlock(in first, in second, length);
+
+        static int LargeMemoryBlock(ref readonly byte first, ref readonly byte second, nuint length)
         {
-            count = int.CreateSaturating(length);
-            comparison = MemoryMarshal.CreateReadOnlySpan(in first, count)
-                .SequenceCompareTo(MemoryMarshal.CreateReadOnlySpan(in second, count));
+            var comparison = 0;
+            for (int count;
+                 length > 0 && comparison is 0;
+                 length -= (uint)count,
+                 first = ref Unsafe.Add(ref Unsafe.AsRef(in first), count),
+                 second = ref Unsafe.Add(ref Unsafe.AsRef(in second), count))
+            {
+                count = int.CreateSaturating(length);
+                comparison = SmallMemoryBlock(in first, in second, count);
+            }
+
+            return comparison;
         }
 
-        return comparison;
+        static int SmallMemoryBlock(ref readonly byte first, ref readonly byte second, int length)
+            => MemoryMarshal
+                .CreateReadOnlySpan(in first, length)
+                .SequenceCompareTo(MemoryMarshal.CreateReadOnlySpan(in second, length));
     }
 
     internal static bool EqualsUnaligned(ref readonly byte first, ref readonly byte second, nuint length)
     {
-        for (int count;
-             length > 0;
-             length -= (uint)count,
-             first = ref Unsafe.Add(ref Unsafe.AsRef(in first), count),
-             second = ref Unsafe.Add(ref Unsafe.AsRef(in second), count))
+        return length <= (uint)Array.MaxLength
+            ? SmallMemoryBlock(in first, in second, (int)length)
+            : LargeMemoryBlock(in first, in second, length);
+
+        static bool LargeMemoryBlock(ref readonly byte first, ref readonly byte second, nuint length)
         {
-            count = int.CreateSaturating(length);
-            if (!MemoryMarshal.CreateReadOnlySpan(in first, count)
-                    .SequenceEqual(MemoryMarshal.CreateReadOnlySpan(in second, count)))
-                return false;
+            for (int count;
+                 length > 0;
+                 length -= (uint)count,
+                 first = ref Unsafe.Add(ref Unsafe.AsRef(in first), count),
+                 second = ref Unsafe.Add(ref Unsafe.AsRef(in second), count))
+            {
+                count = int.CreateSaturating(length);
+                if (!SmallMemoryBlock(in first, in second, count))
+                    return false;
+            }
+
+            return true;
         }
 
-        return true;
+        static bool SmallMemoryBlock(ref readonly byte first, ref readonly byte second, int length)
+            => MemoryMarshal
+                .CreateReadOnlySpan(in first, length)
+                .SequenceEqual(MemoryMarshal.CreateReadOnlySpan(in second, length));
     }
 
     private static void Copy(ref readonly byte source, ref byte destination, nuint length)
     {
-        for (uint count;
-             length > 0;
-             length -= count,
-             source = ref Unsafe.Add(ref Unsafe.AsRef(in source), count),
-             destination = ref Unsafe.Add(ref destination, count))
+        if (length <= uint.MaxValue)
         {
-            count = uint.CreateSaturating(length);
-            Unsafe.CopyBlockUnaligned(ref destination, in source, count);
+            Unsafe.CopyBlockUnaligned(ref destination, in source, (uint)length);
+        }
+        else
+        {
+            LargeMemoryBlock(in source, ref destination, length);
+        }
+
+        static void LargeMemoryBlock(ref readonly byte source, ref byte destination, nuint length)
+        {
+            for (uint count;
+                 length > 0;
+                 length -= count,
+                 source = ref Unsafe.Add(ref Unsafe.AsRef(in source), count),
+                 destination = ref Unsafe.Add(ref destination, count))
+            {
+                count = uint.CreateSaturating(length);
+                Unsafe.CopyBlockUnaligned(ref destination, in source, count);
+            }
         }
     }
 }

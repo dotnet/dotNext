@@ -103,6 +103,10 @@ public readonly struct LeaseState<TMetadata>
     /// </remarks>
     public Guid RenewalStamp { get; init; }
 
+    private static Guid NoRenewalStamp => Guid.Empty;
+
+    internal bool HasRenewalStamp => RenewalStamp != NoRenewalStamp;
+
     internal bool IsReleased => CreatedAt == default;
 
     internal bool IsOwnedBy(Guid owner)
@@ -116,5 +120,5 @@ public readonly struct LeaseState<TMetadata>
         => Version == observation.Version && RenewalStamp == observation.RenewalStamp;
 
     // the storage that doesn't support renewal stamps keeps Guid.Empty
-    internal Guid NewRenewalStamp() => RenewalStamp == Guid.Empty ? Guid.Empty : Guid.NewGuid();
+    internal Guid NewRenewalStamp() => HasRenewalStamp ? Guid.NewGuid() : NoRenewalStamp;
 }

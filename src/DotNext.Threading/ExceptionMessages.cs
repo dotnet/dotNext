@@ -30,6 +30,8 @@ internal static class ExceptionMessages
     internal static string LeaseExpired => (string)Resources.Get();
 
     internal static string EmptyLeaseOwner => (string)Resources.Get();
+
+    internal static string LeaseNotFound => (string)Resources.Get();
     
     internal static string ConcurrencyLimitReached => (string)Resources.Get();
 

@@ -1,6 +1,32 @@
 Release Notes
 ====
 
+# 12-17-2026
+<a href="https://www.nuget.org/packages/dotnext/6.18.0">DotNext 6.18.0</a>
+* Small perf improvements of `NativeMemoryExtensions.Equals` and `NativeMemoryExtensions.Compare` methods
+
+<a href="https://www.nuget.org/packages/dotnext.metaprogramming/6.18.0">DotNext.Metaprogramming 6.18.0</a>
+* Updated dependencies
+
+<a href="https://www.nuget.org/packages/dotnext.unsafe/6.18.0">DotNext.Unsafe 6.18.0</a>
+* Updated dependencies
+
+<a href="https://www.nuget.org/packages/dotnext.threading/6.18.0">DotNext.Threading 6.18.0</a>
+* `LeaseProvider<TKey, TMetadata>` and `LeaseProvider<TMetadata>` are changed to be more compatible with wider range of backing storage. These changes are not backward-compatible
+
+<a href="https://www.nuget.org/packages/dotnext.io/6.18.0">DotNext.IO 6.18.0</a>
+* Updated dependencies
+
+<a href="https://www.nuget.org/packages/dotnext.net.cluster/6.18.0">DotNext.Net.Cluster 6.18.0</a>
+* Added `IRaftCluster.ForceReplicationAsync` overload which supports leadership ticket
+* Added `RaftLeaseProvider<TKey, TMetadata>` abstract class which provides a framework for distributed leases on top of Raft
+
+<a href="https://www.nuget.org/packages/dotnext.aspnetcore.cluster/6.18.0">DotNext.AspNetCore.Cluster 6.18.0</a>
+* Updated dependencies
+
+<a href="https://www.nuget.org/packages/dotnext.maintenanceservices/1.18.0">DotNext.MaintenanceServices 1.18.0</a>
+* Updated dependencies
+
 # 12-16-2026
 <a href="https://www.nuget.org/packages/dotnext/6.17.2">DotNext 6.17.2</a>
 * Fix memory management and allocator handling in `Collection.Copy`
