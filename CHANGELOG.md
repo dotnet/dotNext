@@ -1,7 +1,7 @@
 Release Notes
 ====
 
-# 12-17-2026
+# 12-18-2026
 <a href="https://www.nuget.org/packages/dotnext/6.18.0">DotNext 6.18.0</a>
 * Small perf improvements of `NativeMemoryExtensions.Equals` and `NativeMemoryExtensions.Compare` methods
 
