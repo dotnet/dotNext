@@ -166,7 +166,7 @@ internal sealed partial class LeaseEngine<TMetadata> : IDisposable
                             currentState,
                             newState,
                             updater is not null,
-                            out var updatedSynchronously,
+                            out var completedSynchronously,
                             cts.Token).ConfigureAwait(false))
                     {
                         storage.Observation = newState.ObserveAt(ts);
@@ -176,7 +176,7 @@ internal sealed partial class LeaseEngine<TMetadata> : IDisposable
                             return new(in newState, remainingTime, provider);
                     }
 
-                    if (updatedSynchronously)
+                    if (completedSynchronously)
                         await Task.YieldToThreadPool(cts.Token);
                 }
                 else
@@ -219,16 +219,12 @@ internal sealed partial class LeaseEngine<TMetadata> : IDisposable
         var cts = cancellationTokens.Combine(token, LifetimeToken);
         try
         {
-            // The metadata is read and written only if it's changed by the updater
+            // The metadata is read and written only if it's changed by the updater;
+            // or, the expired lease can be released, because it's not taken by another owner
             if (await TryGetStateAsync<TStorage, ReleaseOperationContext>(storage, updater is not null, cts.Token)
-                    .ConfigureAwait(false) is not { } currentState)
-                return null;
-
-            // the expired lease can be released, because it's not taken by another owner
-            if (ownerId != Guid.Empty && !currentState.IsOwnedBy(ownerId))
-                return null;
-
-            if (expectedVersion.HasValue && currentState.Version != expectedVersion.GetValueOrDefault())
+                    .ConfigureAwait(false) is not { } currentState
+                || (ownerId != LeaseState<TMetadata>.NoOwner && !currentState.IsOwnedBy(ownerId))
+                || (expectedVersion.HasValue && currentState.Version != expectedVersion.GetValueOrDefault()))
                 return null;
 
             var newState = currentState with
@@ -238,7 +234,7 @@ internal sealed partial class LeaseEngine<TMetadata> : IDisposable
                 Metadata = updater is not null
                     ? await updater.Invoke(currentState.Metadata, cts.Token).ConfigureAwait(false)
                     : currentState.Metadata,
-                OwnerId = Guid.Empty,
+                OwnerId = LeaseState<TMetadata>.NoOwner,
                 RenewalStamp = currentState.NewRenewalStamp(),
             };
 
@@ -291,7 +287,7 @@ internal sealed partial class LeaseEngine<TMetadata> : IDisposable
                     Metadata = updater is not null
                         ? await updater.Invoke(currentState.Metadata, cts.Token).ConfigureAwait(false)
                         : currentState.Metadata,
-                    OwnerId = Guid.Empty,
+                    OwnerId = LeaseState<TMetadata>.NoOwner,
                     RenewalStamp = currentState.NewRenewalStamp(),
                 };
 
@@ -299,11 +295,11 @@ internal sealed partial class LeaseEngine<TMetadata> : IDisposable
                         currentState,
                         newState,
                         updater is not null,
-                        out var updatedSynchronously,
+                        out var completedSynchronously,
                         cts.Token).ConfigureAwait(false))
                     break;
 
-                if (updatedSynchronously)
+                if (completedSynchronously)
                     await Task.YieldToThreadPool(cts.Token);
             }
 

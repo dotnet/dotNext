@@ -9,13 +9,13 @@ partial class LeaseEngine<TMetadata>
         LeaseState<TMetadata> currentState,
         LeaseState<TMetadata> newState,
         bool includesMetadata,
-        out bool updatedSynchronously,
+        out bool completedSynchronously,
         CancellationToken token)
         where TStorage : ILeaseStorage
         where TOperation : struct, ILeaseOperationContext<TOperation>
     {
         var task = TryUpdateStateAsync<TStorage, TOperation>(storage, currentState, newState, includesMetadata, token);
-        updatedSynchronously = task.IsCompleted;
+        completedSynchronously = task.IsCompleted;
         return task;
     }
 
