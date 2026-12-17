@@ -81,7 +81,7 @@ internal sealed partial class LeaseEngine<TMetadata> : IDisposable
             var newState = currentState with
             {
                 // The metadata update is a durable change of the state, so the renewal with the update increments the version
-                Version = TCondition.Kind is LeaseOperationKind.Acquisition || updater is not null || currentState.RenewalStamp == Guid.Empty
+                Version = TCondition.Kind is LeaseOperationKind.Acquisition || updater is not null || !currentState.HasRenewalStamp
                     ? currentState.Version + 1L
                     : currentState.Version,
                 CreatedAt = provider.GetUtcNow(),
