@@ -94,7 +94,7 @@ public partial class AsyncCorrelationSource<TKey, TValue>
     /// <returns><see langword="true"/> if there is an active listener of this event; <see langword="false"/>.</returns>
     public bool Pulse(TKey eventId, Exception e, out object? userData)
         => Pulse<Result<TValue>.Failure>(eventId, e, out userData);
-    
+
     private bool Pulse<TResult>(TKey eventId, TResult value, out object? userData)
         where TResult : struct, IResultMonad<TValue>
     {
@@ -158,17 +158,17 @@ public partial class AsyncCorrelationSource<TKey, TValue>
         return !Timeout.IsValid(timeout)
             ? ValueTask.FromException<TValue>(new ArgumentOutOfRangeException(nameof(timeout)))
             : token.IsCancellationRequested
-            ? ValueTask.FromCanceled<TValue>(token)
-            : EnsureInitialized(ref GetBucket(eventId)).CreateNode(eventId, userData).CreateTask(timeout, token);
+                ? ValueTask.FromCanceled<TValue>(token)
+                : EnsureInitialized(ref GetBucket(eventId)).CreateNode(eventId, userData).CreateTask(timeout, token);
 
         // we are not using LazyInitializer to avoid try-catch block
         static Bucket EnsureInitialized(ref Bucket? bucket)
         {
             Bucket newBucket;
-            return bucket ?? Interlocked.CompareExchange(ref bucket, newBucket = new(), null) ?? newBucket;
+            return Volatile.Read(in bucket) ?? Interlocked.CompareExchange(ref bucket, newBucket = new(), null) ?? newBucket;
         }
     }
-    
+
     /// <summary>
     /// Returns the task linked with the specified event identifier.
     /// </summary>
