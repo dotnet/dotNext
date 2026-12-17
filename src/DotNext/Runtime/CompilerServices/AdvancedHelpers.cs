@@ -144,14 +144,26 @@ public static partial class AdvancedHelpers
 
     private static void Copy(ref readonly byte source, ref byte destination, nuint length)
     {
-        for (uint count;
-             length > 0;
-             length -= count,
-             source = ref Unsafe.Add(ref Unsafe.AsRef(in source), count),
-             destination = ref Unsafe.Add(ref destination, count))
+        if (length <= uint.MaxValue)
         {
-            count = uint.CreateSaturating(length);
-            Unsafe.CopyBlockUnaligned(ref destination, in source, count);
+            Unsafe.CopyBlockUnaligned(ref destination, in source, (uint)length);
+        }
+        else
+        {
+            LargeMemoryBlock(in source, ref destination, length);
+        }
+
+        static void LargeMemoryBlock(ref readonly byte source, ref byte destination, nuint length)
+        {
+            for (uint count;
+                 length > 0;
+                 length -= count,
+                 source = ref Unsafe.Add(ref Unsafe.AsRef(in source), count),
+                 destination = ref Unsafe.Add(ref destination, count))
+            {
+                count = uint.CreateSaturating(length);
+                Unsafe.CopyBlockUnaligned(ref destination, in source, count);
+            }
         }
     }
 }
