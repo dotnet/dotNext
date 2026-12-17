@@ -512,13 +512,20 @@ public abstract class LeaseProvider<TKey, TMetadata> : Disposable
     /// Loads the state of a lease from the underlying storage.
     /// </summary>
     /// <remarks>
-    /// The method can be called concurrently.
+    /// The method can be called concurrently. If the storage doesn't have the lease, the method can return the initial
+    /// (released) state, so the lease is created implicitly by the first acquisition. Alternatively, it can return
+    /// <see langword="null"/>, if the lease must be created explicitly. In that case, the lease cannot be acquired,
+    /// renewed or released, and its expiration tracking is dropped on the next observation.
     /// </remarks>
     /// <param name="leaseId">The identifier of the lease.</param>
+    /// <param name="operation">The operation that requires the state.</param>
     /// <param name="token">The token that can be used to cancel the operation.</param>
-    /// <returns>The state restored from the underlying storage.</returns>
+    /// <typeparam name="TOperation">The type of the operation.</typeparam>
+    /// <returns>The state restored from the underlying storage; or <see langword="null"/> if the lease doesn't exist.</returns>
     /// <exception cref="OperationCanceledException">The operation has been canceled.</exception>
-    protected abstract ValueTask<LeaseState<TMetadata>> GetStateAsync(TKey leaseId, CancellationToken token);
+    protected abstract ValueTask<LeaseState<TMetadata>?> TryGetStateAsync<TOperation>(TKey leaseId, TOperation operation,
+        CancellationToken token)
+        where TOperation : ILeaseOperationContext;
 
     /// <summary>
     /// Attempts to update the state in the underlying storage using compare-and-set semantics.
@@ -529,15 +536,19 @@ public abstract class LeaseProvider<TKey, TMetadata> : Disposable
     /// of the currently stored state are equal to the corresponding properties of <paramref name="expected"/>.
     /// Other properties must not be compared.
     /// If the lease doesn't exist in the storage, save <paramref name="update"/> only if the lease is still absent.
+    /// If <see cref="ILeaseOperationContext.IncludesMetadata"/> is <see langword="false"/>, the metadata must not be saved.
     /// Note that the method can be called concurrently.
     /// </remarks>
     /// <param name="leaseId">The identifier of the lease.</param>
-    /// <param name="expected">The state previously returned by <see cref="GetStateAsync(TKey, CancellationToken)"/>.</param>
+    /// <param name="expected">The state previously returned by <see cref="TryGetStateAsync{TOperation}(TKey, TOperation, CancellationToken)"/>.</param>
     /// <param name="update">The state to be stored in the underlying storage.</param>
+    /// <param name="operation">The transition of the lease.</param>
+    /// <typeparam name="TOperation">The type of the transition.</typeparam>
     /// <param name="token">The token that can be used to cancel the operation.</param>
     /// <returns><see langword="true"/> if update is performed successfully; <see langword="false"/> is compare-and-set failed.</returns>
-    protected abstract ValueTask<bool> TryUpdateStateAsync(TKey leaseId, LeaseState<TMetadata> expected, LeaseState<TMetadata> update,
-        CancellationToken token);
+    protected abstract ValueTask<bool> TryUpdateStateAsync<TOperation>(TKey leaseId, LeaseState<TMetadata> expected,
+        LeaseState<TMetadata> update, TOperation operation, CancellationToken token)
+        where TOperation : struct, ILeaseOperationContext;
 
     /// <inheritdoc/>
     protected override void Dispose(bool disposing)
@@ -554,12 +565,13 @@ public abstract class LeaseProvider<TKey, TMetadata> : Disposable
     [StructLayout(LayoutKind.Auto)]
     private readonly struct Storage(LeaseProvider<TKey, TMetadata> provider, TKey leaseId) : LeaseEngine<TMetadata>.ILeaseStorage
     {
-        ValueTask<LeaseState<TMetadata>> LeaseEngine<TMetadata>.ILeaseStorage.GetStateAsync(CancellationToken token)
-            => provider.GetStateAsync(leaseId, token);
+        ValueTask<LeaseState<TMetadata>?> LeaseEngine<TMetadata>.ILeaseStorage.TryGetStateAsync<TOperation>(TOperation operation,
+            CancellationToken token)
+            => provider.TryGetStateAsync(leaseId, operation, token);
 
-        ValueTask<bool> LeaseEngine<TMetadata>.ILeaseStorage.TryUpdateStateAsync(LeaseState<TMetadata> expected,
-            LeaseState<TMetadata> update, CancellationToken token)
-            => provider.TryUpdateStateAsync(leaseId, expected, update, token);
+        ValueTask<bool> LeaseEngine<TMetadata>.ILeaseStorage.TryUpdateStateAsync<TOperation>(LeaseState<TMetadata> expected,
+            LeaseState<TMetadata> update, TOperation operation, CancellationToken token)
+            => provider.TryUpdateStateAsync(leaseId, expected, update, operation, token);
 
         Observation LeaseEngine<TMetadata>.ILeaseStorage.Observation
         {
