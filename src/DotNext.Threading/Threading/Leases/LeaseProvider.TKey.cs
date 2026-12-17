@@ -341,7 +341,7 @@ public abstract class LeaseProvider<TKey, TMetadata> : Disposable
 
         var version = await engine.TryReleaseAsync(AsStorage(leaseId), ownerId, null, token)
             .ConfigureAwait(false);
-        
+
         if (version.HasValue)
             RemoveObservation(leaseId, version.GetValueOrDefault());
 
@@ -520,7 +520,7 @@ public abstract class LeaseProvider<TKey, TMetadata> : Disposable
 
         var version = await engine.UnsafeReleaseAsync(AsStorage(leaseId), token)
             .ConfigureAwait(false);
-        
+
         RemoveObservation(leaseId, version);
         return version;
     }
@@ -637,7 +637,7 @@ public abstract class LeaseProvider<TKey, TMetadata> : Disposable
 
         string LeaseEngine<TMetadata>.ILeaseStorage.Name => provider.GetType().Name;
     }
-    
+
     private sealed class ObservationDictionary(IEqualityComparer<TKey>? comparer) : ConcurrentDictionary<TKey, Observation>(comparer)
     {
         public TimeSpan GetRemainingTime(TKey leaseId, in LeaseState<TMetadata> state, TimeProvider provider)
