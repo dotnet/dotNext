@@ -38,7 +38,7 @@ partial class AdvancedHelpers
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static bool IsDefault<T>(in T value)
             where T : allows ref struct
-            => IsZero(in Unsafe.InToRef<T, byte>(in value), (nuint)Unsafe.SizeOf<T>());
+            => IsZero(in Unsafe.InToRef<T, byte>(in value), (uint)Unsafe.SizeOf<T>());
         
         /// <summary>
         /// Copies one value into another.
