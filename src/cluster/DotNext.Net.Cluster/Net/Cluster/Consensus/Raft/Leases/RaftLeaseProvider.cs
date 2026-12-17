@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.Runtime.InteropServices;
 
 namespace DotNext.Net.Cluster.Consensus.Raft.Leases;
 
@@ -209,7 +208,7 @@ public abstract class RaftLeaseProvider<TKey, TMetadata> : LeaseProvider<TKey, T
     private async ValueTask RemoveStampOfDeletedLeaseAsync(TKey leaseId, CancellationToken token)
     {
         while (stamps.TryGetValue(leaseId, out var entry)
-               && await ReadStateAsync(leaseId, new ObservationOperationContext(), token).ConfigureAwait(false) is null
+               && await ReadStateAsync(leaseId, ObservationContext, token).ConfigureAwait(false) is null
                && !stamps.TryRemoveExact(leaseId, entry))
         {
             // The entry has been replaced concurrently, check the new one
@@ -285,13 +284,5 @@ public abstract class RaftLeaseProvider<TKey, TMetadata> : LeaseProvider<TKey, T
         }
 
         base.Dispose(disposing);
-    }
-
-    [StructLayout(LayoutKind.Auto)]
-    private readonly struct ObservationOperationContext : ILeaseOperationContext
-    {
-        static LeaseOperationKind ILeaseOperation.Kind => LeaseOperationKind.Observation;
-
-        bool ILeaseOperationContext.IncludesMetadata => false;
     }
 }

@@ -81,7 +81,7 @@ public abstract class LeaseProvider<TKey, TMetadata> : Disposable
 
         while (observations.TryGetValue(leaseId, out var observation))
         {
-            if (await TryGetStateAsync(leaseId, ObservationOperationContext.Instance, token).ConfigureAwait(false) is not null)
+            if (await TryGetStateAsync(leaseId, ObservationContext, token).ConfigureAwait(false) is not null)
                 break;
 
             if (observations.TryRemoveExact(leaseId, observation))
@@ -593,6 +593,11 @@ public abstract class LeaseProvider<TKey, TMetadata> : Disposable
     protected abstract ValueTask<bool> TryUpdateStateAsync<TOperation>(TKey leaseId, LeaseState<TMetadata> expected,
         LeaseState<TMetadata> update, TOperation operation, CancellationToken token)
         where TOperation : struct, ILeaseOperationContext;
+
+    /// <summary>
+    /// Gets observation operation context.
+    /// </summary>
+    protected static ObservationOperationContext ObservationContext => ObservationOperationContext.Instance;
 
     /// <inheritdoc/>
     protected override void Dispose(bool disposing)
