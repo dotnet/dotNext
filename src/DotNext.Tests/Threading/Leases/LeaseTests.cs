@@ -1028,6 +1028,32 @@ public sealed class LeaseTests : Test
         Equal(new(LeaseOperationKind.Release, false), provider.LastRead);
         Equal(new(LeaseOperationKind.Release, false), provider.LastUpdate);
     }
+
+    [Fact]
+    public static async Task SynchronousCasFailureYieldsOnAcquire()
+    {
+        using var provider = new SynchronousContentionLeaseProvider(DefaultTimeout) { FailUpdate = true };
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(TestToken);
+
+        var acquireTask = provider.AcquireAsync(Guid.NewGuid(), cts.Token).AsTask();
+        False(acquireTask.IsCompleted);
+
+        await cts.CancelAsync();
+        await ThrowsAnyAsync<OperationCanceledException>(() => acquireTask);
+    }
+
+    [Fact]
+    public static async Task SynchronousCasFailureYieldsOnUnsafeRelease()
+    {
+        using var provider = new SynchronousContentionLeaseProvider(DefaultTimeout) { FailUpdate = true };
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(TestToken);
+
+        var releaseTask = provider.UnsafeReleaseAsync(cts.Token).AsTask();
+        False(releaseTask.IsCompleted);
+
+        await cts.CancelAsync();
+        await ThrowsAnyAsync<OperationCanceledException>(() => releaseTask);
+    }
 }
 
 file sealed class SkewedTimeProvider(TimeSpan offset) : TimeProvider
@@ -1229,4 +1255,18 @@ file sealed class TestLeaseConsumer(TestLeaseProvider provider, TimeProvider tim
         provider.Dispose();
         return base.DisposeAsyncCore();
     }
+}
+
+file sealed class SynchronousContentionLeaseProvider(TimeSpan ttl) : LeaseProvider<int>
+{
+    private readonly LeaseStorage storage = new(ttl);
+
+    internal volatile bool FailUpdate;
+
+    protected override ValueTask<LeaseState<int>?> TryGetStateAsync<TOperation>(TOperation operation, CancellationToken token)
+        => ValueTask.FromResult<LeaseState<int>?>(storage.State);
+
+    protected override ValueTask<bool> TryUpdateStateAsync<TOperation>(LeaseState<int> expected, LeaseState<int> update,
+        TOperation operation, CancellationToken token)
+        => ValueTask.FromResult(!FailUpdate && storage.TryUpdate(in expected, in update));
 }

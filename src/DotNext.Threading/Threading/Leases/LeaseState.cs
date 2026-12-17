@@ -110,7 +110,7 @@ public readonly struct LeaseState<TMetadata>
     internal bool IsReleased => CreatedAt == default;
 
     internal bool IsOwnedBy(Guid owner)
-        => owner != Guid.Empty && OwnerId == owner && !IsReleased;
+        => owner != NoRenewalStamp && OwnerId == owner && !IsReleased;
 
     internal Observation ObserveAt(Timestamp ts) => new(Version, RenewalStamp, ts);
 
