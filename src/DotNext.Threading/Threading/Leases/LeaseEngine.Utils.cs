@@ -3,51 +3,66 @@ using System.Runtime.InteropServices;
 
 namespace DotNext.Threading.Leases;
 
-using Patterns;
-
 partial class LeaseEngine<TMetadata>
 {
-    private interface ITransitionCondition
+    private static ValueTask<bool> TryUpdateStateAsync<TStorage, TOperation>(TStorage storage,
+        LeaseState<TMetadata> currentState,
+        LeaseState<TMetadata> newState,
+        bool includesMetadata,
+        out bool completedSynchronously,
+        CancellationToken token)
+        where TStorage : ILeaseStorage
+        where TOperation : struct, ILeaseOperationContext<TOperation>
+    {
+        var task = TryUpdateStateAsync<TStorage, TOperation>(storage, currentState, newState, includesMetadata, token);
+        completedSynchronously = task.IsCompleted;
+        return task;
+    }
+
+    private static ValueTask<LeaseState<TMetadata>?> TryGetStateAsync<TStorage, TOperation>(TStorage storage, bool includesMetadata,
+        CancellationToken token)
+        where TStorage : ILeaseStorage
+        where TOperation : ILeaseOperationContext<TOperation>
+        => storage.TryGetStateAsync(TOperation.Create(includesMetadata), token);
+
+    private static ValueTask<bool> TryUpdateStateAsync<TStorage, TOperation>(TStorage storage, LeaseState<TMetadata> expected,
+        LeaseState<TMetadata> update,
+        bool includesMetadata, CancellationToken token)
+        where TStorage : ILeaseStorage
+        where TOperation : struct, ILeaseOperationContext<TOperation>
+        => storage.TryUpdateStateAsync(expected, update, TOperation.Create(includesMetadata), token);
+
+    private interface ITransitionCondition : ILeaseOperation
     {
         bool Invoke(in LeaseState<TMetadata> state, bool isExpired);
-        
+
         Guid OwnerId { get; }
-        
-        static abstract bool RequiresVersionBump { get; }
     }
 
     [StructLayout(LayoutKind.Auto)]
-    private readonly struct AcquisitionCondition(Guid ownerId) : ITransitionCondition
+    private readonly struct AcquisitionCondition(in Guid ownerId) : ITransitionCondition
     {
+        private readonly Guid ownerId = ownerId;
+
         bool ITransitionCondition.Invoke(in LeaseState<TMetadata> state, bool isExpired)
             => isExpired || state.IsOwnedBy(ownerId);
 
         Guid ITransitionCondition.OwnerId => ownerId;
-        
-        static bool ITransitionCondition.RequiresVersionBump => true;
+
+        static LeaseOperationKind ILeaseOperation.Kind => LeaseOperationKind.Acquisition;
     }
 
     [StructLayout(LayoutKind.Auto)]
-    private readonly struct RenewalCondition(Guid ownerId, bool reacquire) : ITransitionCondition
+    private readonly struct RenewalCondition(in Guid ownerId, bool reacquire) : ITransitionCondition
     {
-        bool ITransitionCondition.Invoke(in LeaseState<TMetadata> state, bool isExpired)
-            => state.IsOwnedBy(ownerId) && (reacquire || !isExpired);
-        
-        Guid ITransitionCondition.OwnerId => ownerId;
-        
-        static bool ITransitionCondition.RequiresVersionBump => false;
-    }
+        private readonly Guid ownerId = ownerId;
 
-    // Renewal with the metadata update. The update is a durable change of the state, so it always increments the version
-    [StructLayout(LayoutKind.Auto)]
-    private readonly struct RenewalWithUpdateCondition(Guid ownerId, bool reacquire) : ITransitionCondition
-    {
         bool ITransitionCondition.Invoke(in LeaseState<TMetadata> state, bool isExpired)
             => state.IsOwnedBy(ownerId) && (reacquire || !isExpired);
 
         Guid ITransitionCondition.OwnerId => ownerId;
 
-        static bool ITransitionCondition.RequiresVersionBump => true;
+        static LeaseOperationKind ILeaseOperation.Kind => LeaseOperationKind.Renewal;
     }
 
     [StructLayout(LayoutKind.Auto)]
@@ -57,25 +72,17 @@ partial class LeaseEngine<TMetadata>
             => updater(arg, metadata, token);
     }
 
-    private sealed class NoOpUpdater : ISupplier<TMetadata, CancellationToken, ValueTask<TMetadata>>, ISingleton<NoOpUpdater>
-    {
-        public static NoOpUpdater Instance { get; } = new();
-
-        private NoOpUpdater()
-        {
-        }
-
-        ValueTask<TMetadata> ISupplier<TMetadata, CancellationToken, ValueTask<TMetadata>>.Invoke(TMetadata metadata, CancellationToken token)
-            => ValueTask.FromResult(metadata);
-    }
-    
     // Access to the state of the particular lease in the underlying storage, and to its local observation
     internal interface ILeaseStorage
     {
-        ValueTask<LeaseState<TMetadata>> GetStateAsync(CancellationToken token);
+        // Returns null if the lease doesn't exist
+        ValueTask<LeaseState<TMetadata>?> TryGetStateAsync<TOperation>(TOperation operation, CancellationToken token)
+            where TOperation : ILeaseOperationContext;
 
-        ValueTask<bool> TryUpdateStateAsync(LeaseState<TMetadata> expected, LeaseState<TMetadata> update, CancellationToken token);
-        
+        ValueTask<bool> TryUpdateStateAsync<TOperation>(LeaseState<TMetadata> expected, LeaseState<TMetadata> update,
+            TOperation operation, CancellationToken token)
+            where TOperation : struct, ILeaseOperationContext;
+
         // Records the observation of the version written by this provider
         Observation Observation { set; }
 
@@ -83,7 +90,7 @@ partial class LeaseEngine<TMetadata>
         // A concurrent observation must not be overwritten. If it has the same version and stamp, reuse it: the timestamp
         // of any observation never precedes the write of the observed version and stamp. Otherwise, use the local one.
         TimeSpan GetRemainingTime(in LeaseState<TMetadata> state, TimeProvider provider);
-    
+
         /// <summary>
         /// Gets the name of the implementation.
         /// </summary>

@@ -59,9 +59,39 @@ public abstract class LeaseProvider<TKey, TMetadata> : Disposable
 
     private Storage AsStorage(TKey leaseId) => new(this, leaseId);
 
-    private bool RemoveObservation(TKey leaseId) => observations
-        .As<IDictionary<TKey, Observation>>()
-        .Remove(leaseId);
+    /// <summary>
+    /// Drops the tracking information of the deleted lease.
+    /// </summary>
+    /// <remarks>
+    /// The tracking information is dropped only if the lease doesn't exist in the underlying storage
+    /// (see <see cref="TryGetStateAsync{TOperation}(TKey, TOperation, CancellationToken)"/>) after the tracking information
+    /// has been captured. Thus, the tracking information of the lease that is created again concurrently is kept.
+    /// </remarks>
+    /// <param name="leaseId">The identifier of the lease.</param>
+    /// <param name="token">The token that can be used to cancel the operation.</param>
+    /// <returns>
+    /// <see langword="true"/> if the tracking information has been dropped; <see langword="false"/> if the lease was not tracked,
+    /// or it exists in the underlying storage.
+    /// </returns>
+    /// <exception cref="ArgumentNullException"><paramref name="leaseId"/> is <see langword="null"/>.</exception>
+    /// <exception cref="OperationCanceledException">The operation has been canceled.</exception>
+    protected virtual async ValueTask<bool> ForgetAsync(TKey leaseId, CancellationToken token = default)
+    {
+        ArgumentNullException.ThrowIfNull<TKey>(leaseId);
+
+        while (observations.TryGetValue(leaseId, out var observation))
+        {
+            if (await TryGetStateAsync(leaseId, ObservationContext, token).ConfigureAwait(false) is not null)
+                break;
+
+            if (observations.TryRemoveExact(leaseId, observation))
+                return true;
+
+            // The observation has been replaced concurrently, check the new one
+        }
+
+        return false;
+    }
 
     /// <summary>
     /// Drops the tracking information of the lease.
@@ -78,7 +108,9 @@ public abstract class LeaseProvider<TKey, TMetadata> : Disposable
     {
         ArgumentNullException.ThrowIfNull<TKey>(leaseId);
 
-        return RemoveObservation(leaseId);
+        return observations
+            .As<IDictionary<TKey, Observation>>()
+            .Remove(leaseId);
     }
 
     private static ArgumentNullException? CheckArguments(TKey? leaseId,
@@ -270,7 +302,7 @@ public abstract class LeaseProvider<TKey, TMetadata> : Disposable
         var version = await engine.TryReleaseAsync(AsStorage(leaseId), ownerId, null, arg, updater, token)
             .ConfigureAwait(false);
         if (version.HasValue)
-            RemoveObservation(leaseId);
+            observations.Remove(leaseId, version.GetValueOrDefault());
 
         return version;
     }
@@ -295,9 +327,9 @@ public abstract class LeaseProvider<TKey, TMetadata> : Disposable
 
         var version = await engine.TryReleaseAsync(AsStorage(leaseId), ownerId, null, token)
             .ConfigureAwait(false);
-        
+
         if (version.HasValue)
-            RemoveObservation(leaseId);
+            observations.Remove(leaseId, version.GetValueOrDefault());
 
         return version;
     }
@@ -334,7 +366,7 @@ public abstract class LeaseProvider<TKey, TMetadata> : Disposable
         var releasedVersion = await engine.TryReleaseAsync(AsStorage(leaseId), ownerId, version, arg, updater, token)
             .ConfigureAwait(false);
         if (releasedVersion.HasValue)
-            RemoveObservation(leaseId);
+            observations.Remove(leaseId, releasedVersion.GetValueOrDefault());
 
         return releasedVersion;
     }
@@ -367,7 +399,7 @@ public abstract class LeaseProvider<TKey, TMetadata> : Disposable
         var releasedVersion = await engine.TryReleaseAsync(AsStorage(leaseId), ownerId, version, token)
             .ConfigureAwait(false);
         if (releasedVersion.HasValue)
-            RemoveObservation(leaseId);
+            observations.Remove(leaseId, releasedVersion.GetValueOrDefault());
 
         return releasedVersion;
     }
@@ -397,7 +429,7 @@ public abstract class LeaseProvider<TKey, TMetadata> : Disposable
             .ConfigureAwait(false);
 
         if (version.HasValue)
-            RemoveObservation(leaseId);
+            observations.Remove(leaseId, version.GetValueOrDefault());
 
         return version;
     }
@@ -423,7 +455,7 @@ public abstract class LeaseProvider<TKey, TMetadata> : Disposable
             .ConfigureAwait(false);
 
         if (version.HasValue)
-            RemoveObservation(leaseId);
+            observations.Remove(leaseId, version.GetValueOrDefault());
 
         return version;
     }
@@ -451,7 +483,7 @@ public abstract class LeaseProvider<TKey, TMetadata> : Disposable
 
         var version = await engine.UnsafeReleaseAsync(AsStorage(leaseId), arg, updater, token)
             .ConfigureAwait(false);
-        RemoveObservation(leaseId);
+        observations.Remove(leaseId, version);
         return version;
     }
 
@@ -474,8 +506,8 @@ public abstract class LeaseProvider<TKey, TMetadata> : Disposable
 
         var version = await engine.UnsafeReleaseAsync(AsStorage(leaseId), token)
             .ConfigureAwait(false);
-        
-        RemoveObservation(leaseId);
+
+        observations.Remove(leaseId, version);
         return version;
     }
 
@@ -501,24 +533,43 @@ public abstract class LeaseProvider<TKey, TMetadata> : Disposable
     {
         ArgumentNullException.ThrowIfNull<TKey>(leaseId);
 
-        var (alive, released) = await engine.ObserveAsync(AsStorage(leaseId), token).ConfigureAwait(false);
-        if (released)
-            RemoveObservation(leaseId);
+        // The observation of the absent lease is captured before the state is read, so the observation recorded after that
+        // (e.g., the lease is created again) is kept
+        var tracked = observations.TryGetValue(leaseId, out var observation);
+        var observationResult = await engine.ObserveAsync(AsStorage(leaseId), token).ConfigureAwait(false);
+        switch (observationResult)
+        {
+            case { IsReleased: false }:
+                break;
+            case { Version: { } releasedVersion }:
+                observations.Remove(leaseId, releasedVersion);
+                break;
+            case { } when tracked:
+                observations.TryRemoveExact(leaseId, observation);
+                break;
+        }
 
-        return alive;
+        return observationResult.IsAlive;
     }
 
     /// <summary>
     /// Loads the state of a lease from the underlying storage.
     /// </summary>
     /// <remarks>
-    /// The method can be called concurrently.
+    /// The method can be called concurrently. If the storage doesn't have the lease, the method can return the initial
+    /// (released) state, so the lease is created implicitly by the first acquisition. Alternatively, it can return
+    /// <see langword="null"/>, if the lease must be created explicitly. In that case, the lease cannot be acquired,
+    /// renewed or released, and its expiration tracking is dropped on the next observation.
     /// </remarks>
     /// <param name="leaseId">The identifier of the lease.</param>
+    /// <param name="operation">The operation that requires the state.</param>
     /// <param name="token">The token that can be used to cancel the operation.</param>
-    /// <returns>The state restored from the underlying storage.</returns>
+    /// <typeparam name="TOperation">The type of the operation.</typeparam>
+    /// <returns>The state restored from the underlying storage; or <see langword="null"/> if the lease doesn't exist.</returns>
     /// <exception cref="OperationCanceledException">The operation has been canceled.</exception>
-    protected abstract ValueTask<LeaseState<TMetadata>> GetStateAsync(TKey leaseId, CancellationToken token);
+    protected abstract ValueTask<LeaseState<TMetadata>?> TryGetStateAsync<TOperation>(TKey leaseId, TOperation operation,
+        CancellationToken token)
+        where TOperation : ILeaseOperationContext;
 
     /// <summary>
     /// Attempts to update the state in the underlying storage using compare-and-set semantics.
@@ -529,15 +580,24 @@ public abstract class LeaseProvider<TKey, TMetadata> : Disposable
     /// of the currently stored state are equal to the corresponding properties of <paramref name="expected"/>.
     /// Other properties must not be compared.
     /// If the lease doesn't exist in the storage, save <paramref name="update"/> only if the lease is still absent.
+    /// If <see cref="ILeaseOperationContext.IncludesMetadata"/> is <see langword="false"/>, the metadata must not be saved.
     /// Note that the method can be called concurrently.
     /// </remarks>
     /// <param name="leaseId">The identifier of the lease.</param>
-    /// <param name="expected">The state previously returned by <see cref="GetStateAsync(TKey, CancellationToken)"/>.</param>
+    /// <param name="expected">The state previously returned by <see cref="TryGetStateAsync{TOperation}(TKey, TOperation, CancellationToken)"/>.</param>
     /// <param name="update">The state to be stored in the underlying storage.</param>
+    /// <param name="operation">The transition of the lease.</param>
+    /// <typeparam name="TOperation">The type of the transition.</typeparam>
     /// <param name="token">The token that can be used to cancel the operation.</param>
     /// <returns><see langword="true"/> if update is performed successfully; <see langword="false"/> is compare-and-set failed.</returns>
-    protected abstract ValueTask<bool> TryUpdateStateAsync(TKey leaseId, LeaseState<TMetadata> expected, LeaseState<TMetadata> update,
-        CancellationToken token);
+    protected abstract ValueTask<bool> TryUpdateStateAsync<TOperation>(TKey leaseId, LeaseState<TMetadata> expected,
+        LeaseState<TMetadata> update, TOperation operation, CancellationToken token)
+        where TOperation : struct, ILeaseOperationContext;
+
+    /// <summary>
+    /// Gets observation operation context.
+    /// </summary>
+    protected static ObservationOperationContext ObservationContext => ObservationOperationContext.Instance;
 
     /// <inheritdoc/>
     protected override void Dispose(bool disposing)
@@ -554,12 +614,13 @@ public abstract class LeaseProvider<TKey, TMetadata> : Disposable
     [StructLayout(LayoutKind.Auto)]
     private readonly struct Storage(LeaseProvider<TKey, TMetadata> provider, TKey leaseId) : LeaseEngine<TMetadata>.ILeaseStorage
     {
-        ValueTask<LeaseState<TMetadata>> LeaseEngine<TMetadata>.ILeaseStorage.GetStateAsync(CancellationToken token)
-            => provider.GetStateAsync(leaseId, token);
+        ValueTask<LeaseState<TMetadata>?> LeaseEngine<TMetadata>.ILeaseStorage.TryGetStateAsync<TOperation>(TOperation operation,
+            CancellationToken token)
+            => provider.TryGetStateAsync(leaseId, operation, token);
 
-        ValueTask<bool> LeaseEngine<TMetadata>.ILeaseStorage.TryUpdateStateAsync(LeaseState<TMetadata> expected,
-            LeaseState<TMetadata> update, CancellationToken token)
-            => provider.TryUpdateStateAsync(leaseId, expected, update, token);
+        ValueTask<bool> LeaseEngine<TMetadata>.ILeaseStorage.TryUpdateStateAsync<TOperation>(LeaseState<TMetadata> expected,
+            LeaseState<TMetadata> update, TOperation operation, CancellationToken token)
+            => provider.TryUpdateStateAsync(leaseId, expected, update, operation, token);
 
         Observation LeaseEngine<TMetadata>.ILeaseStorage.Observation
         {
@@ -571,7 +632,7 @@ public abstract class LeaseProvider<TKey, TMetadata> : Disposable
 
         string LeaseEngine<TMetadata>.ILeaseStorage.Name => provider.GetType().Name;
     }
-    
+
     private sealed class ObservationDictionary(IEqualityComparer<TKey>? comparer) : ConcurrentDictionary<TKey, Observation>(comparer)
     {
         public TimeSpan GetRemainingTime(TKey leaseId, in LeaseState<TMetadata> state, TimeProvider provider)
@@ -595,6 +656,21 @@ public abstract class LeaseProvider<TKey, TMetadata> : Disposable
             }
 
             return observation.GetRemainingTime(state.TimeToLive, provider);
+        }
+
+        public bool TryRemoveExact(TKey key, Observation observation)
+            => TryRemove(new(key, observation));
+        
+        // Removes the observation of the released version or older. The newer observation (e.g., recorded by the acquisition
+        // that follows the release) is kept, because the version of the lease never decreases
+        public void Remove(TKey leaseId, long releasedVersion)
+        {
+            while (TryGetValue(leaseId, out var observation)
+                   && observation.Version <= releasedVersion
+                   && !TryRemoveExact(leaseId, observation))
+            {
+                // The observation has been replaced concurrently, check the new one
+            }
         }
     }
 }

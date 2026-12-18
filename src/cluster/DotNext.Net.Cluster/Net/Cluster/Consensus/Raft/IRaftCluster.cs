@@ -133,6 +133,37 @@ public interface IRaftCluster : IReplicationCluster<IRaftLogEntry>, IPeerMesh<IR
     ValueTask EnsureLeadershipAsync(LeadershipTicket ticket, CancellationToken token = default);
 
     /// <summary>
+    /// Starts a new heartbeat round to confirm that the local node is still the leader in the specified term.
+    /// </summary>
+    /// <remarks>
+    /// Unlike <see cref="EnsureLeadershipAsync(LeadershipTicket, CancellationToken)"/>, this method doesn't wait
+    /// for the next scheduled heartbeat round: it starts the round immediately, unless the round is already requested.
+    /// Only a round that starts after this method is called counts. The method completes successfully only if
+    /// the majority of the cluster members confirm the leadership of the local node in that round.
+    /// So when the returned task completes, no other node could have been elected as a leader in a term greater than
+    /// <see cref="LeadershipTicket.Term"/> in <paramref name="ticket"/> before this method was called.
+    /// <para>
+    /// Concurrent callers can share the same round. The trade-off is the network traffic: the latency
+    /// doesn't exceed the duration of two replication rounds, but the method can cause extra rounds.
+    /// </para>
+    /// <para>
+    /// Unlike <see cref="IReplicationCluster.ForceReplicationAsync(CancellationToken)"/>, the method fails
+    /// if the leadership of the local node is obtained in a different term.
+    /// </para>
+    /// </remarks>
+    /// <param name="ticket">The state previously captured with <see cref="LeadershipTicket"/>.</param>
+    /// <param name="token">The token that can be used to cancel the operation.</param>
+    /// <returns>The task representing asynchronous result.</returns>
+    /// <exception cref="NotLeaderException">
+    /// The local node is not the leader, or its leadership was obtained in a different term,
+    /// or it lost its leadership while waiting.
+    /// </exception>
+    /// <exception cref="OperationCanceledException">The operation has been canceled.</exception>
+    /// <exception cref="ObjectDisposedException">The local node is disposed.</exception>
+    /// <seealso cref="LeadershipTicket"/>
+    ValueTask ForceReplicationAsync(LeadershipTicket ticket, CancellationToken token = default);
+
+    /// <summary>
     /// Associates the configuration storage with the WAL.
     /// </summary>
     /// <param name="auditTrail">The WAL implementation.</param>

@@ -411,6 +411,12 @@ public abstract partial class RaftCluster<TMember> : Disposable, IUnresponsiveCl
             ? leaderState.WaitForRoundAsync(ticket.Stamp, token) // the leader is elected once per term, so it's the same state
             : ValueTask.FromException(new NotLeaderException());
 
+    /// <inheritdoc cref="IRaftCluster.ForceReplicationAsync(LeadershipTicket, CancellationToken)"/>
+    public ValueTask ForceReplicationAsync(LeadershipTicket ticket, CancellationToken token = default)
+        => Volatile.Read(in state) is LeaderState<TMember> leaderState && IsValid(leaderState, in ticket)
+            ? leaderState.ForceReplicationAsync(token) // the leader is elected once per term, so it's the same state
+            : ValueTask.FromException(new NotLeaderException());
+
     private ValueTask FreezeAsync()
     {
         Debug.Assert(transitionLock.IsLockHeld);
@@ -1536,16 +1542,17 @@ public abstract partial class RaftCluster<TMember> : Disposable, IUnresponsiveCl
             throw new NotLeaderException();
 
         var tokenSource = CombineTokens(token, leaderState.Token);
+        var index = default(long?);
         try
         {
             // 1 - append entry to the log
-            var index = await AuditTrail.AppendAsync(entry, tokenSource.Token).ConfigureAwait(false);
+            index = await AuditTrail.AppendAsync(entry, tokenSource.Token).ConfigureAwait(false);
 
             // 2 - force replication
             leaderState.ForceReplication();
 
             // 3 - wait for commit
-            await AuditTrail.WaitForApplyAsync(index, tokenSource.Token).ConfigureAwait(false);
+            await AuditTrail.WaitForApplyAsync(index.GetValueOrDefault(), tokenSource.Token).ConfigureAwait(false);
         }
         catch (TermViolationException e)
         {
@@ -1557,7 +1564,7 @@ public abstract partial class RaftCluster<TMember> : Disposable, IUnresponsiveCl
         }
         catch (OperationCanceledException e) when (e.CancellationToken == tokenSource.Token)
         {
-            throw new OperationCanceledException(e.Message, e, tokenSource.CancellationOrigin);
+            throw new ReplicationCanceledException(e, tokenSource.CancellationOrigin) { LogEntryIndex = index };
         }
         finally
         {

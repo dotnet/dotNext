@@ -14,14 +14,14 @@ namespace DotNext.Text;
 public abstract class RuneComparer : IEqualityComparer<Rune>, IComparer<Rune>
 {
     private static readonly RuneComparer?[] CachedComparers = new RuneComparer?[(int)Enum.GetValues<StringComparison>().Max() + 1];
-    
+
     /// <summary>
     /// Initializes a new instance of comparer.
     /// </summary>
     protected RuneComparer()
     {
     }
-    
+
     /// <summary>
     /// Determines whether the two runes are equal.
     /// </summary>
@@ -57,7 +57,7 @@ public abstract class RuneComparer : IEqualityComparer<Rune>, IComparer<Rune>
     /// <returns>A number indicating relative sort order of the runes.</returns>
     public static int Compare(Rune x, Rune y, StringComparison comparisonType)
         => new RuneBuffer(x).Compare(new RuneBuffer(y), comparisonType);
-    
+
     /// <summary>
     /// Gets the hash code for the specified rune.
     /// </summary>
@@ -73,7 +73,7 @@ public abstract class RuneComparer : IEqualityComparer<Rune>, IComparer<Rune>
     /// <returns>A hash code of the rune.</returns>
     public static int GetHashCode(Rune rune, StringComparison comparisonType)
         => new RuneBuffer(rune).GetHashCode(comparisonType);
-    
+
     /// <summary>
     /// Converts <see cref="StringComparison"/> to <see cref="RuneComparer"/>.
     /// </summary>
@@ -91,10 +91,10 @@ public abstract class RuneComparer : IEqualityComparer<Rune>, IComparer<Rune>
         static RuneComparer EnsureInitialized(ref RuneComparer? comparer, StringComparison comparison)
         {
             DefaultRuneComparer newComparer;
-            return comparer ?? Interlocked.CompareExchange(ref comparer, newComparer = new(comparison), null) ?? newComparer;
+            return Volatile.Read(in comparer) ?? Interlocked.CompareExchange(ref comparer, newComparer = new(comparison), null) ?? newComparer;
         }
     }
-    
+
     /// <summary>
     /// Creates rune comparer for the specified culture.
     /// </summary>

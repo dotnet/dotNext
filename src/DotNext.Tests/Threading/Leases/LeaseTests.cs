@@ -929,6 +929,131 @@ public sealed class LeaseTests : Test
         await ThrowsAsync<ArgumentException>(provider.TryAcquireAsync("a", Guid.Empty, TestToken).AsTask);
         await ThrowsAsync<ArgumentNullException>(provider.TryAcquireAsync("a", Guid.NewGuid(), 0, null!, TestToken).AsTask);
     }
+
+    [Fact]
+    public static async Task AbsentLease()
+    {
+        using var provider = new ExplicitLeaseProvider(DefaultTimeout);
+        var owner = Guid.NewGuid();
+
+        Null(await provider.TryAcquireAsync("a", owner, TestToken));
+        Null(await provider.TryRenewAsync("a", owner, reacquire: true, TestToken));
+        Null(await provider.ReleaseAsync("a", owner, TestToken));
+        Null(await provider.UnsafeTryReleaseAsync("a", TestToken));
+        False(await provider.ObserveAsync("a", TestToken));
+        await ThrowsAsync<InvalidOperationException>(provider.AcquireAsync("a", owner, TestToken).AsTask);
+        await ThrowsAsync<InvalidOperationException>(provider.UnsafeReleaseAsync("a", TestToken).AsTask);
+
+        // the created lease can be acquired, the deleted one cannot
+        provider.Storages["a"] = new(DefaultTimeout, supportsRenewalStamp: true);
+        NotNull(await provider.TryAcquireAsync("a", owner, TestToken));
+        True(await provider.ObserveAsync("a", TestToken));
+
+        True(provider.Storages.TryRemove("a", out _));
+        False(await provider.ObserveAsync("a", TestToken));
+        Null(await provider.TryRenewAsync("a", owner, reacquire: false, TestToken));
+    }
+
+    [Fact]
+    public static async Task ReleaseKeepsObservationOfNextAcquisition()
+    {
+        var ttl = TimeSpan.FromMilliseconds(200);
+        using var provider = new ExplicitLeaseProvider(ttl);
+        provider.Storages["a"] = new(ttl, supportsRenewalStamp: true);
+        Guid owner1 = Guid.NewGuid(), owner2 = Guid.NewGuid();
+
+        NotNull(await provider.TryAcquireAsync("a", owner1, TestToken));
+
+        // the lease is acquired by another owner before the release completes
+        provider.OnReleased = async () => NotNull(await provider.TryAcquireAsync("a", owner2, TestToken));
+        NotNull(await provider.ReleaseAsync("a", owner1, TestToken));
+
+        // the expiration is tracked from the acquisition, so the lease expires after its time-to-live.
+        // If the observation were dropped by the release, the next observation would restart the tracking
+        await Task.Delay(ttl + TimeSpan.FromMilliseconds(100), TestToken);
+        NotNull(await provider.TryAcquireAsync("a", Guid.NewGuid(), TestToken));
+    }
+
+    [Fact]
+    public static async Task ForgetDeletedLease()
+    {
+        var ttl = TimeSpan.FromMilliseconds(200);
+        using var provider = new ExplicitLeaseProvider(ttl);
+        provider.Storages["a"] = new(ttl, supportsRenewalStamp: true);
+
+        NotNull(await provider.TryAcquireAsync("a", Guid.NewGuid(), TestToken));
+        False(await provider.ForgetAsync("a"));
+
+        True(provider.Storages.TryRemove("a", out _));
+        True(await provider.ForgetAsync("a"));
+        False(await provider.ForgetAsync("a"));
+
+        // the tracking information of the lease created again is kept
+        provider.Storages["a"] = new(ttl, supportsRenewalStamp: true);
+        NotNull(await provider.TryAcquireAsync("a", Guid.NewGuid(), TestToken));
+        False(await provider.ForgetAsync("a"));
+
+        await Task.Delay(ttl + TimeSpan.FromMilliseconds(100), TestToken);
+        NotNull(await provider.TryAcquireAsync("a", Guid.NewGuid(), TestToken));
+    }
+
+    [Fact]
+    public static async Task OperationContext()
+    {
+        using var provider = new ExplicitLeaseProvider(DefaultTimeout);
+        provider.Storages["a"] = new(DefaultTimeout, supportsRenewalStamp: true);
+        var owner = Guid.NewGuid();
+
+        NotNull(await provider.TryAcquireAsync("a", owner, TestToken));
+        Equal(new(LeaseOperationKind.Acquisition, true), provider.LastRead);
+        Equal(new(LeaseOperationKind.Acquisition, false), provider.LastUpdate);
+
+        // the renewal without the update keeps the version, and doesn't need the metadata
+        NotNull(await provider.TryRenewAsync("a", owner, reacquire: false, TestToken));
+        Equal(new(LeaseOperationKind.Renewal, false), provider.LastRead);
+        Equal(new(LeaseOperationKind.Renewal, false), provider.LastUpdate);
+
+        // the renewal with the update increments the version
+        var version = provider.Storages["a"].State.Version;
+        NotNull(await provider.TryRenewAsync("a", owner, reacquire: false, 42, static (arg, _, _) => ValueTask.FromResult(arg), TestToken));
+        Equal(new(LeaseOperationKind.Renewal, true), provider.LastRead);
+        Equal(new(LeaseOperationKind.Renewal, true), provider.LastUpdate);
+        Equal(version + 1L, provider.Storages["a"].State.Version);
+        Equal(42, provider.Storages["a"].State.Metadata);
+
+        True(await provider.ObserveAsync("a", TestToken));
+        Equal(new(LeaseOperationKind.Observation, false), provider.LastRead);
+
+        NotNull(await provider.ReleaseAsync("a", owner, TestToken));
+        Equal(new(LeaseOperationKind.Release, false), provider.LastRead);
+        Equal(new(LeaseOperationKind.Release, false), provider.LastUpdate);
+    }
+
+    [Fact]
+    public static async Task SynchronousCasFailureYieldsOnAcquire()
+    {
+        using var provider = new SynchronousContentionLeaseProvider(DefaultTimeout) { FailUpdate = true };
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(TestToken);
+
+        var acquireTask = provider.AcquireAsync(Guid.NewGuid(), cts.Token).AsTask();
+        False(acquireTask.IsCompleted);
+
+        await cts.CancelAsync();
+        await ThrowsAnyAsync<OperationCanceledException>(() => acquireTask);
+    }
+
+    [Fact]
+    public static async Task SynchronousCasFailureYieldsOnUnsafeRelease()
+    {
+        using var provider = new SynchronousContentionLeaseProvider(DefaultTimeout) { FailUpdate = true };
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(TestToken);
+
+        var releaseTask = provider.UnsafeReleaseAsync(cts.Token).AsTask();
+        False(releaseTask.IsCompleted);
+
+        await cts.CancelAsync();
+        await ThrowsAnyAsync<OperationCanceledException>(() => releaseTask);
+    }
 }
 
 file sealed class SkewedTimeProvider(TimeSpan offset) : TimeProvider
@@ -991,13 +1116,14 @@ file sealed class TestLeaseProvider(TimeSpan ttl, LeaseStorage storage = null, T
 
     internal CancellationToken Token => LifetimeToken;
 
-    protected override async ValueTask<LeaseState<int>> GetStateAsync(CancellationToken token)
+    protected override async ValueTask<LeaseState<int>?> TryGetStateAsync<TOperation>(TOperation operation, CancellationToken token)
     {
         await Task.Yield();
         return Storage.State;
     }
 
-    protected override async ValueTask<bool> TryUpdateStateAsync(LeaseState<int> expected, LeaseState<int> update, CancellationToken token)
+    protected override async ValueTask<bool> TryUpdateStateAsync<TOperation>(LeaseState<int> expected, LeaseState<int> update,
+        TOperation operation, CancellationToken token)
     {
         await Task.Yield();
         return Storage.TryUpdate(in expected, in update);
@@ -1012,17 +1138,61 @@ file sealed class TestKeyedLeaseProvider(TimeSpan ttl, ConcurrentDictionary<stri
 
     private LeaseStorage GetStorage(string leaseId) => Storages.GetOrAdd(leaseId, _ => new(ttl));
 
-    protected override async ValueTask<LeaseState<int>> GetStateAsync(string leaseId, CancellationToken token)
+    protected override async ValueTask<LeaseState<int>?> TryGetStateAsync<TOperation>(string leaseId, TOperation operation,
+        CancellationToken token)
     {
         await Task.Yield();
         return GetStorage(leaseId).State;
     }
 
-    protected override async ValueTask<bool> TryUpdateStateAsync(string leaseId, LeaseState<int> expected, LeaseState<int> update,
-        CancellationToken token)
+    protected override async ValueTask<bool> TryUpdateStateAsync<TOperation>(string leaseId, LeaseState<int> expected,
+        LeaseState<int> update, TOperation operation, CancellationToken token)
     {
         await Task.Yield();
         return GetStorage(leaseId).TryUpdate(in expected, in update);
+    }
+}
+
+file readonly record struct RecordedOperation(LeaseOperationKind Kind, bool IncludesMetadata);
+
+// The lease must be created explicitly
+file sealed class ExplicitLeaseProvider(TimeSpan ttl) : LeaseProvider<string, int>
+{
+    internal ConcurrentDictionary<string, LeaseStorage> Storages { get; } = new();
+
+    internal RecordedOperation LastRead { get; private set; }
+
+    internal RecordedOperation LastUpdate { get; private set; }
+
+    // Called after the release is saved, but before the provider completes the release
+    internal Func<ValueTask> OnReleased { get; set; }
+
+    internal ValueTask<bool> ForgetAsync(string leaseId) => ForgetAsync(leaseId, TestContext.Current.CancellationToken);
+
+    protected override async ValueTask<LeaseState<int>?> TryGetStateAsync<TOperation>(string leaseId, TOperation operation,
+        CancellationToken token)
+    {
+        await Task.Yield();
+        LastRead = new(TOperation.Kind, operation.IncludesMetadata);
+        return Storages.TryGetValue(leaseId, out var storage) ? storage.State : null;
+    }
+
+    protected override async ValueTask<bool> TryUpdateStateAsync<TOperation>(string leaseId, LeaseState<int> expected,
+        LeaseState<int> update, TOperation operation, CancellationToken token)
+    {
+        await Task.Yield();
+        LastUpdate = new(TOperation.Kind, operation.IncludesMetadata);
+        Assert.Equal(ttl, update.TimeToLive);
+        if (!Storages.TryGetValue(leaseId, out var storage) || !storage.TryUpdate(in expected, in update))
+            return false;
+
+        if (TOperation.Kind is LeaseOperationKind.Release && OnReleased is { } callback)
+        {
+            OnReleased = null;
+            await callback();
+        }
+
+        return true;
     }
 }
 
@@ -1085,4 +1255,18 @@ file sealed class TestLeaseConsumer(TestLeaseProvider provider, TimeProvider tim
         provider.Dispose();
         return base.DisposeAsyncCore();
     }
+}
+
+file sealed class SynchronousContentionLeaseProvider(TimeSpan ttl) : LeaseProvider<int>
+{
+    private readonly LeaseStorage storage = new(ttl);
+
+    internal volatile bool FailUpdate;
+
+    protected override ValueTask<LeaseState<int>?> TryGetStateAsync<TOperation>(TOperation operation, CancellationToken token)
+        => ValueTask.FromResult<LeaseState<int>?>(storage.State);
+
+    protected override ValueTask<bool> TryUpdateStateAsync<TOperation>(LeaseState<int> expected, LeaseState<int> update,
+        TOperation operation, CancellationToken token)
+        => ValueTask.FromResult(!FailUpdate && storage.TryUpdate(in expected, in update));
 }

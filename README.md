@@ -59,31 +59,31 @@ npx skills add dotnet/dotNext
 Alternatively, copy the skill folders from [ai/plugins/dotnext-skills/skills](ai/plugins/dotnext-skills/skills) to the skills directory of your agent, e.g. `.claude/skills/` for Claude Code, or `.agents/skills/` for Codex and GitHub Copilot.
 
 # What's new
-Release Date: 12-13-2026
+Release Date: 12-18-2026
 
-<a href="https://www.nuget.org/packages/dotnext/6.17.2">DotNext 6.17.2</a>
-* Fix memory management and allocator handling in `Collection.Copy`
-* Improved performance of `IsDefault` method and `IsZeroed` extension property: [323](https://github.com/dotnet/dotNext/pull/323)
+<a href="https://www.nuget.org/packages/dotnext/6.18.0">DotNext 6.18.0</a>
+* Small perf improvements of `NativeMemoryExtensions.Equals` and `NativeMemoryExtensions.Compare` methods
 
-<a href="https://www.nuget.org/packages/dotnext.metaprogramming/6.17.2">DotNext.Metaprogramming 6.17.2</a>
+<a href="https://www.nuget.org/packages/dotnext.metaprogramming/6.18.0">DotNext.Metaprogramming 6.18.0</a>
 * Updated dependencies
 
-<a href="https://www.nuget.org/packages/dotnext.unsafe/6.17.2">DotNext.Unsafe 6.17.2</a>
+<a href="https://www.nuget.org/packages/dotnext.unsafe/6.18.0">DotNext.Unsafe 6.18.0</a>
 * Updated dependencies
 
-<a href="https://www.nuget.org/packages/dotnext.threading/6.17.2">DotNext.Threading 6.17.2</a>
-* `LeaseProvider<TKey, TMetadata>` and `LeaseProvider<TMetadata>` respects the lease version in `Release` operation
+<a href="https://www.nuget.org/packages/dotnext.threading/6.18.0">DotNext.Threading 6.18.0</a>
+* `LeaseProvider<TKey, TMetadata>` and `LeaseProvider<TMetadata>` are changed to be more compatible with wider range of backing storage. These changes are not backward-compatible
 
-<a href="https://www.nuget.org/packages/dotnext.io/6.17.2">DotNext.IO 6.17.2</a>
+<a href="https://www.nuget.org/packages/dotnext.io/6.18.0">DotNext.IO 6.18.0</a>
 * Updated dependencies
 
-<a href="https://www.nuget.org/packages/dotnext.net.cluster/6.17.2">DotNext.Net.Cluster 6.17.2</a>
-* Minor performance improvements of the commit quorum processing in Raft
+<a href="https://www.nuget.org/packages/dotnext.net.cluster/6.18.0">DotNext.Net.Cluster 6.18.0</a>
+* Added `IRaftCluster.ForceReplicationAsync` overload which supports leadership ticket
+* Added `RaftLeaseProvider<TKey, TMetadata>` abstract class which provides a framework for distributed leases on top of Raft
 
-<a href="https://www.nuget.org/packages/dotnext.aspnetcore.cluster/6.17.2">DotNext.AspNetCore.Cluster 6.17.2</a>
+<a href="https://www.nuget.org/packages/dotnext.aspnetcore.cluster/6.18.0">DotNext.AspNetCore.Cluster 6.18.0</a>
 * Updated dependencies
 
-<a href="https://www.nuget.org/packages/dotnext.maintenanceservices/1.17.2">DotNext.MaintenanceServices 1.17.2</a>
+<a href="https://www.nuget.org/packages/dotnext.maintenanceservices/1.18.0">DotNext.MaintenanceServices 1.18.0</a>
 * Updated dependencies
 
 Changelog for previous versions located [here](./CHANGELOG.md).
