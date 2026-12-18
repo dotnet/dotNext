@@ -30775,6 +30775,22 @@ references:
   fullName.vb: DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider(Of TKey, TMetadata).TryUpdateStateAsync(Of TOperation)(TKey, DotNext.Threading.Leases.LeaseState(Of TMetadata), DotNext.Threading.Leases.LeaseState(Of TMetadata), TOperation, System.Threading.CancellationToken)
   nameWithType: RaftLeaseProvider<TKey, TMetadata>.TryUpdateStateAsync<TOperation>(TKey, LeaseState<TMetadata>, LeaseState<TMetadata>, TOperation, CancellationToken)
   nameWithType.vb: RaftLeaseProvider(Of TKey, TMetadata).TryUpdateStateAsync(Of TOperation)(TKey, LeaseState(Of TMetadata), LeaseState(Of TMetadata), TOperation, CancellationToken)
+- uid: DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider`2.WaitForPendingReplication
+  name: WaitForPendingReplication
+  href: api/DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider-2.html#DotNext_Net_Cluster_Consensus_Raft_Leases_RaftLeaseProvider_2_WaitForPendingReplication
+  commentId: P:DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider`2.WaitForPendingReplication
+  fullName: DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider<TKey, TMetadata>.WaitForPendingReplication
+  fullName.vb: DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider(Of TKey, TMetadata).WaitForPendingReplication
+  nameWithType: RaftLeaseProvider<TKey, TMetadata>.WaitForPendingReplication
+  nameWithType.vb: RaftLeaseProvider(Of TKey, TMetadata).WaitForPendingReplication
+- uid: DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider`2.WaitForPendingReplication*
+  name: WaitForPendingReplication
+  href: api/DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider-2.html#DotNext_Net_Cluster_Consensus_Raft_Leases_RaftLeaseProvider_2_WaitForPendingReplication_
+  commentId: Overload:DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider`2.WaitForPendingReplication
+  fullName: DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider<TKey, TMetadata>.WaitForPendingReplication
+  fullName.vb: DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider(Of TKey, TMetadata).WaitForPendingReplication
+  nameWithType: RaftLeaseProvider<TKey, TMetadata>.WaitForPendingReplication
+  nameWithType.vb: RaftLeaseProvider(Of TKey, TMetadata).WaitForPendingReplication
 - uid: DotNext.Net.Cluster.Consensus.Raft.Membership
   name: DotNext.Net.Cluster.Consensus.Raft.Membership
   href: api/DotNext.Net.Cluster.Consensus.Raft.Membership.html
@@ -57595,6 +57611,18 @@ references:
   commentId: Overload:DotNext.Threading.Leases.ILeaseOperation.Kind
   fullName: DotNext.Threading.Leases.ILeaseOperation.Kind
   nameWithType: ILeaseOperation.Kind
+- uid: DotNext.Threading.Leases.ILeaseOperation.WaitOnConflict
+  name: WaitOnConflict
+  href: api/DotNext.Threading.Leases.ILeaseOperation.html#DotNext_Threading_Leases_ILeaseOperation_WaitOnConflict
+  commentId: P:DotNext.Threading.Leases.ILeaseOperation.WaitOnConflict
+  fullName: DotNext.Threading.Leases.ILeaseOperation.WaitOnConflict
+  nameWithType: ILeaseOperation.WaitOnConflict
+- uid: DotNext.Threading.Leases.ILeaseOperation.WaitOnConflict*
+  name: WaitOnConflict
+  href: api/DotNext.Threading.Leases.ILeaseOperation.html#DotNext_Threading_Leases_ILeaseOperation_WaitOnConflict_
+  commentId: Overload:DotNext.Threading.Leases.ILeaseOperation.WaitOnConflict
+  fullName: DotNext.Threading.Leases.ILeaseOperation.WaitOnConflict
+  nameWithType: ILeaseOperation.WaitOnConflict
 - uid: DotNext.Threading.Leases.ILeaseOperationContext
   name: ILeaseOperationContext
   href: api/DotNext.Threading.Leases.ILeaseOperationContext.html

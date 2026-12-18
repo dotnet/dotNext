@@ -87,7 +87,7 @@ that accepts the operation as a struct type argument can be specialized for ever
 </h3>
 
   <span class="small pull-right mobile-hide">
-    <a href="https://github.com/dotnet/dotNext/blob/19bc5020242d254a4405aa17a500051e57d439ee/src/DotNext.Threading/Threading/Leases/LeaseOperation.cs">View Source</a>
+    <a href="https://github.com/dotnet/dotNext/blob/ff78db20adab9cd3ed964eeea02b0356346046ce/src/DotNext.Threading/Threading/Leases/LeaseOperation.cs">View Source</a>
   </span>
   <a id="DotNext_Threading_Leases_ILeaseOperation_Kind_" data-uid="DotNext.Threading.Leases.ILeaseOperation.Kind*"></a>
   <h4 id="DotNext_Threading_Leases_ILeaseOperation_Kind" data-uid="DotNext.Threading.Leases.ILeaseOperation.Kind">Kind</h4>
@@ -117,6 +117,34 @@ that accepts the operation as a struct type argument can be specialized for ever
   <div class="markdown level1 remarks"><p>It's the requested operation. When the state is updated, it's never <a class="xref" href="DotNext.Threading.Leases.LeaseOperationKind.html#DotNext_Threading_Leases_LeaseOperationKind_Observation">Observation</a>.</p>
 </div>
 
+  <span class="small pull-right mobile-hide">
+    <a href="https://github.com/dotnet/dotNext/blob/ff78db20adab9cd3ed964eeea02b0356346046ce/src/DotNext.Threading/Threading/Leases/LeaseOperation.cs">View Source</a>
+  </span>
+  <a id="DotNext_Threading_Leases_ILeaseOperation_WaitOnConflict_" data-uid="DotNext.Threading.Leases.ILeaseOperation.WaitOnConflict*"></a>
+  <h4 id="DotNext_Threading_Leases_ILeaseOperation_WaitOnConflict" data-uid="DotNext.Threading.Leases.ILeaseOperation.WaitOnConflict">WaitOnConflict</h4>
+  <div class="markdown level1 summary"><p>Gets a value indicating that the operation can wait on a concurrent transition instead of failing fast.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+  <h5 class="declaration">Declaration</h5>
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public static bool WaitOnConflict { get; }</code></pre>
+  </div>
+  <h5 class="propertyValue">Property Value</h5>
+  <table class="table table-bordered table-condensed">
+    <thead>
+      <tr>
+        <th>Type</th>
+        <th>Description</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.boolean">bool</a></td>
+        <td></td>
+      </tr>
+    </tbody>
+  </table>
+
 </article>
           </div>
 
@@ -125,7 +153,7 @@ that accepts the operation as a struct type argument can be specialized for ever
               <div class="contribution">
                 <ul class="nav">
                   <li>
-                    <a href="https://github.com/dotnet/dotNext/blob/19bc5020242d254a4405aa17a500051e57d439ee/src/DotNext.Threading/Threading/Leases/LeaseOperation.cs" class="contribution-link">View Source</a>
+                    <a href="https://github.com/dotnet/dotNext/blob/ff78db20adab9cd3ed964eeea02b0356346046ce/src/DotNext.Threading/Threading/Leases/LeaseOperation.cs" class="contribution-link">View Source</a>
                   </li>
                 </ul>
               </div>

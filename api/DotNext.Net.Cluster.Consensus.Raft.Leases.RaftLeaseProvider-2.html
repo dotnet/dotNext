@@ -77,7 +77,7 @@
     <h5>Inheritance</h5>
     <div class="level0"><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object">object</a></div>
     <div class="level1"><a class="xref" href="DotNext.Disposable.html">Disposable</a></div>
-    <div class="level2"><a class="xref" href="https://github.com/dotnet/dotNext/blob/19bc5020242d254a4405aa17a500051e57d439ee/src/DotNext.Threading/Threading/Leases/LeaseProvider.TKey.cs">LeaseProvider</a>&lt;TKey, TMetadata&gt;</div>
+    <div class="level2"><a class="xref" href="https://github.com/dotnet/dotNext/blob/ff78db20adab9cd3ed964eeea02b0356346046ce/src/DotNext.Threading/Threading/Leases/LeaseProvider.TKey.cs">LeaseProvider</a>&lt;TKey, TMetadata&gt;</div>
     <div class="level3"><span class="xref">RaftLeaseProvider&lt;TKey, TMetadata&gt;</span></div>
   </div>
   <div class="implements">
@@ -272,7 +272,7 @@ The deposed leader that is not yet aware of the new leader cannot confirm the re
 </h3>
 
   <span class="small pull-right mobile-hide">
-    <a href="https://github.com/dotnet/dotNext/blob/19bc5020242d254a4405aa17a500051e57d439ee/src/cluster/DotNext.Net.Cluster/Net/Cluster/Consensus/Raft/Leases/RaftLeaseProvider.cs">View Source</a>
+    <a href="https://github.com/dotnet/dotNext/blob/ff78db20adab9cd3ed964eeea02b0356346046ce/src/cluster/DotNext.Net.Cluster/Net/Cluster/Consensus/Raft/Leases/RaftLeaseProvider.cs">View Source</a>
   </span>
   <a id="DotNext_Net_Cluster_Consensus_Raft_Leases_RaftLeaseProvider_2__ctor_" data-uid="DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider`2.#ctor*"></a>
   <h4 id="DotNext_Net_Cluster_Consensus_Raft_Leases_RaftLeaseProvider_2__ctor_DotNext_Net_Cluster_Consensus_Raft_IRaftCluster_System_Collections_Generic_IEqualityComparer__0__System_TimeProvider_" data-uid="DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider`2.#ctor(DotNext.Net.Cluster.Consensus.Raft.IRaftCluster,System.Collections.Generic.IEqualityComparer{`0},System.TimeProvider)">RaftLeaseProvider(IRaftCluster, IEqualityComparer&lt;TKey&gt;?, TimeProvider?)</h4>
@@ -317,7 +317,7 @@ The deposed leader that is not yet aware of the new leader cannot confirm the re
 </h3>
 
   <span class="small pull-right mobile-hide">
-    <a href="https://github.com/dotnet/dotNext/blob/19bc5020242d254a4405aa17a500051e57d439ee/src/cluster/DotNext.Net.Cluster/Net/Cluster/Consensus/Raft/Leases/RaftLeaseProvider.cs">View Source</a>
+    <a href="https://github.com/dotnet/dotNext/blob/ff78db20adab9cd3ed964eeea02b0356346046ce/src/cluster/DotNext.Net.Cluster/Net/Cluster/Consensus/Raft/Leases/RaftLeaseProvider.cs">View Source</a>
   </span>
   <a id="DotNext_Net_Cluster_Consensus_Raft_Leases_RaftLeaseProvider_2_ForceRenewalConfirmation_" data-uid="DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider`2.ForceRenewalConfirmation*"></a>
   <h4 id="DotNext_Net_Cluster_Consensus_Raft_Leases_RaftLeaseProvider_2_ForceRenewalConfirmation" data-uid="DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider`2.ForceRenewalConfirmation">ForceRenewalConfirmation</h4>
@@ -349,11 +349,51 @@ The deposed leader that is not yet aware of the new leader cannot confirm the re
 but the latency of the renewal can reach the heartbeat period. If <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/builtin-types/bool">true</a>, the renewal starts
 the round immediately (see <a class="xref" href="DotNext.Net.Cluster.Consensus.Raft.IRaftCluster.html#DotNext_Net_Cluster_Consensus_Raft_IRaftCluster_ForceReplicationAsync_DotNext_Net_Cluster_Consensus_Raft_LeadershipTicket_System_Threading_CancellationToken_">ForceReplicationAsync(LeadershipTicket, CancellationToken)</a>).</p>
 </div>
+
+  <span class="small pull-right mobile-hide">
+    <a href="https://github.com/dotnet/dotNext/blob/ff78db20adab9cd3ed964eeea02b0356346046ce/src/cluster/DotNext.Net.Cluster/Net/Cluster/Consensus/Raft/Leases/RaftLeaseProvider.cs">View Source</a>
+  </span>
+  <a id="DotNext_Net_Cluster_Consensus_Raft_Leases_RaftLeaseProvider_2_WaitForPendingReplication_" data-uid="DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider`2.WaitForPendingReplication*"></a>
+  <h4 id="DotNext_Net_Cluster_Consensus_Raft_Leases_RaftLeaseProvider_2_WaitForPendingReplication" data-uid="DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider`2.WaitForPendingReplication">WaitForPendingReplication</h4>
+  <div class="markdown level1 summary"><p>Gets a value indicating that non-blocking lease operations wait for an in-flight replicated transition
+on the same lease to complete instead of failing fast.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+  <h5 class="declaration">Declaration</h5>
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public bool WaitForPendingReplication { get; init; }</code></pre>
+  </div>
+  <h5 class="propertyValue">Property Value</h5>
+  <table class="table table-bordered table-condensed">
+    <thead>
+      <tr>
+        <th>Type</th>
+        <th>Description</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.boolean">bool</a></td>
+        <td></td>
+      </tr>
+    </tbody>
+  </table>
+  <h5 id="DotNext_Net_Cluster_Consensus_Raft_Leases_RaftLeaseProvider_2_WaitForPendingReplication_remarks">Remarks</h5>
+  <div class="markdown level1 remarks"><p>If <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/builtin-types/bool">false</a> (default), <a class="xref" href="DotNext.Threading.Leases.LeaseProvider-2.html#DotNext_Threading_Leases_LeaseProvider_2_TryAcquireAsync__0_System_Guid_System_Threading_CancellationToken_">TryAcquireAsync(TKey, Guid, CancellationToken)</a>,
+<a class="xref" href="DotNext.Threading.Leases.LeaseProvider-2.html#DotNext_Threading_Leases_LeaseProvider_2_TryRenewAsync__0_System_Guid_System_Boolean_System_Threading_CancellationToken_">TryRenewAsync(TKey, Guid, bool, CancellationToken)</a>,
+<a class="xref" href="DotNext.Threading.Leases.LeaseProvider-2.html#DotNext_Threading_Leases_LeaseProvider_2_ReleaseAsync__0_System_Guid_System_Threading_CancellationToken_">ReleaseAsync(TKey, Guid, CancellationToken)</a>,
+<a class="xref" href="DotNext.Threading.Leases.LeaseProvider-2.html#DotNext_Threading_Leases_LeaseProvider_2_UnsafeTryReleaseAsync__0_System_Threading_CancellationToken_">UnsafeTryReleaseAsync(TKey, CancellationToken)</a>, and
+<a class="xref" href="DotNext.Threading.Leases.LeaseProvider-2.html#DotNext_Threading_Leases_LeaseProvider_2_ObserveAsync__0_System_Threading_CancellationToken_">ObserveAsync(TKey, CancellationToken)</a> fail fast or return the current
+state immediately when a replicated transition is in flight. If <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/builtin-types/bool">true</a>, these operations await
+completion of the in-flight transition before re-evaluating the state.
+Blocking operations (<a class="xref" href="DotNext.Threading.Leases.LeaseProvider-2.html#DotNext_Threading_Leases_LeaseProvider_2_AcquireAsync__0_System_Guid_System_Threading_CancellationToken_">AcquireAsync(TKey, Guid, CancellationToken)</a> and
+<a class="xref" href="DotNext.Threading.Leases.LeaseProvider-2.html#DotNext_Threading_Leases_LeaseProvider_2_UnsafeReleaseAsync__0_System_Threading_CancellationToken_">UnsafeReleaseAsync(TKey, CancellationToken)</a>) always wait.</p>
+</div>
   <h3 id="methods">Methods
 </h3>
 
   <span class="small pull-right mobile-hide">
-    <a href="https://github.com/dotnet/dotNext/blob/19bc5020242d254a4405aa17a500051e57d439ee/src/cluster/DotNext.Net.Cluster/Net/Cluster/Consensus/Raft/Leases/RaftLeaseProvider.cs">View Source</a>
+    <a href="https://github.com/dotnet/dotNext/blob/ff78db20adab9cd3ed964eeea02b0356346046ce/src/cluster/DotNext.Net.Cluster/Net/Cluster/Consensus/Raft/Leases/RaftLeaseProvider.cs">View Source</a>
   </span>
   <a id="DotNext_Net_Cluster_Consensus_Raft_Leases_RaftLeaseProvider_2_Dispose_" data-uid="DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider`2.Dispose*"></a>
   <h4 id="DotNext_Net_Cluster_Consensus_Raft_Leases_RaftLeaseProvider_2_Dispose_System_Boolean_" data-uid="DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider`2.Dispose(System.Boolean)">Dispose(bool)</h4>
@@ -384,10 +424,10 @@ the round immediately (see <a class="xref" href="DotNext.Net.Cluster.Consensus.R
     </tbody>
   </table>
   <h5 class="overrides">Overrides</h5>
-  <div><a class="xref" href="https://github.com/dotnet/dotNext/blob/19bc5020242d254a4405aa17a500051e57d439ee/src/DotNext.Threading/Threading/Leases/LeaseProvider.TKey.cs">LeaseProvider&lt;TKey, TMetadata&gt;.Dispose(bool)</a></div>
+  <div><a class="xref" href="https://github.com/dotnet/dotNext/blob/ff78db20adab9cd3ed964eeea02b0356346046ce/src/DotNext.Threading/Threading/Leases/LeaseProvider.TKey.cs">LeaseProvider&lt;TKey, TMetadata&gt;.Dispose(bool)</a></div>
 
   <span class="small pull-right mobile-hide">
-    <a href="https://github.com/dotnet/dotNext/blob/19bc5020242d254a4405aa17a500051e57d439ee/src/cluster/DotNext.Net.Cluster/Net/Cluster/Consensus/Raft/Leases/RaftLeaseProvider.cs">View Source</a>
+    <a href="https://github.com/dotnet/dotNext/blob/ff78db20adab9cd3ed964eeea02b0356346046ce/src/cluster/DotNext.Net.Cluster/Net/Cluster/Consensus/Raft/Leases/RaftLeaseProvider.cs">View Source</a>
   </span>
   <a id="DotNext_Net_Cluster_Consensus_Raft_Leases_RaftLeaseProvider_2_ForgetAsync_" data-uid="DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider`2.ForgetAsync*"></a>
   <h4 id="DotNext_Net_Cluster_Consensus_Raft_Leases_RaftLeaseProvider_2_ForgetAsync__0_System_Threading_CancellationToken_" data-uid="DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider`2.ForgetAsync(`0,System.Threading.CancellationToken)">ForgetAsync(TKey, CancellationToken)</h4>
@@ -440,7 +480,7 @@ or it exists in the underlying storage.</p>
     </tbody>
   </table>
   <h5 class="overrides">Overrides</h5>
-  <div><a class="xref" href="https://github.com/dotnet/dotNext/blob/19bc5020242d254a4405aa17a500051e57d439ee/src/DotNext.Threading/Threading/Leases/LeaseProvider.TKey.cs">LeaseProvider&lt;TKey, TMetadata&gt;.ForgetAsync(TKey, CancellationToken)</a></div>
+  <div><a class="xref" href="https://github.com/dotnet/dotNext/blob/ff78db20adab9cd3ed964eeea02b0356346046ce/src/DotNext.Threading/Threading/Leases/LeaseProvider.TKey.cs">LeaseProvider&lt;TKey, TMetadata&gt;.ForgetAsync(TKey, CancellationToken)</a></div>
   <h5 id="DotNext_Net_Cluster_Consensus_Raft_Leases_RaftLeaseProvider_2_ForgetAsync__0_System_Threading_CancellationToken__remarks">Remarks</h5>
   <div class="markdown level1 remarks"><p>The tracking information is dropped only if the lease doesn't exist in the underlying storage
 (see <a class="xref" href="DotNext.Threading.Leases.LeaseProvider-2.html#DotNext_Threading_Leases_LeaseProvider_2_TryGetStateAsync__1__0___0_System_Threading_CancellationToken_">TryGetStateAsync&lt;TOperation&gt;(TKey, TOperation, CancellationToken)</a>) after the tracking information
@@ -469,7 +509,7 @@ has been captured. Thus, the tracking information of the lease that is created a
   </table>
 
   <span class="small pull-right mobile-hide">
-    <a href="https://github.com/dotnet/dotNext/blob/19bc5020242d254a4405aa17a500051e57d439ee/src/cluster/DotNext.Net.Cluster/Net/Cluster/Consensus/Raft/Leases/RaftLeaseProvider.cs">View Source</a>
+    <a href="https://github.com/dotnet/dotNext/blob/ff78db20adab9cd3ed964eeea02b0356346046ce/src/cluster/DotNext.Net.Cluster/Net/Cluster/Consensus/Raft/Leases/RaftLeaseProvider.cs">View Source</a>
   </span>
   <a id="DotNext_Net_Cluster_Consensus_Raft_Leases_RaftLeaseProvider_2_ReadStateAsync_" data-uid="DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider`2.ReadStateAsync*"></a>
   <h4 id="DotNext_Net_Cluster_Consensus_Raft_Leases_RaftLeaseProvider_2_ReadStateAsync__1__0___0_System_Threading_CancellationToken_" data-uid="DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider`2.ReadStateAsync``1(`0,``0,System.Threading.CancellationToken)">ReadStateAsync&lt;TOperation&gt;(TKey, TOperation, CancellationToken)</h4>
@@ -564,7 +604,7 @@ is ignored, because the stamps are kept in memory.</p>
   </table>
 
   <span class="small pull-right mobile-hide">
-    <a href="https://github.com/dotnet/dotNext/blob/19bc5020242d254a4405aa17a500051e57d439ee/src/cluster/DotNext.Net.Cluster/Net/Cluster/Consensus/Raft/Leases/RaftLeaseProvider.cs">View Source</a>
+    <a href="https://github.com/dotnet/dotNext/blob/ff78db20adab9cd3ed964eeea02b0356346046ce/src/cluster/DotNext.Net.Cluster/Net/Cluster/Consensus/Raft/Leases/RaftLeaseProvider.cs">View Source</a>
   </span>
   <a id="DotNext_Net_Cluster_Consensus_Raft_Leases_RaftLeaseProvider_2_TryGetStateAsync_" data-uid="DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider`2.TryGetStateAsync*"></a>
   <h4 id="DotNext_Net_Cluster_Consensus_Raft_Leases_RaftLeaseProvider_2_TryGetStateAsync__1__0___0_System_Threading_CancellationToken_" data-uid="DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider`2.TryGetStateAsync``1(`0,``0,System.Threading.CancellationToken)">TryGetStateAsync&lt;TOperation&gt;(TKey, TOperation, CancellationToken)</h4>
@@ -638,7 +678,7 @@ is ignored, because the stamps are kept in memory.</p>
     </tbody>
   </table>
   <h5 class="overrides">Overrides</h5>
-  <div><a class="xref" href="https://github.com/dotnet/dotNext/blob/19bc5020242d254a4405aa17a500051e57d439ee/src/DotNext.Threading/Threading/Leases/LeaseProvider.TKey.cs">LeaseProvider&lt;TKey, TMetadata&gt;.TryGetStateAsync&lt;TOperation&gt;(TKey, TOperation, CancellationToken)</a></div>
+  <div><a class="xref" href="https://github.com/dotnet/dotNext/blob/ff78db20adab9cd3ed964eeea02b0356346046ce/src/DotNext.Threading/Threading/Leases/LeaseProvider.TKey.cs">LeaseProvider&lt;TKey, TMetadata&gt;.TryGetStateAsync&lt;TOperation&gt;(TKey, TOperation, CancellationToken)</a></div>
   <h5 id="DotNext_Net_Cluster_Consensus_Raft_Leases_RaftLeaseProvider_2_TryGetStateAsync__1__0___0_System_Threading_CancellationToken__remarks">Remarks</h5>
   <div class="markdown level1 remarks"><p>The method can be called concurrently. If the storage doesn't have the lease, the method can return the initial
 (released) state, so the lease is created implicitly by the first acquisition. Alternatively, it can return
@@ -663,7 +703,7 @@ renewed or released, and its expiration tracking is dropped on the next observat
   </table>
 
   <span class="small pull-right mobile-hide">
-    <a href="https://github.com/dotnet/dotNext/blob/19bc5020242d254a4405aa17a500051e57d439ee/src/cluster/DotNext.Net.Cluster/Net/Cluster/Consensus/Raft/Leases/RaftLeaseProvider.cs">View Source</a>
+    <a href="https://github.com/dotnet/dotNext/blob/ff78db20adab9cd3ed964eeea02b0356346046ce/src/cluster/DotNext.Net.Cluster/Net/Cluster/Consensus/Raft/Leases/RaftLeaseProvider.cs">View Source</a>
   </span>
   <a id="DotNext_Net_Cluster_Consensus_Raft_Leases_RaftLeaseProvider_2_TryReplicateAsync_" data-uid="DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider`2.TryReplicateAsync*"></a>
   <h4 id="DotNext_Net_Cluster_Consensus_Raft_Leases_RaftLeaseProvider_2_TryReplicateAsync__1__0_DotNext_Threading_Leases_LeaseState__1__DotNext_Threading_Leases_LeaseState__1____0_System_Int64_System_Threading_CancellationToken_" data-uid="DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider`2.TryReplicateAsync``1(`0,DotNext.Threading.Leases.LeaseState{`1},DotNext.Threading.Leases.LeaseState{`1},``0,System.Int64,System.Threading.CancellationToken)">TryReplicateAsync&lt;TOperation&gt;(TKey, LeaseState&lt;TMetadata&gt;, LeaseState&lt;TMetadata&gt;, TOperation, long, CancellationToken)</h4>
@@ -789,7 +829,7 @@ later. The provider then doesn't renew the lease at the old version until the en
   </table>
 
   <span class="small pull-right mobile-hide">
-    <a href="https://github.com/dotnet/dotNext/blob/19bc5020242d254a4405aa17a500051e57d439ee/src/cluster/DotNext.Net.Cluster/Net/Cluster/Consensus/Raft/Leases/RaftLeaseProvider.cs">View Source</a>
+    <a href="https://github.com/dotnet/dotNext/blob/ff78db20adab9cd3ed964eeea02b0356346046ce/src/cluster/DotNext.Net.Cluster/Net/Cluster/Consensus/Raft/Leases/RaftLeaseProvider.cs">View Source</a>
   </span>
   <a id="DotNext_Net_Cluster_Consensus_Raft_Leases_RaftLeaseProvider_2_TryUpdateStateAsync_" data-uid="DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider`2.TryUpdateStateAsync*"></a>
   <h4 id="DotNext_Net_Cluster_Consensus_Raft_Leases_RaftLeaseProvider_2_TryUpdateStateAsync__1__0_DotNext_Threading_Leases_LeaseState__1__DotNext_Threading_Leases_LeaseState__1____0_System_Threading_CancellationToken_" data-uid="DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider`2.TryUpdateStateAsync``1(`0,DotNext.Threading.Leases.LeaseState{`1},DotNext.Threading.Leases.LeaseState{`1},``0,System.Threading.CancellationToken)">TryUpdateStateAsync&lt;TOperation&gt;(TKey, LeaseState&lt;TMetadata&gt;, LeaseState&lt;TMetadata&gt;, TOperation, CancellationToken)</h4>
@@ -875,7 +915,7 @@ later. The provider then doesn't renew the lease at the old version until the en
     </tbody>
   </table>
   <h5 class="overrides">Overrides</h5>
-  <div><a class="xref" href="https://github.com/dotnet/dotNext/blob/19bc5020242d254a4405aa17a500051e57d439ee/src/DotNext.Threading/Threading/Leases/LeaseProvider.TKey.cs">LeaseProvider&lt;TKey, TMetadata&gt;.TryUpdateStateAsync&lt;TOperation&gt;(TKey, LeaseState&lt;TMetadata&gt;, LeaseState&lt;TMetadata&gt;, TOperation, CancellationToken)</a></div>
+  <div><a class="xref" href="https://github.com/dotnet/dotNext/blob/ff78db20adab9cd3ed964eeea02b0356346046ce/src/DotNext.Threading/Threading/Leases/LeaseProvider.TKey.cs">LeaseProvider&lt;TKey, TMetadata&gt;.TryUpdateStateAsync&lt;TOperation&gt;(TKey, LeaseState&lt;TMetadata&gt;, LeaseState&lt;TMetadata&gt;, TOperation, CancellationToken)</a></div>
   <h5 id="DotNext_Net_Cluster_Consensus_Raft_Leases_RaftLeaseProvider_2_TryUpdateStateAsync__1__0_DotNext_Threading_Leases_LeaseState__1__DotNext_Threading_Leases_LeaseState__1____0_System_Threading_CancellationToken__remarks">Remarks</h5>
   <div class="markdown level1 remarks"><p>The operation must use compare-and-set semantics in the following way: save <code class="paramref">update</code>
 only if <a class="xref" href="DotNext.Threading.Leases.LeaseState-1.html#DotNext_Threading_Leases_LeaseState_1_Version">Version</a> and <a class="xref" href="DotNext.Threading.Leases.LeaseState-1.html#DotNext_Threading_Leases_LeaseState_1_RenewalStamp">RenewalStamp</a>
@@ -908,7 +948,7 @@ Note that the method can be called concurrently.</p>
               <div class="contribution">
                 <ul class="nav">
                   <li>
-                    <a href="https://github.com/dotnet/dotNext/blob/19bc5020242d254a4405aa17a500051e57d439ee/src/cluster/DotNext.Net.Cluster/Net/Cluster/Consensus/Raft/Leases/RaftLeaseProvider.cs" class="contribution-link">View Source</a>
+                    <a href="https://github.com/dotnet/dotNext/blob/ff78db20adab9cd3ed964eeea02b0356346046ce/src/cluster/DotNext.Net.Cluster/Net/Cluster/Consensus/Raft/Leases/RaftLeaseProvider.cs" class="contribution-link">View Source</a>
                   </li>
                 </ul>
               </div>
