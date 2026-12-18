@@ -276,7 +276,7 @@ internal sealed partial class LeaseEngine<TMetadata> : IDisposable
             LeaseState<TMetadata> newState;
             for (;;)
             {
-                var currentState = await TryGetStateAsync<TStorage, ReleaseOperationContext>(storage, updater is not null, cts.Token)
+                var currentState = await TryGetStateAsync<TStorage, UnsafeReleaseOperationContext>(storage, updater is not null, cts.Token)
                                        .ConfigureAwait(false)
                                    ?? throw new InvalidOperationException(ExceptionMessages.LeaseNotFound);
 
@@ -291,7 +291,7 @@ internal sealed partial class LeaseEngine<TMetadata> : IDisposable
                     RenewalStamp = currentState.NewRenewalStamp(),
                 };
 
-                if (await TryUpdateStateAsync<TStorage, ReleaseOperationContext>(storage,
+                if (await TryUpdateStateAsync<TStorage, UnsafeReleaseOperationContext>(storage,
                         currentState,
                         newState,
                         updater is not null,
@@ -371,6 +371,8 @@ file readonly struct AcquisitionOperationContext(bool includesMetadata) : ILease
 {
     static LeaseOperationKind ILeaseOperation.Kind => LeaseOperationKind.Acquisition;
 
+    static bool ILeaseOperation.WaitOnConflict => true;
+
     bool ILeaseOperationContext.IncludesMetadata => includesMetadata;
     
     static AcquisitionOperationContext ILeaseOperationContext<AcquisitionOperationContext>.Create(bool includesMetadata)
@@ -385,6 +387,19 @@ file readonly struct ReleaseOperationContext(bool includesMetadata) : ILeaseOper
     bool ILeaseOperationContext.IncludesMetadata => includesMetadata;
     
     static ReleaseOperationContext ILeaseOperationContext<ReleaseOperationContext>.Create(bool includesMetadata)
+        => new(includesMetadata);
+}
+
+[StructLayout(LayoutKind.Auto)]
+file readonly struct UnsafeReleaseOperationContext(bool includesMetadata) : ILeaseOperationContext<UnsafeReleaseOperationContext>
+{
+    static LeaseOperationKind ILeaseOperation.Kind => LeaseOperationKind.Release;
+
+    static bool ILeaseOperation.WaitOnConflict => true;
+
+    bool ILeaseOperationContext.IncludesMetadata => includesMetadata;
+
+    static UnsafeReleaseOperationContext ILeaseOperationContext<UnsafeReleaseOperationContext>.Create(bool includesMetadata)
         => new(includesMetadata);
 }
 

@@ -51,6 +51,11 @@ public interface ILeaseOperation
     /// It's the requested operation. When the state is updated, it's never <see cref="LeaseOperationKind.Observation"/>.
     /// </remarks>
     static abstract LeaseOperationKind Kind { get; }
+
+    /// <summary>
+    /// Gets a value indicating that the operation can wait on a concurrent transition instead of failing fast.
+    /// </summary>
+    static virtual bool WaitOnConflict => false;
 }
 
 /// <summary>

@@ -69,6 +69,27 @@ public abstract class RaftLeaseProvider<TKey, TMetadata> : LeaseProvider<TKey, T
     public bool ForceRenewalConfirmation { get; init; }
 
     /// <summary>
+    /// Gets a value indicating that non-blocking lease operations wait for an in-flight replicated transition
+    /// on the same lease to complete instead of failing fast.
+    /// </summary>
+    /// <remarks>
+    /// If <see langword="false"/> (default), <see cref="LeaseProvider{TKey, TMetadata}.TryAcquireAsync(TKey, Guid, CancellationToken)"/>,
+    /// <see cref="LeaseProvider{TKey, TMetadata}.TryRenewAsync(TKey, Guid, bool, CancellationToken)"/>,
+    /// <see cref="LeaseProvider{TKey, TMetadata}.ReleaseAsync(TKey, Guid, CancellationToken)"/>,
+    /// <see cref="LeaseProvider{TKey, TMetadata}.UnsafeTryReleaseAsync(TKey, CancellationToken)"/>, and
+    /// <see cref="LeaseProvider{TKey, TMetadata}.ObserveAsync(TKey, CancellationToken)"/> fail fast or return the current
+    /// state immediately when a replicated transition is in flight. If <see langword="true"/>, these operations await
+    /// completion of the in-flight transition before re-evaluating the state.
+    /// Blocking operations (<see cref="LeaseProvider{TKey, TMetadata}.AcquireAsync(TKey, Guid, CancellationToken)"/> and
+    /// <see cref="LeaseProvider{TKey, TMetadata}.UnsafeReleaseAsync(TKey, CancellationToken)"/>) always wait.
+    /// </remarks>
+    public bool WaitForPendingReplication { get; init; }
+
+    private bool WaitOnConflict<TOperation>()
+        where TOperation : ILeaseOperation
+        => TOperation.WaitOnConflict || WaitForPendingReplication;
+
+    /// <summary>
     /// Reads the state of the lease from the local copy of the state machine.
     /// </summary>
     /// <remarks>
@@ -133,8 +154,14 @@ public abstract class RaftLeaseProvider<TKey, TMetadata> : LeaseProvider<TKey, T
             {
                 if (entry.IsReplicating(ticket.Term))
                 {
-                    await WaitForReplicationAsync(leaseId, ticket.Term, token).ConfigureAwait(false);
-                    continue;
+                    if (WaitOnConflict<TOperation>())
+                    {
+                        await WaitForReplicationAsync(leaseId, ticket.Term, token).ConfigureAwait(false);
+                        continue;
+                    }
+
+                    // Reuse the existing stamp when the version matches so fail-fast callers don't reset expiration tracking
+                    return current with { RenewalStamp = entry.Version == current.Version ? entry.Stamp : Guid.NewGuid() };
                 }
 
                 if (entry.TryGetStamp(current.Version, ticket.Term, out var renewalStamp))
@@ -161,9 +188,14 @@ public abstract class RaftLeaseProvider<TKey, TMetadata> : LeaseProvider<TKey, T
 
             if (stamps.TryGetValue(leaseId, out var replicatingEntry) && replicatingEntry.IsReplicating(ticket.Term))
             {
-                await WaitForReplicationAsync(leaseId, ticket.Term, token).ConfigureAwait(false);
-                resolved = null;
-                continue;
+                if (WaitOnConflict<TOperation>())
+                {
+                    await WaitForReplicationAsync(leaseId, ticket.Term, token).ConfigureAwait(false);
+                    resolved = null;
+                    continue;
+                }
+
+                return actual with { RenewalStamp = replicatingEntry.Version == actual.Version ? replicatingEntry.Stamp : Guid.NewGuid() };
             }
 
             if (stamps.GetOrCreate(leaseId, actual.Version, ticket.Term, in resolved, out var indeterminate) is { } stamp)

@@ -118,12 +118,14 @@ public sealed class RaftLeaseProviderTests : Test
         await ThrowsAsync<NotLeaderException>(provider.ObserveAsync("a", TestToken).AsTask);
     }
 
-    [Fact]
-    public static async Task ConcurrentAcquireDuringInFlightRelease()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public static async Task ConcurrentAcquireDuringInFlightRelease(bool waitForPendingReplication)
     {
         var machine = new LeaseStateMachine();
         await using var cluster = await StartAsync(machine);
-        using var provider = new TestRaftLeaseProvider(cluster, machine);
+        using var provider = new TestRaftLeaseProvider(cluster, machine) { WaitForPendingReplication = waitForPendingReplication };
 
         Guid owner1 = Guid.NewGuid(), owner2 = Guid.NewGuid();
         machine.Create("a", TimeToLive, metadata: 0);
@@ -141,12 +143,34 @@ public sealed class RaftLeaseProviderTests : Test
         await enteredReplication.Task.WaitAsync(TestToken);
         provider.BeforeReplication = null;
 
+        var observeTask = provider.ObserveAsync("a", TestToken).AsTask();
+        var tryAcquireTask = provider.TryAcquireAsync("a", owner2, TestToken).AsTask();
+        if (waitForPendingReplication)
+        {
+            False(observeTask.IsCompleted);
+            False(tryAcquireTask.IsCompleted);
+        }
+        else
+        {
+            True(await observeTask);
+            Null(await tryAcquireTask);
+            Null(await provider.TryRenewAsync("a", owner1, reacquire: false, TestToken));
+        }
+
         // AcquireAsync waits for the in-flight release rather than sleeping for the full TimeToLive
         var acquireTask = provider.AcquireAsync("a", owner2, TestToken).AsTask();
         False(acquireTask.IsCompleted);
 
         releaseGate.SetResult();
         NotNull(await releaseTask);
+
+        if (waitForPendingReplication)
+        {
+            if (await tryAcquireTask.WaitAsync(TimeSpan.FromSeconds(5), TestToken) is { } waitedAcquire)
+                Equal(owner2, waitedAcquire.State.OwnerId);
+
+            _ = await observeTask.WaitAsync(TimeSpan.FromSeconds(5), TestToken);
+        }
 
         var acquired = await acquireTask.WaitAsync(TimeSpan.FromSeconds(5), TestToken);
         Equal(owner2, acquired.State.OwnerId);
@@ -220,15 +244,17 @@ public sealed class RaftLeaseProviderTests : Test
         await enteredReplication.Task.WaitAsync(TestToken);
         provider.BeforeReplication = null;
 
-        var observeTask = provider.ObserveAsync("a", TestToken).AsTask();
-        False(observeTask.IsCompleted);
+        var owner2 = Guid.NewGuid();
+        var acquireTask = provider.AcquireAsync("a", owner2, TestToken).AsTask();
+        False(acquireTask.IsCompleted);
 
         gate.SetResult();
         await ThrowsAnyAsync<OperationCanceledException>(() => releaseTask);
         provider.FailAfterReplication = false;
 
-        // Awakened observer resolves the indeterminate transition via strong barrier and sees the released lease
-        False(await observeTask);
+        // Awakened waiter resolves the indeterminate transition via strong barrier and acquires the released lease
+        var newAcquired = await acquireTask.WaitAsync(TimeSpan.FromSeconds(5), TestToken);
+        Equal(owner2, newAcquired.State.OwnerId);
 
         await cluster.StopAsync(TestToken);
     }
