@@ -238,7 +238,7 @@ partial class Epoch
             public Discardable? DetachManaged() => Discardable.Detach(ref Managed);
 
             public nuint DetachUnmanaged()
-                => Unmanaged is not 0U
+                => Volatile.Read(in Unmanaged) is not 0U
                     ? Interlocked.Exchange(ref Unmanaged, 0U)
                     : 0U;
         }

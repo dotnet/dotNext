@@ -167,7 +167,7 @@ public sealed class AsyncMulticastSequence<T> : IAsyncEnumerable<T>
             => Volatile.Read(in stream) is null ? ValueTask.FromResult(false) : Reader.WaitToReadAsync(token);
 
         protected ValueTask CompleteAsync()
-            => stream is not null && Interlocked.Exchange(ref stream, null) is { } detachedStream && Writer.TryComplete()
+            => Interlocked.Exchange(ref stream, null) is { } detachedStream && Writer.TryComplete()
                 ? detachedStream.UnregisterAsync(this)
                 : ValueTask.CompletedTask;
     }
