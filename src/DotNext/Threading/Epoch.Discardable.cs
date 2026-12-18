@@ -65,7 +65,7 @@ partial class Epoch
         internal void Attach(Discardable nextNode) => next = nextNode;
 
         internal static Discardable? Detach(ref Discardable? location)
-            => location is not null ? Interlocked.Exchange(ref location, null) : null;
+            => Volatile.Read(in location) is not null ? Interlocked.Exchange(ref location, null) : null;
 
         internal Discardable GetLast()
         {
