@@ -5,6 +5,33 @@ namespace DotNext.Threading.Leases;
 
 partial class LeaseEngine<TMetadata>
 {
+    private static ValueTask<bool> TryUpdateStateAsync<TStorage, TOperation>(TStorage storage,
+        LeaseState<TMetadata> currentState,
+        LeaseState<TMetadata> newState,
+        bool includesMetadata,
+        out bool completedSynchronously,
+        CancellationToken token)
+        where TStorage : ILeaseStorage
+        where TOperation : struct, ILeaseOperationContext<TOperation>
+    {
+        var task = TryUpdateStateAsync<TStorage, TOperation>(storage, currentState, newState, includesMetadata, token);
+        completedSynchronously = task.IsCompleted;
+        return task;
+    }
+
+    private static ValueTask<LeaseState<TMetadata>?> TryGetStateAsync<TStorage, TOperation>(TStorage storage, bool includesMetadata,
+        CancellationToken token)
+        where TStorage : ILeaseStorage
+        where TOperation : ILeaseOperationContext<TOperation>
+        => storage.TryGetStateAsync(TOperation.Create(includesMetadata), token);
+
+    private static ValueTask<bool> TryUpdateStateAsync<TStorage, TOperation>(TStorage storage, LeaseState<TMetadata> expected,
+        LeaseState<TMetadata> update,
+        bool includesMetadata, CancellationToken token)
+        where TStorage : ILeaseStorage
+        where TOperation : struct, ILeaseOperationContext<TOperation>
+        => storage.TryUpdateStateAsync(expected, update, TOperation.Create(includesMetadata), token);
+
     private interface ITransitionCondition : ILeaseOperation
     {
         bool Invoke(in LeaseState<TMetadata> state, bool isExpired);

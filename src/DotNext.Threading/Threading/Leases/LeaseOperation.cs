@@ -1,5 +1,3 @@
-using System.Runtime.InteropServices;
-
 namespace DotNext.Threading.Leases;
 
 /// <summary>
@@ -37,15 +35,6 @@ public enum LeaseOperationKind
     Release,
 }
 
-[StructLayout(LayoutKind.Auto)]
-internal readonly struct LeaseOperation<TOperation>(bool includesMetadata) : ILeaseOperationContext
-    where TOperation : struct, ILeaseOperation
-{
-    bool ILeaseOperationContext.IncludesMetadata => includesMetadata;
-
-    static LeaseOperationKind ILeaseOperation.Kind => TOperation.Kind;
-}
-
 /// <summary>
 /// Describes the operation on the lease.
 /// </summary>
@@ -62,6 +51,11 @@ public interface ILeaseOperation
     /// It's the requested operation. When the state is updated, it's never <see cref="LeaseOperationKind.Observation"/>.
     /// </remarks>
     static abstract LeaseOperationKind Kind { get; }
+
+    /// <summary>
+    /// Gets a value indicating that the operation can wait on a concurrent transition instead of failing fast.
+    /// </summary>
+    static virtual bool WaitOnConflict => false;
 }
 
 /// <summary>
@@ -81,20 +75,10 @@ public interface ILeaseOperationContext : ILeaseOperation
     bool IncludesMetadata { get; }
 }
 
-[StructLayout(LayoutKind.Auto)]
-internal readonly struct AcquisitionOperationContext(bool includesMetadata) : ILeaseOperationContext
+internal interface ILeaseOperationContext<out TSelf> : ILeaseOperationContext
+    where TSelf : ILeaseOperationContext<TSelf>
 {
-    static LeaseOperationKind ILeaseOperation.Kind => LeaseOperationKind.Acquisition;
-
-    bool ILeaseOperationContext.IncludesMetadata => includesMetadata;
-}
-
-[StructLayout(LayoutKind.Auto)]
-internal readonly struct ReleaseOperationContext(bool includesMetadata) : ILeaseOperationContext
-{
-    static LeaseOperationKind ILeaseOperation.Kind => LeaseOperationKind.Release;
-
-    bool ILeaseOperationContext.IncludesMetadata => includesMetadata;
+    static abstract TSelf Create(bool includesMetadata);
 }
 
 /// <summary>

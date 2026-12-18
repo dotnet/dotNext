@@ -118,7 +118,149 @@ public sealed class RaftLeaseProviderTests : Test
         await ThrowsAsync<NotLeaderException>(provider.ObserveAsync("a", TestToken).AsTask);
     }
 
-    private static async Task<RaftCluster> StartAsync(LeaseStateMachine machine)
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public static async Task ConcurrentAcquireDuringInFlightRelease(bool waitForPendingReplication)
+    {
+        var machine = new LeaseStateMachine();
+        await using var cluster = await StartAsync(machine);
+        using var provider = new TestRaftLeaseProvider(cluster, machine) { WaitForPendingReplication = waitForPendingReplication };
+
+        Guid owner1 = Guid.NewGuid(), owner2 = Guid.NewGuid();
+        machine.Create("a", TimeToLive, metadata: 0);
+        NotNull(await provider.TryAcquireAsync("a", owner1, TestToken));
+
+        var enteredReplication = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        provider.BeforeReplication = () =>
+        {
+            enteredReplication.TrySetResult();
+            return releaseGate.Task;
+        };
+
+        var releaseTask = provider.ReleaseAsync("a", owner1, TestToken).AsTask();
+        await enteredReplication.Task.WaitAsync(TestToken);
+        provider.BeforeReplication = null;
+
+        var observeTask = provider.ObserveAsync("a", TestToken).AsTask();
+        var tryAcquireTask = provider.TryAcquireAsync("a", owner2, TestToken).AsTask();
+        if (waitForPendingReplication)
+        {
+            False(observeTask.IsCompleted);
+            False(tryAcquireTask.IsCompleted);
+        }
+        else
+        {
+            True(await observeTask);
+            Null(await tryAcquireTask);
+            Null(await provider.TryRenewAsync("a", owner1, reacquire: false, TestToken));
+        }
+
+        // AcquireAsync waits for the in-flight release rather than sleeping for the full TimeToLive
+        var acquireTask = provider.AcquireAsync("a", owner2, TestToken).AsTask();
+        False(acquireTask.IsCompleted);
+
+        releaseGate.SetResult();
+        NotNull(await releaseTask);
+
+        if (waitForPendingReplication)
+        {
+            if (await tryAcquireTask.WaitAsync(TimeSpan.FromSeconds(5), TestToken) is { } waitedAcquire)
+                Equal(owner2, waitedAcquire.State.OwnerId);
+
+            _ = await observeTask.WaitAsync(TimeSpan.FromSeconds(5), TestToken);
+        }
+
+        var acquired = await acquireTask.WaitAsync(TimeSpan.FromSeconds(5), TestToken);
+        Equal(owner2, acquired.State.OwnerId);
+
+        await cluster.StopAsync(TestToken);
+    }
+
+    [Fact]
+    public static async Task ConcurrentUnsafeReleaseDuringInFlightReplication()
+    {
+        var machine = new LeaseStateMachine();
+        await using var cluster = await StartAsync(machine);
+        using var provider = new TestRaftLeaseProvider(cluster, machine);
+
+        var owner = Guid.NewGuid();
+        machine.Create("a", TimeToLive, metadata: 0);
+        NotNull(await provider.TryAcquireAsync("a", owner, TestToken));
+
+        var enteredReplication = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        provider.BeforeReplication = () =>
+        {
+            enteredReplication.TrySetResult();
+            return gate.Task;
+        };
+
+        var renewTask = provider.TryRenewAsync("a", owner, reacquire: false, 42,
+            static (arg, _, _) => ValueTask.FromResult(arg), TestToken).AsTask();
+        await enteredReplication.Task.WaitAsync(TestToken);
+        provider.BeforeReplication = null;
+
+        using var cancelCts = CancellationTokenSource.CreateLinkedTokenSource(TestToken);
+        var canceledAcquireTask = provider.AcquireAsync("a", owner, cancelCts.Token).AsTask();
+        var unsafeReleaseTask = provider.UnsafeReleaseAsync("a", TestToken).AsTask();
+
+        False(canceledAcquireTask.IsCompleted);
+        False(unsafeReleaseTask.IsCompleted);
+
+        await cancelCts.CancelAsync();
+        await ThrowsAnyAsync<OperationCanceledException>(() => canceledAcquireTask);
+
+        gate.SetResult();
+        var renewed = NotNull(await renewTask);
+        var releasedVersion = await unsafeReleaseTask;
+        Equal(renewed.State.Version + 1L, releasedVersion);
+
+        await cluster.StopAsync(TestToken);
+    }
+
+    [Fact]
+    public static async Task WaiterResolvesIndeterminateAfterInFlightFailure()
+    {
+        var machine = new LeaseStateMachine();
+        await using var cluster = await StartAsync(machine);
+        using var provider = new TestRaftLeaseProvider(cluster, machine);
+
+        var owner = Guid.NewGuid();
+        machine.Create("a", TimeToLive, metadata: 0);
+        var acquired = NotNull(await provider.TryAcquireAsync("a", owner, TestToken));
+
+        var enteredReplication = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        provider.BeforeReplication = () =>
+        {
+            enteredReplication.TrySetResult();
+            return gate.Task;
+        };
+        provider.FailAfterReplication = true;
+
+        var releaseTask = provider.ReleaseAsync("a", owner, acquired.State.Version, TestToken).AsTask();
+        await enteredReplication.Task.WaitAsync(TestToken);
+        provider.BeforeReplication = null;
+
+        var owner2 = Guid.NewGuid();
+        var acquireTask = provider.AcquireAsync("a", owner2, TestToken).AsTask();
+        False(acquireTask.IsCompleted);
+
+        gate.SetResult();
+        await ThrowsAnyAsync<OperationCanceledException>(() => releaseTask);
+        provider.FailAfterReplication = false;
+
+        // Awakened waiter resolves the indeterminate transition via strong barrier and acquires the released lease
+        var newAcquired = await acquireTask.WaitAsync(TimeSpan.FromSeconds(5), TestToken);
+        Equal(owner2, newAcquired.State.OwnerId);
+
+        await cluster.StopAsync(TestToken);
+    }
+
+    private static async Task<RaftCluster> StartAsync<TStateMachine>(TStateMachine machine)
+        where TStateMachine : NoOpSnapshotManager, IStateMachine
     {
         var cluster = new RaftCluster(new RaftCluster.TcpConfiguration(new IPEndPoint(IPAddress.Loopback, Port)))
         {
@@ -132,7 +274,7 @@ public sealed class RaftLeaseProviderTests : Test
     }
 }
 
-internal sealed class LeaseStateMachine : NoOpSnapshotManager, IStateMachine
+file sealed class LeaseStateMachine : NoOpSnapshotManager, IStateMachine
 {
     private long version;
 
@@ -177,6 +319,8 @@ file sealed class TestRaftLeaseProvider(RaftCluster cluster, LeaseStateMachine m
 {
     internal bool FailAfterReplication;
 
+    internal Func<Task> BeforeReplication;
+
     internal ValueTask<bool> ForgetAsync(string leaseId) => ForgetAsync(leaseId, TestContext.Current.CancellationToken);
 
     protected override ValueTask<LeaseState<int>?> ReadStateAsync<TOperation>(string leaseId, TOperation operation, CancellationToken token)
@@ -187,6 +331,9 @@ file sealed class TestRaftLeaseProvider(RaftCluster cluster, LeaseStateMachine m
     protected override async ValueTask<bool> TryReplicateAsync<TOperation>(string leaseId, LeaseState<int> expected,
         LeaseState<int> update, TOperation operation, long term, CancellationToken token)
     {
+        if (BeforeReplication is { } hook)
+            await hook();
+
         var transition = new Transition(leaseId, expected.Version, update, operation.IncludesMetadata);
         // the entry without the payload is not passed to the state machine
         await cluster.ReplicateAsync(new BinaryLogEntry { Content = new byte[] { 1 }, Term = term, Context = transition }, token);

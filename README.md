@@ -59,7 +59,7 @@ npx skills add dotnet/dotNext
 Alternatively, copy the skill folders from [ai/plugins/dotnext-skills/skills](ai/plugins/dotnext-skills/skills) to the skills directory of your agent, e.g. `.claude/skills/` for Claude Code, or `.agents/skills/` for Codex and GitHub Copilot.
 
 # What's new
-Release Date: 12-17-2026
+Release Date: 12-18-2026
 
 <a href="https://www.nuget.org/packages/dotnext/6.18.0">DotNext 6.18.0</a>
 * Small perf improvements of `NativeMemoryExtensions.Equals` and `NativeMemoryExtensions.Compare` methods

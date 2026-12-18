@@ -1,4 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 
 namespace DotNext.Threading.Leases;
 
@@ -67,11 +69,12 @@ internal sealed partial class LeaseEngine<TMetadata> : IDisposable
         {
             // The metadata is read if it's passed to the updater, or reported to the new owner.
             // It's written only if it's changed by the updater
-            var operation = new LeaseOperation<TCondition>(TCondition.Kind is LeaseOperationKind.Acquisition || updater is not null);
-            if (await storage.TryGetStateAsync(operation, cts.Token).ConfigureAwait(false) is not { } currentState
+            if (await TryGetStateAsync<TStorage, LeaseOperation<TCondition>>(storage,
+                    TCondition.Kind is LeaseOperationKind.Acquisition || updater is not null,
+                    cts.Token).ConfigureAwait(false) is not { } currentState
                 || !condition.Invoke(in currentState, storage.GetRemainingTime(in currentState, provider) <= TimeSpan.Zero))
                 return null;
-            
+
             var metadata = updater is not null
                 ? await updater.Invoke(currentState.Metadata, cts.Token).ConfigureAwait(false)
                 : currentState.Metadata;
@@ -90,14 +93,17 @@ internal sealed partial class LeaseEngine<TMetadata> : IDisposable
                 RenewalStamp = currentState.NewRenewalStamp(),
             };
 
-            if (!await storage.TryUpdateStateAsync(currentState, newState, new LeaseOperation<TCondition>(updater is not null), cts.Token)
-                    .ConfigureAwait(false))
+            if (!await TryUpdateStateAsync<TStorage, LeaseOperation<TCondition>>(storage,
+                    currentState,
+                    newState,
+                    updater is not null,
+                    cts.Token).ConfigureAwait(false))
                 return null;
 
             storage.Observation = newState.ObserveAt(ts);
             var remainingTime = newState.TimeToLive - ts.GetElapsedTime(provider);
             return remainingTime > TimeSpan.Zero
-                ? new LeaseAcquisitionResult<TMetadata>(in newState, remainingTime, provider)
+                ? new(in newState, remainingTime, provider)
                 : null;
         }
         catch (OperationCanceledException e) when (e.CausedBy(cts, LifetimeToken))
@@ -134,7 +140,7 @@ internal sealed partial class LeaseEngine<TMetadata> : IDisposable
             while (true)
             {
                 // The metadata is reported to the new owner
-                var currentState = await storage.TryGetStateAsync(new AcquisitionOperationContext(includesMetadata: true), cts.Token)
+                var currentState = await TryGetStateAsync<TStorage, AcquisitionOperationContext>(storage, includesMetadata: true, cts.Token)
                                        .ConfigureAwait(false)
                                    ?? throw new InvalidOperationException(ExceptionMessages.LeaseNotFound);
 
@@ -156,21 +162,27 @@ internal sealed partial class LeaseEngine<TMetadata> : IDisposable
                         RenewalStamp = currentState.NewRenewalStamp(),
                     };
 
-                    if (!await storage.TryUpdateStateAsync(currentState, newState, new AcquisitionOperationContext(updater is not null),
-                                cts.Token)
-                            .ConfigureAwait(false))
-                        continue;
+                    if (await TryUpdateStateAsync<TStorage, AcquisitionOperationContext>(storage,
+                            currentState,
+                            newState,
+                            updater is not null,
+                            out var completedSynchronously,
+                            cts.Token).ConfigureAwait(false))
+                    {
+                        storage.Observation = newState.ObserveAt(ts);
+                        remainingTime = newState.TimeToLive - ts.GetElapsedTime(provider);
 
-                    storage.Observation = newState.ObserveAt(ts);
-                    remainingTime = newState.TimeToLive - ts.GetElapsedTime(provider);
+                        if (remainingTime > TimeSpan.Zero)
+                            return new(in newState, remainingTime, provider);
+                    }
 
-                    if (remainingTime <= TimeSpan.Zero)
-                        continue;
-
-                    return new LeaseAcquisitionResult<TMetadata>(in newState, remainingTime, provider);
+                    if (completedSynchronously)
+                        await Task.YieldToThreadPool(cts.Token);
                 }
-
-                await Task.Delay(remainingTime, provider, cts.Token).ConfigureAwait(false);
+                else
+                {
+                    await Task.Delay(remainingTime, provider, cts.Token).ConfigureAwait(false);
+                }
             }
         }
         catch (OperationCanceledException e) when (e.CausedBy(cts, LifetimeToken))
@@ -207,16 +219,12 @@ internal sealed partial class LeaseEngine<TMetadata> : IDisposable
         var cts = cancellationTokens.Combine(token, LifetimeToken);
         try
         {
-            // The metadata is read and written only if it's changed by the updater
-            var operation = new ReleaseOperationContext(updater is not null);
-            if (await storage.TryGetStateAsync(operation, cts.Token).ConfigureAwait(false) is not { } currentState)
-                return null;
-
-            // the expired lease can be released, because it's not taken by another owner
-            if (ownerId != Guid.Empty && !currentState.IsOwnedBy(ownerId))
-                return null;
-
-            if (expectedVersion.HasValue && currentState.Version != expectedVersion.GetValueOrDefault())
+            // The metadata is read and written only if it's changed by the updater;
+            // or, the expired lease can be released, because it's not taken by another owner
+            if (await TryGetStateAsync<TStorage, ReleaseOperationContext>(storage, updater is not null, cts.Token)
+                    .ConfigureAwait(false) is not { } currentState
+                || (ownerId != LeaseState<TMetadata>.NoOwner && !currentState.IsOwnedBy(ownerId))
+                || (expectedVersion.HasValue && currentState.Version != expectedVersion.GetValueOrDefault()))
                 return null;
 
             var newState = currentState with
@@ -226,11 +234,11 @@ internal sealed partial class LeaseEngine<TMetadata> : IDisposable
                 Metadata = updater is not null
                     ? await updater.Invoke(currentState.Metadata, cts.Token).ConfigureAwait(false)
                     : currentState.Metadata,
-                OwnerId = Guid.Empty,
+                OwnerId = LeaseState<TMetadata>.NoOwner,
                 RenewalStamp = currentState.NewRenewalStamp(),
             };
 
-            return await storage.TryUpdateStateAsync(currentState, newState, operation, cts.Token)
+            return await TryUpdateStateAsync<TStorage, ReleaseOperationContext>(storage, currentState, newState, updater is not null, cts.Token)
                 .ConfigureAwait(false)
                 ? newState.Version
                 : null;
@@ -265,14 +273,12 @@ internal sealed partial class LeaseEngine<TMetadata> : IDisposable
         var cts = cancellationTokens.Combine(token, LifetimeToken);
         try
         {
-            // The metadata is read and written only if it's changed by the updater
-            var operation = new ReleaseOperationContext(updater is not null);
-            LeaseState<TMetadata> currentState, newState;
-            do
+            LeaseState<TMetadata> newState;
+            for (;;)
             {
-                currentState = await storage.TryGetStateAsync(operation, cts.Token)
-                                   .ConfigureAwait(false)
-                               ?? throw new InvalidOperationException(ExceptionMessages.LeaseNotFound);
+                var currentState = await TryGetStateAsync<TStorage, UnsafeReleaseOperationContext>(storage, updater is not null, cts.Token)
+                                       .ConfigureAwait(false)
+                                   ?? throw new InvalidOperationException(ExceptionMessages.LeaseNotFound);
 
                 newState = currentState with
                 {
@@ -281,10 +287,21 @@ internal sealed partial class LeaseEngine<TMetadata> : IDisposable
                     Metadata = updater is not null
                         ? await updater.Invoke(currentState.Metadata, cts.Token).ConfigureAwait(false)
                         : currentState.Metadata,
-                    OwnerId = Guid.Empty,
+                    OwnerId = LeaseState<TMetadata>.NoOwner,
                     RenewalStamp = currentState.NewRenewalStamp(),
                 };
-            } while (!await storage.TryUpdateStateAsync(currentState, newState, operation, cts.Token).ConfigureAwait(false));
+
+                if (await TryUpdateStateAsync<TStorage, UnsafeReleaseOperationContext>(storage,
+                        currentState,
+                        newState,
+                        updater is not null,
+                        out var completedSynchronously,
+                        cts.Token).ConfigureAwait(false))
+                    break;
+
+                if (completedSynchronously)
+                    await Task.YieldToThreadPool(cts.Token);
+            }
 
             return newState.Version;
         }
@@ -345,6 +362,67 @@ internal sealed partial class LeaseEngine<TMetadata> : IDisposable
             {
                 cts.Dispose();
             }
+        }
+    }
+}
+
+[StructLayout(LayoutKind.Auto)]
+file readonly struct AcquisitionOperationContext(bool includesMetadata) : ILeaseOperationContext<AcquisitionOperationContext>
+{
+    static LeaseOperationKind ILeaseOperation.Kind => LeaseOperationKind.Acquisition;
+
+    static bool ILeaseOperation.WaitOnConflict => true;
+
+    bool ILeaseOperationContext.IncludesMetadata => includesMetadata;
+    
+    static AcquisitionOperationContext ILeaseOperationContext<AcquisitionOperationContext>.Create(bool includesMetadata)
+        => new(includesMetadata);
+}
+
+[StructLayout(LayoutKind.Auto)]
+file readonly struct ReleaseOperationContext(bool includesMetadata) : ILeaseOperationContext<ReleaseOperationContext>
+{
+    static LeaseOperationKind ILeaseOperation.Kind => LeaseOperationKind.Release;
+
+    bool ILeaseOperationContext.IncludesMetadata => includesMetadata;
+    
+    static ReleaseOperationContext ILeaseOperationContext<ReleaseOperationContext>.Create(bool includesMetadata)
+        => new(includesMetadata);
+}
+
+[StructLayout(LayoutKind.Auto)]
+file readonly struct UnsafeReleaseOperationContext(bool includesMetadata) : ILeaseOperationContext<UnsafeReleaseOperationContext>
+{
+    static LeaseOperationKind ILeaseOperation.Kind => LeaseOperationKind.Release;
+
+    static bool ILeaseOperation.WaitOnConflict => true;
+
+    bool ILeaseOperationContext.IncludesMetadata => includesMetadata;
+
+    static UnsafeReleaseOperationContext ILeaseOperationContext<UnsafeReleaseOperationContext>.Create(bool includesMetadata)
+        => new(includesMetadata);
+}
+
+[StructLayout(LayoutKind.Auto)]
+file readonly struct LeaseOperation<TOperation>(bool includesMetadata) : ILeaseOperationContext<LeaseOperation<TOperation>>
+    where TOperation : struct, ILeaseOperation
+{
+    bool ILeaseOperationContext.IncludesMetadata => includesMetadata;
+
+    static LeaseOperationKind ILeaseOperation.Kind => TOperation.Kind;
+    
+    static LeaseOperation<TOperation> ILeaseOperationContext<LeaseOperation<TOperation>>.Create(bool includesMetadata)
+        => new(includesMetadata);
+}
+
+file static class TaskExtensions
+{
+    extension(Task)
+    {
+        public static ConfiguredTaskAwaitable YieldToThreadPool(CancellationToken token)
+        {
+            token.ThrowIfCancellationRequested();
+            return Task.YieldToThreadPool();
         }
     }
 }

@@ -5,15 +5,6 @@ namespace DotNext.Net.Cluster.Consensus.Raft.Leases;
 internal sealed class RenewalStampDictionary<TKey>(IEqualityComparer<TKey>? comparer) : ConcurrentDictionary<TKey, RenewalStamp>(comparer)
     where TKey : notnull
 {
-    public bool TryGetRenewalStamp(TKey leaseId, long version, long term, out Guid stamp)
-    {
-        if (TryGetValue(leaseId, out var entry))
-            return entry.TryGetStamp(version, term, out stamp);
-
-        stamp = Guid.Empty;
-        return false;
-    }
-
     // Returns null if the outcome of the last transition is unknown, and the strong barrier has not been applied after
     // the transition has failed. The caller must apply the strong barrier, observe the state again, and pass the returned
     // entry as resolved. Only that entry can be replaced, because the newer one can be created by another transition
@@ -48,6 +39,12 @@ internal sealed class RenewalStampDictionary<TKey>(IEqualityComparer<TKey>? comp
             }
         }
     }
+
+    public void MarkAsIndeterminate(TKey leaseId, RenewalStamp stamp)
+        => TryUpdate(leaseId, stamp with { State = RenewalStamp.Status.Indeterminate }, stamp);
+
+    public bool TryUpdateStamp(TKey leaseId, Guid newStamp, RenewalStamp stamp)
+        => TryUpdate(leaseId, stamp with { Stamp = newStamp }, stamp);
 
     public bool TryRemoveExact(TKey leaseId, RenewalStamp stamp)
         => TryRemove(new(leaseId, stamp));
