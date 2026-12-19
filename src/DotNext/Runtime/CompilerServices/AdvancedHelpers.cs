@@ -88,21 +88,22 @@ public static partial class AdvancedHelpers
 
     internal static int CompareUnaligned(ref readonly byte first, ref readonly byte second, nuint length)
     {
-        return length <= (uint)Array.MaxLength
+        return length <= int.MaxValue
             ? SmallMemoryBlock(in first, in second, (int)length)
             : LargeMemoryBlock(in first, in second, length);
 
         static int LargeMemoryBlock(ref readonly byte first, ref readonly byte second, nuint length)
         {
-            var comparison = 0;
-            for (int count;
-                 length > 0 && comparison is 0;
-                 length -= (uint)count,
+            int comparison;
+            for (int count;;
                  first = ref Unsafe.Add(ref Unsafe.AsRef(in first), count),
                  second = ref Unsafe.Add(ref Unsafe.AsRef(in second), count))
             {
                 count = int.CreateSaturating(length);
                 comparison = SmallMemoryBlock(in first, in second, count);
+
+                if (comparison is not 0 || (length -= (uint)count) is 0)
+                    break;
             }
 
             return comparison;
@@ -116,21 +117,20 @@ public static partial class AdvancedHelpers
 
     internal static bool EqualsUnaligned(ref readonly byte first, ref readonly byte second, nuint length)
     {
-        return length <= (uint)Array.MaxLength
+        return length <= int.MaxValue
             ? SmallMemoryBlock(in first, in second, (int)length)
             : LargeMemoryBlock(in first, in second, length);
 
         static bool LargeMemoryBlock(ref readonly byte first, ref readonly byte second, nuint length)
         {
-            for (int count;
-                 length > 0;
-                 length -= (uint)count,
+            for (int count;;
                  first = ref Unsafe.Add(ref Unsafe.AsRef(in first), count),
                  second = ref Unsafe.Add(ref Unsafe.AsRef(in second), count))
             {
                 count = int.CreateSaturating(length);
-                if (!SmallMemoryBlock(in first, in second, count))
-                    return false;
+
+                if (!SmallMemoryBlock(in first, in second, count) || (length -= (uint)count) is 0)
+                    break;
             }
 
             return true;
@@ -155,14 +155,15 @@ public static partial class AdvancedHelpers
 
         static void LargeMemoryBlock(ref readonly byte source, ref byte destination, nuint length)
         {
-            for (uint count;
-                 length > 0;
-                 length -= count,
+            for (uint count;;
                  source = ref Unsafe.Add(ref Unsafe.AsRef(in source), count),
                  destination = ref Unsafe.Add(ref destination, count))
             {
                 count = uint.CreateSaturating(length);
                 Unsafe.CopyBlockUnaligned(ref destination, in source, count);
+
+                if ((length -= count) is 0)
+                    break;
             }
         }
     }
