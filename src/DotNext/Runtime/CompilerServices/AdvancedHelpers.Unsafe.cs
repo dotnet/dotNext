@@ -54,7 +54,8 @@ partial class AdvancedHelpers
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static int AlignOf<T>()
             where T : allows ref struct
-            => Unsafe.SizeOf<AlignmentHelperType<T>>() - Unsafe.SizeOf<T>();
+            // Subtract the padded field size so only the leading byte and its padding remain.
+            => Unsafe.SizeOf<AlignmentHelperType<T>>() - Unsafe.SizeOf<PaddedField<T>>();
 
         /// <summary>
         /// Determines whether the two types are binary compatible, i.e. both types have the same
@@ -129,4 +130,12 @@ file readonly ref struct AlignmentHelperType<T>
 {
     private readonly byte field1;
     private readonly T field2;
+}
+
+[StructLayout(LayoutKind.Sequential)]
+[ExcludeFromCodeCoverage]
+file readonly ref struct PaddedField<T>
+    where T : allows ref struct
+{
+    private readonly T field;
 }
