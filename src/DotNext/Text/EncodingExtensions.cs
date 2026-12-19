@@ -10,7 +10,7 @@ using Buffers;
 public static class EncodingExtensions
 {
     private static UTF8Encoding? Utf8WithoutPreamble;
-    private static Encoding? Utf16NoBom, Utf16BigEndianNoBom, Utf32NoBom;
+    private static EncodingWithoutPreamble? Utf16NoBom, Utf16BigEndianNoBom, Utf32NoBom;
 
     /// <param name="encoding">The source encoding.</param>
     extension(Encoding encoding)
@@ -34,8 +34,8 @@ public static class EncodingExtensions
                        ?? WithoutPreamble(encoding, Encoding.UTF32, ref Utf32NoBom)
                        ?? new EncodingWithoutPreamble(encoding);
 
-                static Encoding? WithoutPreamble(Encoding actual, Encoding expected, ref Encoding? cache)
-                    => ReferenceEquals(actual, expected) ? cache ??= new EncodingWithoutPreamble(expected) : null;
+                static Encoding? WithoutPreamble(Encoding actual, Encoding expected, ref EncodingWithoutPreamble? cache)
+                    => ReferenceEquals(actual, expected) ? cache ??= new(expected) : null;
             }
         }
 
