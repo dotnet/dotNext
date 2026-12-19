@@ -87,6 +87,7 @@
 - [P2P Gossip](https://dotnet.github.io/dotNext/features/cluster/gossip.html)
 - [Raft](https://dotnet.github.io/dotNext/features/cluster/raft.html)
 - [Persistent Log](https://dotnet.github.io/dotNext/features/cluster/wal.html)
+- [Distributed Leases](https://dotnet.github.io/dotNext/features/cluster/leases.html)
 - [Multiplexing](https://dotnet.github.io/dotNext/features/cluster/multiplex.html)
 
 ## Application Maintenance Interface

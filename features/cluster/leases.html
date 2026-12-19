@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<!--[if IE]><![endif]-->
+<html>
+
+  <head>
+    <meta charset="utf-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge,chrome=1">
+    <title>Distributed Leases | .NEXT </title>
+    <meta name="viewport" content="width=device-width">
+    <meta name="title" content="Distributed Leases | .NEXT ">
+    <meta name="generator" content="docfx ">
+  
+    <link rel="shortcut icon" href="../../fav.ico">
+    <link rel="stylesheet" href="../../styles/docfx.vendor.css">
+    <link rel="stylesheet" href="../../styles/docfx.css">
+    <link rel="stylesheet" href="../../styles/main.css">
+    <meta property="docfx:navrel" content="../../toc.html">
+    <meta property="docfx:tocrel" content="../toc.html">
+  
+  
+  
+  </head>  <body data-spy="scroll" data-target="#affix" data-offset="120">
+    <div id="wrapper">
+      <header>
+
+        <nav id="autocollapse" class="navbar navbar-inverse ng-scope" role="navigation">
+          <div class="container">
+            <div class="navbar-header">
+              <button type="button" class="navbar-toggle" data-toggle="collapse" data-target="#navbar">
+                <span class="sr-only">Toggle navigation</span>
+                <span class="icon-bar"></span>
+                <span class="icon-bar"></span>
+                <span class="icon-bar"></span>
+              </button>
+
+              <a class="navbar-brand" href="../../index.html">
+                <img id="logo" class="svg" src="../../doc_logo.png" alt="">
+              </a>
+            </div>
+            <div class="collapse navbar-collapse" id="navbar">
+              <form class="navbar-form navbar-right" role="search" id="search">
+                <div class="form-group">
+                  <input type="text" class="form-control" id="search-query" placeholder="Search" autocomplete="off">
+                </div>
+              </form>
+            </div>
+          </div>
+        </nav>
+
+        <div class="subnav navbar navbar-default">
+          <div class="container hide-when-search" id="breadcrumb">
+            <ul class="breadcrumb">
+              <li></li>
+            </ul>
+          </div>
+        </div>
+      </header>
+      <div role="main" class="container body-content hide-when-search">
+
+        <div class="sidenav hide-when-search">
+          <a class="btn toc-toggle collapse" data-toggle="collapse" href="#sidetoggle" aria-expanded="false" aria-controls="sidetoggle">Show / Hide Table of Contents</a>
+          <div class="sidetoggle collapse" id="sidetoggle">
+            <div id="sidetoc"></div>
+          </div>
+        </div>
+        <div class="article row grid-right">
+          <div class="col-md-10">
+            <article class="content wrap" id="_content" data-uid="">
+<h1 id="distributed-leases">Distributed Leases</h1>
+
+<p><a class="xref" href="../../api/DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider-2.html">RaftLeaseProvider&lt;TKey, TMetadata&gt;</a> provides distributed lease management backed by a Raft-replicated state machine. It builds on <a class="xref" href="../../api/DotNext.Threading.Leases.LeaseProvider-2.html">LeaseProvider&lt;TKey, TMetadata&gt;</a> from the <code>DotNext.Threading.Leases</code> namespace and integrates with <a class="xref" href="../../api/DotNext.Net.Cluster.Consensus.Raft.IRaftCluster.html">IRaftCluster</a> so that lease ownership, metadata, and fencing tokens are strongly consistent across the cluster without writing lease renewals to the Write-Ahead Log (WAL).</p>
+<h1 id="benefits">Benefits</h1>
+<p>In a naive Raft-backed lease service, every lease transition—including periodic heartbeats from active owners—is appended to the WAL, replicated to a quorum, committed, and applied to the state machine. Because active clients typically renew leases at half of their <code>TimeToLive</code>, renewals quickly become the dominant source of write traffic, increasing disk I/O, log growth, replication bandwidth, and snapshot compaction pressure.</p>
+<p><code>RaftLeaseProvider&lt;TKey, TMetadata&gt;</code> avoids this overhead by separating durable state changes from ephemeral renewals:</p>
+<ul>
+<li><strong>Zero WAL writes on normal renewals</strong>: When the current owner renews a lease without modifying its metadata (<code>TryRenewAsync</code>, <code>TryAcquireAsync</code>, or <code>AcquireAsync</code> without a metadata updater), <code>RaftLeaseProvider</code> updates only an in-memory <a class="xref" href="../../api/DotNext.Threading.Leases.LeaseState-1.html#DotNext_Threading_Leases_LeaseState_1_RenewalStamp">RenewalStamp</a> on the leader. No log entry is appended to the <a href="wal.html">Write-Ahead Log</a> or replicated to followers.</li>
+<li><strong>Stable fencing token (<code>Version</code>)</strong>: <code>LeaseState&lt;TMetadata&gt;.Version</code> increments only on durable transitions (acquisition, release, and renewals that update metadata). Normal renewals preserve the same <code>Version</code>, so downstream resources continue accepting the owner's existing fencing token.</li>
+<li><strong>Quorum-backed safety without log entries</strong>: An in-memory renewal is confirmed to the owner only after a Raft heartbeat round verifies that the local node is still the leader in the same term, preventing a deposed leader from extending a lease after a split-brain or leadership change.</li>
+<li><strong>No synchronized wall clocks required</strong>: Inherited from <a class="xref" href="../../api/DotNext.Threading.Leases.LeaseProvider-2.html">LeaseProvider&lt;TKey, TMetadata&gt;</a>, expiration is measured locally using a monotonic <code>TimeProvider</code> from the moment the provider first observes a lease's <code>(Version, RenewalStamp)</code> pair. Cluster nodes do not need synchronized wall clocks.</li>
+<li><strong>Bounded failover takeover</strong>: Because renewal stamps are scoped to the leader's term in memory, a newly elected leader conservatively waits for a full <code>TimeToLive</code> before allowing another owner to take over a lease that was not explicitly released, while explicit releases take effect immediately across failover.</li>
+</ul>
+<div class="NOTE">
+<h5>Note</h5>
+<p>Renewals that pass a metadata updater (<code>TryRenewAsync</code> with an <code>updater</code> delegate) are durable state changes. They increment <code>LeaseState&lt;TMetadata&gt;.Version</code>, issue a new fencing token, and replicate a log entry through the WAL.</p>
+</div>
+<h1 id="how-it-works">How It Works</h1>
+<h2 id="leader-only-execution">Leader-Only Execution</h2>
+<p>All lease observations and transitions are served exclusively by the Raft leader. Calling any lease method (<code>TryAcquireAsync</code>, <code>AcquireAsync</code>, <code>TryRenewAsync</code>, <code>ReleaseAsync</code>, <code>UnsafeTryReleaseAsync</code>, <code>UnsafeReleaseAsync</code>, or <code>ObserveAsync</code>) on a follower or candidate fails with <a class="xref" href="../../api/DotNext.Net.Cluster.Consensus.Raft.NotLeaderException.html">NotLeaderException</a>.</p>
+<p>When the leader observes a lease for the first time in a leadership term, it applies a read barrier (<code>IRaftCluster.ApplyReadBarrierAsync</code> with <code>ReadBarrierType.Weak</code>) to guarantee that all entries committed by previous leaders have been applied to the local state machine before reading the lease state.</p>
+<h2 id="durable-transitions-vs-in-memory-renewals">Durable Transitions vs. In-Memory Renewals</h2>
+<p><code>RaftLeaseProvider&lt;TKey, TMetadata&gt;</code> tracks an in-memory renewal stamp per lease key, bound to the current leadership <code>Term</code>:</p>
+<table>
+<thead>
+<tr>
+<th>Operation</th>
+<th>Touches WAL?</th>
+<th>Increments <code>Version</code>?</th>
+<th>Confirmation Mechanism</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Acquisition (<code>AcquireAsync</code> / <code>TryAcquireAsync</code> by new owner)</td>
+<td>Yes</td>
+<td>Yes</td>
+<td>Replicated log entry (<code>TryReplicateAsync</code>)</td>
+</tr>
+<tr>
+<td>Renewal without metadata update</td>
+<td><strong>No</strong></td>
+<td><strong>No</strong></td>
+<td>Leader heartbeat round (<code>EnsureLeadershipAsync</code> / <code>ForceReplicationAsync</code>)</td>
+</tr>
+<tr>
+<td>Renewal with metadata update</td>
+<td>Yes</td>
+<td>Yes</td>
+<td>Replicated log entry (<code>TryReplicateAsync</code>)</td>
+</tr>
+<tr>
+<td>Release (<code>ReleaseAsync</code> / <code>UnsafeReleaseAsync</code> / <code>UnsafeTryReleaseAsync</code>)</td>
+<td>Yes</td>
+<td>Yes</td>
+<td>Replicated log entry (<code>TryReplicateAsync</code>)</td>
+</tr>
+</tbody>
+</table>
+<p>When <code>ReadStateAsync</code> returns the stored <a class="xref" href="../../api/DotNext.Threading.Leases.LeaseState-1.html">LeaseState&lt;TMetadata&gt;</a>, any <code>RenewalStamp</code> value stored in the state machine is ignored. <code>RaftLeaseProvider</code> supplies the active in-memory stamp for the current term automatically.</p>
+<h2 id="heartbeat-confirmation-and-forcerenewalconfirmation">Heartbeat Confirmation and <code>ForceRenewalConfirmation</code></h2>
+<p>In-memory renewals remain safe across leader elections because of how confirmation interacts with <a class="xref" href="../../api/DotNext.Net.Cluster.Consensus.Raft.LeadershipTicket.html">LeadershipTicket</a> and lease expiration:</p>
+<ol>
+<li>Before updating the in-memory stamp, the leader captures the current <code>cluster.LeadershipTicket</code>.</li>
+<li>It updates the stamp in memory so local observers immediately reset their expiration tracking for the lease.</li>
+<li>Before reporting success to the owner, it waits for a Raft heartbeat round that starts <em>after</em> the ticket was captured.</li>
+</ol>
+<p>When the heartbeat round succeeds, no other node could have been elected leader in a newer term before the renewal was recorded. Any subsequent leader will observe the lease in its new term and wait for the full <code>TimeToLive</code> <em>after</em> the owner began counting its renewed <code>TimeToLive</code>. A deposed leader that is not yet aware of the new leader cannot complete the heartbeat round and therefore cannot confirm the renewal.</p>
+<p>You can trade latency for network efficiency using the <code>ForceRenewalConfirmation</code> init property:</p>
+<ul>
+<li><strong><code>false</code> (default)</strong>: Awaits <code>IRaftCluster.EnsureLeadershipAsync(ticket, token)</code>. The renewal waits for the next scheduled heartbeat round. Concurrent renewals share the same heartbeat round and generate zero extra network traffic, though renewal latency can reach one heartbeat period plus one round-trip.</li>
+<li><strong><code>true</code></strong>: Calls <code>IRaftCluster.ForceReplicationAsync(ticket, token)</code> to trigger a heartbeat round immediately (unless one is already requested), minimizing renewal latency at the cost of potential extra network rounds.</li>
+</ul>
+<h2 id="leader-failover-and-observeasync">Leader Failover and <code>ObserveAsync</code></h2>
+<p>Because in-memory renewal stamps are valid only within the leadership term in which they were created, a newly elected leader cannot observe renewals granted by the previous leader. When a node becomes the leader, its first observation of an active lease assigns a new <code>RenewalStamp</code> and starts measuring <code>TimeToLive</code> from that moment.</p>
+<p>If a client crashes without releasing its lease right around a leadership change, the new leader waits for the full <code>TimeToLive</code> from its first observation before allowing another owner to acquire the lease. To start expiration tracking as early as possible after a node becomes the leader, call <code>ObserveAsync</code> for each active lease immediately upon leadership election:</p>
+<pre><code class="lang-csharp">foreach (var leaseId in activeLeaseIds)
+{
+    try
+    {
+        await leaseProvider.ObserveAsync(leaseId, cluster.LeadershipToken);
+    }
+    catch (NotLeaderException)
+    {
+        break;
+    }
+}
+</code></pre>
+<h2 id="concurrent-transitions-and-failure-handling">Concurrent Transitions and Failure Handling</h2>
+<h3 id="waiting-for-in-flight-replication-waitforpendingreplication">Waiting for In-Flight Replication (<code>WaitForPendingReplication</code>)</h3>
+<p>While a durable transition (acquisition, release, or metadata-updating renewal) is replicating through the Raft log, <code>RaftLeaseProvider</code> marks the lease's in-memory entry as replicating. Concurrent renewals cannot update the old version in memory while the transition is in flight.</p>
+<ul>
+<li><strong>Blocking operations</strong> (<code>AcquireAsync</code>, <code>UnsafeReleaseAsync</code>) always wait for the in-flight transition to finish before re-evaluating the lease state.</li>
+<li><strong>Non-blocking operations</strong> (<code>TryAcquireAsync</code>, <code>TryRenewAsync</code>, <code>ReleaseAsync</code>, <code>UnsafeTryReleaseAsync</code>, <code>ObserveAsync</code>) depend on <code>WaitForPendingReplication</code>:
+<ul>
+<li>When <strong><code>false</code> (default)</strong>, they fail fast or return the current state immediately without resetting expiration tracking.</li>
+<li>When <strong><code>true</code></strong>, they await completion of the in-flight transition on the same lease and then re-evaluate the state.</li>
+</ul>
+</li>
+</ul>
+<h3 id="unknown-replication-outcomes">Unknown Replication Outcomes</h3>
+<p>If <code>TryReplicateAsync</code> throws an exception (for example, due to cancellation or timeout), the log entry might already be in the Raft log and get committed later. <code>RaftLeaseProvider</code> marks the lease's stamp as indeterminate so the old version cannot be renewed in memory. On the next observation, <code>RaftLeaseProvider</code> applies a strong read barrier (<code>ReadBarrierType.Strong</code>) to wait for all appended log entries to be applied before resolving the state and issuing a fresh stamp.</p>
+<h3 id="explicit-lease-deletion-forgetasync">Explicit Lease Deletion (<code>ForgetAsync</code>)</h3>
+<p>If your state machine allows deleting leases completely, call the protected <code>ForgetAsync(leaseId, token)</code> method after the deletion has been applied to drop both the in-memory renewal stamp and expiration tracking immediately. Otherwise, the tracking entry is cleaned up automatically on the next observation of the deleted lease. <code>ForgetAsync</code> is safe to invoke on followers as well: it removes any local renewal stamp and ignores <code>NotLeaderException</code> when clearing expiration tracking.</p>
+<h1 id="implementing-a-raft-lease-provider">Implementing a Raft Lease Provider</h1>
+<p>To implement a lease provider, derive from <a class="xref" href="../../api/DotNext.Net.Cluster.Consensus.Raft.Leases.RaftLeaseProvider-2.html">RaftLeaseProvider&lt;TKey, TMetadata&gt;</a> and implement two abstract methods:</p>
+<ul>
+<li><strong><code>ReadStateAsync&lt;TOperation&gt;</code></strong>: Reads the lease state from the local copy of the state machine.
+<ul>
+<li>Return <code>null</code> if leases must be created explicitly and the lease does not exist, or return a released <code>LeaseState&lt;TMetadata&gt;</code> with a monotonically increasing initial <code>Version</code> if leases are created implicitly on first acquisition.</li>
+<li>If <code>operation.IncludesMetadata</code> is <code>false</code>, you may omit reading metadata and return <code>default</code>.</li>
+<li>If leases can be deleted and re-created, obtain initial versions from a globally monotonic sequence so a re-created lease never reuses an older version.</li>
+<li>Never decrease <code>TimeToLive</code> while a lease is held (decreasing is safe only while the lease is released; increasing is always safe).</li>
+</ul>
+</li>
+<li><strong><code>TryReplicateAsync&lt;TOperation&gt;</code></strong>: Replicates a log entry carrying the transition and <code>term</code>, and waits for it to be applied to the local state machine.
+<ul>
+<li>Use <code>term</code> as the log entry's <code>Term</code> so replication fails with <code>NotLeaderException</code> if leadership changed since observation.</li>
+<li>In your state machine's <code>ApplyAsync</code>, apply <code>update</code> with <strong>compare-and-set semantics</strong>: update the stored state only if its current <code>Version</code> equals <code>expected.Version</code>.</li>
+<li>If <code>operation.IncludesMetadata</code> is <code>false</code>, preserve the existing <code>Metadata</code> stored in the state machine instead of writing <code>update.Metadata</code>.</li>
+<li>Return <code>true</code> if the transition was applied, or <code>false</code> if the compare-and-set version check failed.</li>
+</ul>
+</li>
+</ul>
+<p>The following example shows a complete setup using <a class="xref" href="../../api/DotNext.Net.Cluster.Consensus.Raft.StateMachine.SimpleStateMachine.html">SimpleStateMachine</a> and <a class="xref" href="../../api/DotNext.Net.Cluster.Consensus.Raft.JsonLogEntry-1.html">JsonLogEntry&lt;T&gt;</a>:</p>
+<pre><code class="lang-csharp">using System.Collections.Concurrent;
+using System.Runtime.CompilerServices;
+using System.Text.Json.Serialization;
+using System.Text.Json.Serialization.Metadata;
+using DotNext.Net.Cluster.Consensus.Raft;
+using DotNext.Net.Cluster.Consensus.Raft.Leases;
+using DotNext.Net.Cluster.Consensus.Raft.StateMachine;
+using DotNext.Text.Json;
+using DotNext.Threading.Leases;
+
+// 1. Define a JSON-serializable transition command for durable lease updates.
+public sealed class LeaseTransitionCommand : IJsonSerializable&lt;LeaseTransitionCommand&gt;
+{
+    public required string LeaseId { get; init; }
+    public required long ExpectedVersion { get; init; }
+    public required long NewVersion { get; init; }
+    public required Guid OwnerId { get; init; }
+    public required DateTimeOffset CreatedAt { get; init; }
+    public required TimeSpan TimeToLive { get; init; }
+    public required int Metadata { get; init; }
+    public required bool IncludesMetadata { get; init; }
+
+    static JsonTypeInfo&lt;LeaseTransitionCommand&gt; IJsonSerializable&lt;LeaseTransitionCommand&gt;.TypeInfo
+        =&gt; LeaseJsonContext.Default.LeaseTransitionCommand;
+}
+
+[JsonSourceGenerationOptions(GenerationMode = JsonSourceGenerationMode.Metadata)]
+[JsonSerializable(typeof(LeaseTransitionCommand))]
+public partial class LeaseJsonContext : JsonSerializerContext
+{
+}
+
+// 2. Store leases in the Raft state machine with compare-and-set application.
+public sealed class LeaseStateMachine(DirectoryInfo location) : SimpleStateMachine(location)
+{
+    private long nextVersion;
+    public ConcurrentDictionary&lt;string, LeaseState&lt;int&gt;&gt; Leases { get; } = new();
+
+    public void CreateLease(string leaseId, TimeSpan timeToLive, int metadata = 0)
+    {
+        Leases.TryAdd(leaseId, new()
+        {
+            Version = Interlocked.Increment(ref nextVersion),
+            CreatedAt = default,
+            OwnerId = Guid.Empty,
+            TimeToLive = timeToLive,
+            Metadata = metadata,
+        });
+    }
+
+    protected override async ValueTask&lt;bool&gt; ApplyAsync(LogEntry entry, CancellationToken token)
+    {
+        var command = await JsonSerializable&lt;LeaseTransitionCommand&gt;.TransformAsync(entry, token);
+        var applied = false;
+
+        if (Leases.TryGetValue(command.LeaseId, out var current)
+            &amp;&amp; current.Version == command.ExpectedVersion)
+        {
+            Leases[command.LeaseId] = new()
+            {
+                Version = command.NewVersion,
+                CreatedAt = command.CreatedAt,
+                OwnerId = command.OwnerId,
+                TimeToLive = command.TimeToLive,
+                Metadata = command.IncludesMetadata ? command.Metadata : current.Metadata,
+            };
+            applied = true;
+        }
+
+        if (entry.Context is StrongBox&lt;bool&gt; outcome)
+            outcome.Value = applied;
+
+        return false; // snapshot policy omitted for brevity
+    }
+
+    protected override ValueTask PersistAsync(DotNext.IO.IAsyncBinaryWriter writer, CancellationToken token)
+        =&gt; ValueTask.CompletedTask;
+
+    protected override ValueTask RestoreAsync(FileInfo snapshotFile, CancellationToken token)
+        =&gt; ValueTask.CompletedTask;
+}
+
+// 3. Implement RaftLeaseProvider on top of the cluster and state machine.
+public sealed class ClusterLeaseProvider(IRaftCluster cluster, LeaseStateMachine stateMachine)
+    : RaftLeaseProvider&lt;string, int&gt;(cluster)
+{
+    protected override ValueTask&lt;LeaseState&lt;int&gt;?&gt; ReadStateAsync&lt;TOperation&gt;(
+        string leaseId,
+        TOperation operation,
+        CancellationToken token)
+    {
+        if (!stateMachine.Leases.TryGetValue(leaseId, out var state))
+            return ValueTask.FromResult&lt;LeaseState&lt;int&gt;?&gt;(null);
+
+        return ValueTask.FromResult&lt;LeaseState&lt;int&gt;?&gt;(
+            operation.IncludesMetadata ? state : state with { Metadata = default });
+    }
+
+    protected override async ValueTask&lt;bool&gt; TryReplicateAsync&lt;TOperation&gt;(
+        string leaseId,
+        LeaseState&lt;int&gt; expected,
+        LeaseState&lt;int&gt; update,
+        TOperation operation,
+        long term,
+        CancellationToken token)
+    {
+        var outcome = new StrongBox&lt;bool&gt;();
+        var entry = new JsonLogEntry&lt;LeaseTransitionCommand&gt;
+        {
+            Term = term,
+            Context = outcome,
+            Content = new()
+            {
+                LeaseId = leaseId,
+                ExpectedVersion = expected.Version,
+                NewVersion = update.Version,
+                OwnerId = update.OwnerId,
+                CreatedAt = update.CreatedAt,
+                TimeToLive = update.TimeToLive,
+                Metadata = update.Metadata,
+                IncludesMetadata = operation.IncludesMetadata,
+            },
+        };
+
+        await cluster.ReplicateAsync(entry, token);
+        return outcome.Value;
+    }
+}
+</code></pre>
+<div class="TIP">
+<h5>Tip</h5>
+<p>Notice how <code>LeaseStateMachine.ApplyAsync</code> uses <code>entry.Context</code> (<code>StrongBox&lt;bool&gt;</code>) only on the leader that initiated the call so <code>TryReplicateAsync</code> receives the compare-and-set outcome, while followers and WAL recovery deserialize the <code>LeaseTransitionCommand</code> payload from the log entry directly.</p>
+</div>
+<h1 id="usage">Usage</h1>
+<p>Each lease consumer identifies itself with a unique non-empty <code>Guid</code> (<code>ownerId</code>). Acquisition and renewal by the owner do not require passing the current <code>Version</code>, so lost responses can be retried safely. When releasing a lease, prefer the <code>ReleaseAsync</code> overload that accepts <code>expectedVersion</code> so a delayed or retried release cannot accidentally revoke a newer lease acquired later by the same owner.</p>
+<pre><code class="lang-csharp">var ownerId = Guid.NewGuid();
+
+// Acquire the lease (appends a log entry to the WAL)
+if (await leaseProvider.TryAcquireAsync(&quot;worker-lock&quot;, ownerId, token) is { } lease)
+{
+    var fencingToken = lease.State.Version;
+
+    // Renew without changing metadata: confirmed by heartbeat, does NOT touch the WAL
+    if (await leaseProvider.TryRenewAsync(&quot;worker-lock&quot;, ownerId, reacquire: false, token) is { } renewed)
+    {
+        // fencingToken remains equal to renewed.State.Version
+    }
+
+    // Release the specific ownership epoch (appends a log entry to the WAL)
+    await leaseProvider.ReleaseAsync(&quot;worker-lock&quot;, ownerId, fencingToken, token);
+}
+</code></pre>
+<p>On the client side, you can pair <code>RaftLeaseProvider&lt;TKey, TMetadata&gt;</code> (exposed over RPC, HTTP, or gRPC) with <a class="xref" href="../../api/DotNext.Threading.Leases.LeaseConsumer.html">LeaseConsumer</a> to automate background renewals and bind long-running work to a <code>CancellationToken</code> that cancels automatically if the lease expires.</p>
+
+</article>
+          </div>
+
+          <div class="hidden-sm col-md-2" role="complementary">
+            <div class="sideaffix">
+              <div class="contribution">
+                <ul class="nav">
+                  <li>
+                    <a href="https://github.com/dotnet/dotNext/blob/gh-pages/docs/features/cluster/leases.md/#L1" class="contribution-link">Edit this page</a>
+                  </li>
+                </ul>
+              </div>
+              <div class="toggle-mode">
+                <div class="icon">
+                  <i aria-hidden="true">☀</i>
+                </div>
+                <label class="switch">
+                  <input type="checkbox" id="switch-style">
+                  <span class="slider round"></span>
+                </label>
+                <div class="icon">
+                  <i aria-hidden="true">☾</i>
+                </div>
+              </div>
+
+              <nav class="bs-docs-sidebar hidden-print hidden-xs hidden-sm affix" id="affix">
+              <h5>In this article</h5>
+              <div></div>
+              <!-- <p><a class="back-to-top" href="#top">Back to top</a><p> -->
+              </nav>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <footer>
+        <div class="grad-bottom"></div>
+        <div class="footer">
+          <div class="container">
+            <span class="pull-right">
+              <a href="#top">Back to top</a>
+            </span>
+            <div class="pull-left">
+        Supported by the <a href="https://dotnetfoundation.org">.NET Foundation</a>
+        
+            </div>
+            <div class="toggle-mode pull-right visible-sm visible-xs">
+              <div class="icon">
+                <i aria-hidden="true">☀</i>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="switch-style-m">
+                <span class="slider round"></span>
+              </label>
+              <div class="icon">
+                <i aria-hidden="true">☾</i>
+              </div>
+            </div>
+          </div>
+        </div>
+        <script type="text/javascript" src="../../styles/toggle-theme.js"></script>
+      </footer>    </div>
+
+    <script type="text/javascript" src="../../styles/docfx.vendor.min.js"></script>
+    <script type="text/javascript" src="../../styles/docfx.js"></script>
+    <script type="text/javascript" src="../../styles/main.js"></script>
+  </body>
+</html>
