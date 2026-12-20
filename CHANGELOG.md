@@ -1,6 +1,32 @@
 Release Notes
 ====
 
+# 12-20-2026
+<a href="https://www.nuget.org/packages/dotnext/6.18.1">DotNext 6.18.1</a>
+* Fixed correctness of `AlignOf` method applied for a struct with explicit layout: [325](https://github.com/dotnet/dotNext/pull/325)
+* Improved cache perf of `Encoding.WithoutPreamble` extension property
+
+<a href="https://www.nuget.org/packages/dotnext.metaprogramming/6.18.1">DotNext.Metaprogramming 6.18.1</a>
+* Updated dependencies
+
+<a href="https://www.nuget.org/packages/dotnext.unsafe/6.18.1">DotNext.Unsafe 6.18.1</a>
+* Updated dependencies
+
+<a href="https://www.nuget.org/packages/dotnext.threading/6.18.1">DotNext.Threading 6.18.1</a>
+* Added `LeaseProvider<TMetadata>.ObservationContext` static property for symmetry with `LeaseProvider<TKey, TMetadata>`
+
+<a href="https://www.nuget.org/packages/dotnext.io/6.18.1">DotNext.IO 6.18.1</a>
+* Updated dependencies
+
+<a href="https://www.nuget.org/packages/dotnext.net.cluster/6.18.1">DotNext.Net.Cluster 6.18.1</a>
+* `RaftLeaseProvider<TKey, TMetadata>` exposes passed `IRaftCluster` as protected property, so derived class can reuse it
+
+<a href="https://www.nuget.org/packages/dotnext.aspnetcore.cluster/6.18.0">DotNext.AspNetCore.Cluster 6.18.0</a>
+* Incoming message processing now respects the leadership correctly
+
+<a href="https://www.nuget.org/packages/dotnext.maintenanceservices/1.18.1">DotNext.MaintenanceServices 1.18.1</a>
+* Updated dependencies
+
 # 12-18-2026
 <a href="https://www.nuget.org/packages/dotnext/6.18.0">DotNext 6.18.0</a>
 * Small perf improvements of `NativeMemoryExtensions.Equals` and `NativeMemoryExtensions.Compare` methods
