@@ -122,15 +122,14 @@ internal struct ConcurrentGrowableArray<T>()
 
 internal static class ConcurrentGrowableArray
 {
-    // TODO: Migrate to extension indexer
-    public static T Get<T>(this ref ConcurrentGrowableArray<T> array, int index)
+    extension<T>(ref ConcurrentGrowableArray<T> array)
         where T : class?, new()
-        => array.Get<DefaultFactory<T>>(index);
+    {
+        public T this[int index] => array.Get<DefaultFactory<T>>(index);
 
-    [return: NotNull]
-    public static T GetOrAdd<T>(this ref ConcurrentGrowableArray<T> array, int index)
-        where T : class?, new()
-        => array.GetOrAdd<DefaultFactory<T>>(index);
+        [return: NotNull]
+        public T GetOrAdd(int index) => array.GetOrAdd<DefaultFactory<T>>(index);
+    }
 }
 
 [StructLayout(LayoutKind.Auto)]

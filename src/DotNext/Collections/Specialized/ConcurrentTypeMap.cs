@@ -500,7 +500,7 @@ public partial class ConcurrentTypeMap : ITypeMap
     {
         ArgumentNullException.ThrowIfNull<T>(value);
 
-        return entries.Get(TypeSlot<T>.Index).Get<T>().TrySet(value);
+        return entries[TypeSlot<T>.Index].Get<T>().TrySet(value);
     }
 
     /// <inheritdoc />
@@ -515,7 +515,7 @@ public partial class ConcurrentTypeMap : ITypeMap
     {
         ArgumentNullException.ThrowIfNull<T>(value);
 
-        entries.Get(TypeSlot<T>.Index).Get<T>().Value = value;
+        entries[TypeSlot<T>.Index].Get<T>().Value = value;
     }
 
     /// <inheritdoc cref="IReadOnlyTypeMap.Contains{T}"/>
@@ -533,7 +533,7 @@ public partial class ConcurrentTypeMap : ITypeMap
     {
         ArgumentNullException.ThrowIfNull<T>(value);
 
-        return entries.Get(TypeSlot<T>.Index).Get<T>().GetOrSet(value, out added);
+        return entries[TypeSlot<T>.Index].Get<T>().GetOrSet(value, out added);
     }
 
     /// <summary>
@@ -549,7 +549,7 @@ public partial class ConcurrentTypeMap : ITypeMap
         ArgumentNullException.ThrowIfNull<T>(value);
 
         var optional = new Optional<T>(value);
-        entries.Get(TypeSlot<T>.Index).Get<T>().Swap(ref optional);
+        entries[TypeSlot<T>.Index].Get<T>().Swap(ref optional);
         return optional.IsUndefined;
     }
 
@@ -559,7 +559,7 @@ public partial class ConcurrentTypeMap : ITypeMap
         ArgumentNullException.ThrowIfNull<T>(newValue);
 
         var optional = new Optional<T>(newValue);
-        entries.Get(TypeSlot<T>.Index).Get<T>().Swap(ref optional);
+        entries[TypeSlot<T>.Index].Get<T>().Swap(ref optional);
         return optional.TryGet(out oldValue);
     }
 
