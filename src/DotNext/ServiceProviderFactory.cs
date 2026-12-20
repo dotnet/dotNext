@@ -81,8 +81,9 @@ file sealed class CachedServiceProvider<T>(in T tuple, IServiceProvider? fallbac
 
     static CachedServiceProvider()
     {
-        var tupleType = typeof(T);
-        ServiceTypes = tupleType.IsConstructedGenericType ? tupleType.GetGenericArguments() : [];
+        ServiceTypes = typeof(T) is { IsConstructedGenericType: true } tupleType
+            ? tupleType.GetGenericArguments()
+            : [];
     }
 
     private T tuple = tuple;
