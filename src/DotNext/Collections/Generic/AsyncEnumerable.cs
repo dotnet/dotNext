@@ -261,7 +261,7 @@ file sealed class SequenceListener<T> : IAsyncDisposable
         }
     }
 
-    public ValueTask DisposeAsync() => listenerTokenSource is not null && Interlocked.Exchange(ref listenerTokenSource, null) is { } cts
+    public ValueTask DisposeAsync() => Interlocked.Exchange(ref listenerTokenSource, null) is { } cts
         ? DisposeAsync(cts)
         : ValueTask.CompletedTask;
 }

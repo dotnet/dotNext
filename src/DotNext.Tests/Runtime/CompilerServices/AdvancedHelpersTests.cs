@@ -192,6 +192,27 @@ public class AdvancedHelpersTests : Test
         True(RuntimeHelpers.ToStringRequiresBoxing<object>());
     }
 
+    [StructLayout(LayoutKind.Explicit, Size = 5)]
+    private struct FiveBytes
+    {
+        [FieldOffset(0)]
+        public int Value;
+    }
+
+    [StructLayout(LayoutKind.Explicit, Size = 9)]
+    private struct NineBytes
+    {
+        [FieldOffset(0)]
+        public long Value;
+    }
+
+    [Fact]
+    public static void AlignmentExcludesTrailingPadding()
+    {
+        Equal(sizeof(int), Unsafe.AlignOf<FiveBytes>());
+        Equal(sizeof(long), Unsafe.AlignOf<NineBytes>());
+    }
+
     [Fact]
     public static void TypeAlignment()
     {

@@ -12,7 +12,7 @@ namespace DotNext.Diagnostics.CodeAnalysis;
 /// usually provide different guarantees.
 /// </remarks>
 /// <param name="ordering">The memory ordering guarantees provided by the marked method.</param>
-[AttributeUsage(AttributeTargets.Method, Inherited = false)]
+[AttributeUsage(AttributeTargets.Method | AttributeTargets.Constructor, Inherited = false)]
 public sealed class MemoryOrderingAttribute(MemoryOrdering ordering) : Attribute
 {
     /// <summary>

@@ -11,7 +11,7 @@ internal sealed class DataModifier(IRaftCluster cluster, StateMachine stateMachi
         var buffer = new byte[sizeof(long)];
         while (await timer.WaitForNextTickAsync(stoppingToken).ConfigureAwait(false))
         {
-            if (!cluster.LeadershipToken.IsCancellationRequested)
+            if (cluster.LeadershipTicket is not null)
             {
                 // volatile read to avoid any caching of Value by compiler
                 var newValue = Volatile.Read(in stateMachine.Value) + 500L;
