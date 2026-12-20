@@ -3,12 +3,10 @@ using System.Text;
 
 namespace DotNext.Text;
 
-internal sealed class EncodingWithoutPreamble : Encoding
+internal sealed class EncodingWithoutPreamble(Encoding encoding)
+    : Encoding(encoding.WindowsCodePage, encoding.EncoderFallback, encoding.DecoderFallback)
 {
-    private readonly Encoding encoding;
-
-    internal EncodingWithoutPreamble(Encoding enc)
-        : base(enc.WindowsCodePage, enc.EncoderFallback, enc.DecoderFallback) => encoding = enc;
+    private readonly Encoding encoding = encoding;
 
     public override byte[] GetPreamble() => [];
 

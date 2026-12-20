@@ -245,9 +245,9 @@ internal partial class RaftHttpCluster : IOutputChannel
         {
             task = ReceiveMessageAsync(sender, message, response, token);
         }
-        else if (this.LeadershipToken is { IsCancellationRequested: false } lt)
+        else if (GetLeadershipTicket(out var leadershipToken) is not null)
         {
-            task = ReceiveMessageAsync(sender, message, response, lt, token);
+            task = ReceiveMessageAsync(sender, message, response, leadershipToken, token);
         }
         else
         {

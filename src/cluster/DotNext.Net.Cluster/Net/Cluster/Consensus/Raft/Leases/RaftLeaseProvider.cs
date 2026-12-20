@@ -34,8 +34,6 @@ using Threading.Leases;
 public abstract class RaftLeaseProvider<TKey, TMetadata> : LeaseProvider<TKey, TMetadata>
     where TKey : notnull
 {
-    private readonly IRaftCluster cluster;
-
     // The renewal stamp of the particular version of the lease, created within the leadership term
     private readonly RenewalStampDictionary<TKey> stamps;
 
@@ -53,9 +51,14 @@ public abstract class RaftLeaseProvider<TKey, TMetadata> : LeaseProvider<TKey, T
     {
         ArgumentNullException.ThrowIfNull(cluster);
 
-        this.cluster = cluster;
+        LocalNode = cluster;
         stamps = new(comparer);
     }
+
+    /// <summary>
+    /// Gets the local Raft node.
+    /// </summary>
+    protected IRaftCluster LocalNode { get; }
 
     /// <summary>
     /// Gets a value indicating that the renewal is confirmed by the heartbeat round started immediately.
@@ -145,7 +148,7 @@ public abstract class RaftLeaseProvider<TKey, TMetadata> : LeaseProvider<TKey, T
             // to the caller (e.g., the lease that is not yet applied is reported as absent). Moreover, if the state is observed
             // before the leadership is confirmed, and the transition is attempted after that, the renewal fails
             // spuriously, because the stamp doesn't belong to the term.
-            if (cluster.LeadershipTicket is not { } ticket)
+            if (LocalNode.LeadershipTicket is not { } ticket)
                 throw new NotLeaderException();
 
             if (!resolved.HasValue
@@ -176,7 +179,7 @@ public abstract class RaftLeaseProvider<TKey, TMetadata> : LeaseProvider<TKey, T
             // the state before them is linearizable, unless the outcome of the transition is unknown (see TryUpdateStateAsync).
             // Then the strong barrier is applied, which waits for all the entries appended to the log, including the entry
             // of that transition. The barrier throws NotLeaderException if the leadership is lost.
-            await cluster.ApplyReadBarrierAsync(ticket, resolved.HasValue ? ReadBarrierType.Strong : ReadBarrierType.Weak, token)
+            await LocalNode.ApplyReadBarrierAsync(ticket, resolved.HasValue ? ReadBarrierType.Strong : ReadBarrierType.Weak, token)
                 .ConfigureAwait(false);
 
             if (await ReadStateAsync(leaseId, operation, token).ConfigureAwait(false) is not { } actual)
@@ -210,7 +213,7 @@ public abstract class RaftLeaseProvider<TKey, TMetadata> : LeaseProvider<TKey, T
         LeaseState<TMetadata> update, TOperation operation, CancellationToken token)
     {
         // The ticket must be captured before the in-memory renewal, so the confirmation round starts after it
-        if (cluster.LeadershipTicket is not { } ticket)
+        if (LocalNode.LeadershipTicket is not { } ticket)
             return ValueTask.FromException<bool>(new NotLeaderException());
 
         var expectedStamp = new RenewalStamp(expected.Version, expected.RenewalStamp, ticket.Term);
@@ -280,8 +283,8 @@ public abstract class RaftLeaseProvider<TKey, TMetadata> : LeaseProvider<TKey, T
         // by the new leader. If the confirmation is canceled, the owner doesn't rely on the renewal, but the lease is
         // still held by the same owner, so the takeover is delayed only.
         await (ForceRenewalConfirmation
-                ? cluster.ForceReplicationAsync(ticket, token)
-                : cluster.EnsureLeadershipAsync(ticket, token))
+                ? LocalNode.ForceReplicationAsync(ticket, token)
+                : LocalNode.EnsureLeadershipAsync(ticket, token))
             .ConfigureAwait(false);
 
         return true;

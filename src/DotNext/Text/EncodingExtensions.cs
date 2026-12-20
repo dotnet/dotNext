@@ -9,7 +9,8 @@ using Buffers;
 /// </summary>
 public static class EncodingExtensions
 {
-    private static readonly UTF8Encoding Utf8WithoutPreamble = new(false);
+    private static UTF8Encoding? Utf8WithoutPreamble;
+    private static EncodingWithoutPreamble? Utf16NoBom, Utf16BigEndianNoBom, Utf32NoBom;
 
     /// <param name="encoding">The source encoding.</param>
     extension(Encoding encoding)
@@ -19,12 +20,29 @@ public static class EncodingExtensions
         /// </summary>
         /// <returns>The source encoding without BOM.</returns>
         public Encoding WithoutPreamble
-            => encoding is UTF8Encoding ? Utf8WithoutPreamble : new EncodingWithoutPreamble(encoding);
+        {
+            get
+            {
+                if (encoding is EncodingWithoutPreamble withoutBom)
+                    return withoutBom;
+
+                if (ReferenceEquals(encoding, Encoding.UTF8))
+                    return Encoding.UTF8NoBom;
+
+                return WithoutPreamble(encoding, Encoding.Unicode, ref Utf16NoBom)
+                       ?? WithoutPreamble(encoding, Encoding.BigEndianUnicode, ref Utf16BigEndianNoBom)
+                       ?? WithoutPreamble(encoding, Encoding.UTF32, ref Utf32NoBom)
+                       ?? new EncodingWithoutPreamble(encoding);
+
+                static Encoding? WithoutPreamble(Encoding actual, Encoding expected, ref EncodingWithoutPreamble? cache)
+                    => ReferenceEquals(actual, expected) ? cache ??= new(expected) : null;
+            }
+        }
 
         /// <summary>
         /// Gets <see cref="Encoding.UTF8"/> encoding that doesn't emit byte order mark.
         /// </summary>
-        public static UTF8Encoding UTF8NoBom => Utf8WithoutPreamble;
+        public static UTF8Encoding UTF8NoBom => Utf8WithoutPreamble ??= new(false);
 
         /// <summary>
         /// Encodes a set of characters from the specified read-only span.

@@ -42,6 +42,11 @@ public abstract class LeaseProvider<TMetadata> : Disposable, LeaseEngine<TMetada
     protected CancellationToken LifetimeToken => engine.LifetimeToken;
 
     /// <summary>
+    /// Gets observation operation context.
+    /// </summary>
+    protected static ObservationOperationContext ObservationContext => ObservationOperationContext.Instance;
+
+    /// <summary>
     /// Tries to acquire the lease.
     /// </summary>
     /// <remarks>
