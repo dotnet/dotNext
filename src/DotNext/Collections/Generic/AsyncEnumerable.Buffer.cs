@@ -24,11 +24,22 @@ public static partial class AsyncEnumerable
         ArgumentNullException.ThrowIfNull(enumerable);
         ArgumentOutOfRangeException.ThrowIfNegative(sizeHint);
 
-        using var buffer = new PoolingBufferWriter<T>(allocator) { Capacity = sizeHint };
+        var buffer = default(InlineBufferWriter<T>);
+        var enumerator = enumerable.GetAsyncEnumerator(token);
+        try
+        {
+            for (buffer = new(allocator) { Capacity = sizeHint };
+                 await enumerator.MoveNextAsync().ConfigureAwait(false);)
+            {
+                buffer.Add() = enumerator.Current;
+            }
 
-        await foreach (var item in enumerable.WithCancellation(token).ConfigureAwait(false))
-            buffer.Add(item);
-
-        return buffer.DetachBuffer();
+            return buffer.DetachBuffer();
+        }
+        finally
+        {
+            await enumerator.DisposeAsync().ConfigureAwait(false);
+            buffer.Dispose();
+        }
     }
 }

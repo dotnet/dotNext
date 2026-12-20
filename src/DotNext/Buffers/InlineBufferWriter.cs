@@ -34,7 +34,7 @@ internal struct InlineBufferWriter<T>(MemoryAllocator<T>? allocator) : IGrowable
     public void Write(ReadOnlySpan<T> input)
         => Memory.Write<T, Ref>(new(ref this), input);
 
-    private ref T Add()
+    public ref T Add()
     {
         ref T result = ref MemoryMarshal.GetReference(GetSpan(1));
         position += 1;
