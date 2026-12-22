@@ -138,7 +138,7 @@ public sealed class ForExpression : CustomExpression, ILoopLabels
     internal ForExpression(Expression initialization, IBuilder builder)
         : this(initialization, builder.ContinueLabel, builder.BreakLabel, builder.MakeCondition)
     {
-        Body = builder.MakeBody(LoopVar).AddPrologue(false, Continue(ContinueLabel), builder.MakeIteration(LoopVar));
+        Body = builder.MakeBody(LoopVar).AddEpilogue(false, Label(ContinueLabel), builder.MakeIteration(LoopVar));
     }
 
     /// <summary>
